@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   activateTab,
+  arriveByHistory,
+  backTarget,
   closeTab,
   inAppPath,
   initialTabs,
   MAX_TABS,
   openTab,
   parseTabs,
+  returnToOpener,
   setActivePath,
   setTitle,
   titleForPath,
@@ -70,13 +73,56 @@ describe("open tabs", () => {
     expect(s.tabs[0]).toEqual({ id: "t1", path: "/doc/nod_9", title: "Document" });
   });
 
+  it("keeps a trail per tab: a link adds to it, back takes the last page off", () => {
+    let s = initialTabs("/library");
+    s = setActivePath(s, "/library/nod_1", "push");
+    s = setActivePath(s, "/files/fil_1", "push");
+    s = setActivePath(s, "/files/fil_1?page=pag_2");
+    expect(s.tabs[0]?.trail).toEqual(["/library", "/library/nod_1"]);
+    expect(backTarget(s)).toEqual({ type: "trail", path: "/library/nod_1" });
+    s = setActivePath(s, "/library/nod_1", "back");
+    s = setActivePath(s, "/library", "back");
+    expect(s.tabs[0]).toEqual({ id: "t1", path: "/library", title: "Library" });
+    expect(backTarget(s)).toBeNull();
+  });
+
+  it("goes back from a tab opened from a note to that note's tab, closing the new one", () => {
+    let s = initialTabs("/doc/nod_1");
+    s = openTab(s, "/files/fil_1?page=pag_1", { opener: "t1" });
+    expect(s.active).toBe("t2");
+    expect(backTarget(s)).toMatchObject({ type: "opener", tab: { id: "t1" } });
+    s = returnToOpener(s);
+    expect(s).toEqual({
+      tabs: [{ id: "t1", path: "/doc/nod_1", title: "Document" }],
+      active: "t1",
+    });
+  });
+
+  it("does not turn a new tab into a copy of the note when the browser goes back", () => {
+    let s = openTab(initialTabs("/doc/nod_1"), "/files/fil_1", { opener: "t1" });
+    s = arriveByHistory(s, "/doc/nod_1");
+    expect(s.tabs.map((t) => t.path)).toEqual(["/doc/nod_1"]);
+    expect(s.active).toBe("t1");
+    // Inside a tab's own trail the browser's Back is a step back.
+    let t = setActivePath(initialTabs("/library"), "/files/fil_1", "push");
+    t = arriveByHistory(t, "/library");
+    expect(t.tabs[0]).toEqual({ id: "t1", path: "/library", title: "Library" });
+  });
+
+  it("forgets an opener that was closed", () => {
+    let s = openTab(initialTabs("/doc/nod_1"), "/files/fil_1", { opener: "t1" });
+    s = closeTab(s, "t1");
+    expect(backTarget(s)).toBeNull();
+  });
+
   it("names a page from its first path segment", () => {
     expect(titleForPath("/help#shortcuts")).toBe("Guide");
     expect(titleForPath("/")).toBe("Notes");
   });
 
   it("reads back what it saved and drops anything odd", () => {
-    const s = openTab(initialTabs("/library"), "/calendar");
+    let s = openTab(initialTabs("/library"), "/calendar", { opener: "t1" });
+    s = setActivePath(s, "/inbox", "push");
     expect(parseTabs(JSON.stringify(s))).toEqual(s);
     expect(parseTabs("not json")).toBeNull();
     expect(parseTabs(JSON.stringify({ tabs: [], active: "t1" }))).toBeNull();

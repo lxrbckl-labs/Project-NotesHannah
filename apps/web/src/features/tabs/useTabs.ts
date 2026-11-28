@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useNavigationType } from "react-router";
+import { setTabBack, type TabBackStep } from "../../lib/tabBack";
 import {
   activateTab,
+  arriveByHistory,
+  backTarget,
   canOpen,
   closeTab,
   HOME,
@@ -9,6 +12,7 @@ import {
   initialTabs,
   openTab,
   parseTabs,
+  returnToOpener,
   setActivePath,
   setTitle,
   type TabsState,
@@ -38,6 +42,7 @@ const scroller = () => document.getElementById("main");
 export function useTabs(userId: string | undefined, enabled: boolean) {
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const here = location.pathname + location.search + location.hash;
   const [state, setState] = useState<TabsState>(() => initialTabs(here));
   const stateRef = useRef(state);
@@ -46,6 +51,14 @@ export function useTabs(userId: string | undefined, enabled: boolean) {
   /** Where each tab was scrolled to when she left it. */
   const scroll = useRef(new Map<string, number>());
   const restore = useRef<string | null>(null);
+  /** Why the address is about to change, when the tabs themselves changed it. */
+  const pending = useRef<"switch" | "back" | null>(null);
+  /**
+   * How many of the browser's last history entries are this tab's own trail, in order (links followed
+   * since the last tab change). While it is above zero, back can be the browser's own step back, which
+   * keeps a list's state; otherwise the tab goes to the page by address.
+   */
+  const linear = useRef(0);
 
   const apply = useCallback((next: TabsState) => {
     stateRef.current = next;
@@ -70,8 +83,30 @@ export function useTabs(userId: string | undefined, enabled: boolean) {
   }, [state, userId]);
 
   // The address changed: the active tab is now there. After a tab change, put its scroll position back.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the kind of navigation is read when the address changes
   useEffect(() => {
-    apply(setActivePath(stateRef.current, here));
+    const why = pending.current;
+    pending.current = null;
+    const before = stateRef.current;
+    if (why === "switch") {
+      linear.current = 0;
+      apply(setActivePath(before, here));
+    } else if (why === "back") {
+      linear.current = 0;
+      apply(setActivePath(before, here, "back"));
+    } else if (navigationType === "PUSH") {
+      const next = setActivePath(before, here, "push");
+      if (next !== before) linear.current += 1;
+      apply(next);
+    } else if (navigationType === "POP") {
+      const target = backTarget(before);
+      const inTrail = target?.type === "trail" && target.path === here;
+      linear.current = inTrail ? Math.max(0, linear.current - 1) : 0;
+      const next = arriveByHistory(before, here);
+      // Back to the tab this one was opened from: that tab is on screen now, at its own scroll position.
+      if (next.active !== before.active) restore.current = next.active;
+      apply(next);
+    } else apply(setActivePath(before, here));
     const id = restore.current;
     restore.current = null;
     const top = id ? scroll.current.get(id) : undefined;
@@ -119,6 +154,7 @@ export function useTabs(userId: string | undefined, enabled: boolean) {
       if (!tab || id === stateRef.current.active) return;
       leave();
       restore.current = id;
+      pending.current = "switch";
       apply(activateTab(stateRef.current, id));
       navigate(tab.path);
     },
@@ -126,10 +162,16 @@ export function useTabs(userId: string | undefined, enabled: boolean) {
   );
 
   const open = useCallback(
-    (path: string = HOME, options: { title?: string; activate?: boolean } = {}) => {
+    (
+      path: string = HOME,
+      options: { title?: string; activate?: boolean; opener?: string } = {},
+    ) => {
       const before = stateRef.current;
       if (!canOpen(before)) return;
-      if (options.activate !== false) leave();
+      if (options.activate !== false) {
+        leave();
+        pending.current = "switch";
+      }
       apply(openTab(before, path, options));
       if (options.activate !== false) navigate(path);
     },
@@ -146,11 +188,44 @@ export function useTabs(userId: string | undefined, enabled: boolean) {
       if (next.active !== before.active) {
         restore.current = next.active;
         const tab = next.tabs.find((t) => t.id === next.active);
-        if (tab) navigate(tab.path);
+        if (tab) {
+          pending.current = "switch";
+          navigate(tab.path);
+        }
       }
     },
     [apply, navigate],
   );
+
+  /**
+   * Back, inside the tab on screen: to the page she came from in this tab; from a tab she has not moved in,
+   * to the tab it was opened from (this one closes). "none" when the tab has nowhere to go back to.
+   */
+  const back = useCallback((): TabBackStep => {
+    const before = stateRef.current;
+    const target = backTarget(before);
+    if (!target) return "none";
+    if (target.type === "trail") {
+      if (linear.current > 0) navigate(-1);
+      else {
+        pending.current = "back";
+        navigate(target.path);
+      }
+      return "done";
+    }
+    scroll.current.delete(before.active);
+    restore.current = target.tab.id;
+    pending.current = "switch";
+    apply(returnToOpener(before));
+    navigate(target.tab.path);
+    return "done";
+  }, [apply, navigate]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    setTabBack(back);
+    return () => setTabBack(null);
+  }, [enabled, back]);
 
   // Command or Control and a click, or the middle button, on a link to a page of the app: open it in a tab
   // here, behind the current page, instead of a new browser tab.
@@ -173,6 +248,7 @@ export function useTabs(userId: string | undefined, enabled: boolean) {
       const name = (anchor.getAttribute("aria-label") ?? anchor.textContent ?? "").trim();
       open(path, {
         activate: false,
+        opener: stateRef.current.active,
         title: name.length > 0 && name.length <= 80 ? name : undefined,
       });
     };
@@ -193,7 +269,10 @@ export function useTabs(userId: string | undefined, enabled: boolean) {
       if (!path) return;
       detail.handled = true;
       if (enabled && canOpen(stateRef.current)) {
-        open(path, detail.title ? { title: detail.title } : {});
+        open(path, {
+          opener: stateRef.current.active,
+          ...(detail.title ? { title: detail.title } : {}),
+        });
       } else navigate(path);
     };
     window.addEventListener(OPEN_TAB_EVENT, onOpen);

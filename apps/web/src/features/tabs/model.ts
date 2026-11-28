@@ -8,6 +8,10 @@ export interface Tab {
   /** Path, query and hash: where this tab was last. */
   path: string;
   title: string;
+  /** The pages she went through in this tab before the one it shows, oldest first. Back returns to the last. */
+  trail?: string[];
+  /** The tab this one was opened from (a link opened in a new tab). Back, with no trail, returns there. */
+  opener?: string;
 }
 
 export interface TabsState {
@@ -19,6 +23,8 @@ export interface TabsState {
 /** More than this and the strip is unreadable; a new tab is refused instead. */
 export const MAX_TABS = 12;
 export const HOME = "/library";
+/** How many pages back a tab remembers. */
+export const MAX_TRAIL = 50;
 
 const SECTION_TITLES: Record<string, string> = {
   library: "Library",
@@ -66,13 +72,16 @@ export function canOpen(state: TabsState): boolean {
 export function openTab(
   state: TabsState,
   path: string,
-  options: { title?: string; activate?: boolean } = {},
+  options: { title?: string; activate?: boolean; opener?: string } = {},
 ): TabsState {
   if (!canOpen(state)) return state;
   const tab: Tab = {
     id: nextId(state.tabs),
     path,
     title: options.title?.trim() || titleForPath(path),
+    ...(options.opener && state.tabs.some((t) => t.id === options.opener)
+      ? { opener: options.opener }
+      : {}),
   };
   const at = state.tabs.findIndex((t) => t.id === state.active) + 1;
   const tabs = [...state.tabs.slice(0, at), tab, ...state.tabs.slice(at)];
@@ -83,7 +92,14 @@ export function openTab(
 export function closeTab(state: TabsState, id: string): TabsState {
   const index = state.tabs.findIndex((t) => t.id === id);
   if (index < 0 || state.tabs.length === 1) return state;
-  const tabs = state.tabs.filter((t) => t.id !== id);
+  // A tab opened from the closed one no longer has a tab to go back to (ids are used again later).
+  const tabs = state.tabs
+    .filter((t) => t.id !== id)
+    .map((t) => {
+      if (t.opener !== id) return t;
+      const { opener: _gone, ...rest } = t;
+      return rest;
+    });
   if (state.active !== id) return { tabs, active: state.active };
   const next = tabs[index] ?? tabs[index - 1];
   return { tabs, active: (next as Tab).id };
@@ -95,18 +111,73 @@ export function activateTab(state: TabsState, id: string): TabsState {
     : state;
 }
 
-/** The active tab moved to a new address (she followed a link inside it). */
-export function setActivePath(state: TabsState, path: string): TabsState {
+/**
+ * The active tab moved to a new address. `how` says what happens to its trail: "push" (she followed a
+ * link: the page she left joins the trail), "back" (she went back: the last page leaves it), or "replace"
+ * (the same visit at another address: the trail stays).
+ */
+export function setActivePath(
+  state: TabsState,
+  path: string,
+  how: "push" | "back" | "replace" = "replace",
+): TabsState {
   const tab = state.tabs.find((t) => t.id === state.active);
   if (!tab || tab.path === path) return state;
   // A new page: its old heading no longer applies.
   const samePage = tab.path.split(/[?#]/)[0] === path.split(/[?#]/)[0];
+  const before = tab.trail ?? [];
+  const trail =
+    how === "push"
+      ? [...before, tab.path].slice(-MAX_TRAIL)
+      : how === "back"
+        ? before.slice(0, -1)
+        : before;
   return {
     ...state,
-    tabs: state.tabs.map((t) =>
-      t.id === tab.id ? { ...t, path, title: samePage ? t.title : titleForPath(path) } : t,
-    ),
+    tabs: state.tabs.map((t) => {
+      if (t.id !== tab.id) return t;
+      const { trail: _old, ...rest } = t;
+      return {
+        ...rest,
+        path,
+        title: samePage ? t.title : titleForPath(path),
+        ...(trail.length > 0 ? { trail } : {}),
+      };
+    }),
   };
+}
+
+/** Where Back leads from the active tab: a page of its own trail, the tab it was opened from, or nowhere. */
+export function backTarget(
+  state: TabsState,
+): { type: "trail"; path: string } | { type: "opener"; tab: Tab } | null {
+  const tab = state.tabs.find((t) => t.id === state.active);
+  if (!tab) return null;
+  const last = tab.trail?.at(-1);
+  if (last) return { type: "trail", path: last };
+  const opener = tab.opener ? state.tabs.find((t) => t.id === tab.opener) : undefined;
+  return opener && opener.id !== tab.id ? { type: "opener", tab: opener } : null;
+}
+
+/** Back from a tab with no trail: the tab closes and the one it was opened from is shown. */
+export function returnToOpener(state: TabsState): TabsState {
+  const target = backTarget(state);
+  if (target?.type !== "opener") return state;
+  return { ...closeTab(state, state.active), active: target.tab.id };
+}
+
+/**
+ * The browser's own Back or Forward landed on `path`. Inside the tab's trail it is a step back; from a tab
+ * with no trail, landing on the page of the tab it was opened from closes it and shows that tab (otherwise
+ * the new tab would turn into a second copy of that page). Anything else just moves the tab.
+ */
+export function arriveByHistory(state: TabsState, path: string): TabsState {
+  const tab = state.tabs.find((t) => t.id === state.active);
+  if (!tab || tab.path === path) return state;
+  const target = backTarget(state);
+  if (target?.type === "trail" && target.path === path) return setActivePath(state, path, "back");
+  if (target?.type === "opener" && target.tab.path === path) return returnToOpener(state);
+  return setActivePath(state, path);
 }
 
 export function setTitle(state: TabsState, id: string, title: string): TabsState {
@@ -133,7 +204,18 @@ export function parseTabs(raw: string | null): TabsState | null {
         typeof t.title === "string" &&
         !tabs.some((x) => x.id === t.id)
       ) {
-        tabs.push({ id: t.id, path: t.path, title: t.title.slice(0, 80) });
+        const trail = Array.isArray(t.trail)
+          ? t.trail
+              .filter((p) => typeof p === "string" && p.startsWith("/") && !p.startsWith("//"))
+              .slice(-MAX_TRAIL)
+          : [];
+        tabs.push({
+          id: t.id,
+          path: t.path,
+          title: t.title.slice(0, 80),
+          ...(trail.length > 0 ? { trail } : {}),
+          ...(typeof t.opener === "string" && /^t\d+$/.test(t.opener) ? { opener: t.opener } : {}),
+        });
       }
     }
     if (tabs.length === 0) return null;
