@@ -179,7 +179,7 @@ and their mount timing; restic against the real drives' speed.
 | `scripts/status.sh` | containers, converter heartbeat, database size, storage use, age of every backup, last check and drill |
 | `scripts/up.sh [--build]` / `scripts/down.sh` | start (waits until healthy) / stop. `down.sh` refuses `-v`: it never deletes the database volume |
 | `scripts/logs.sh [app\|converter]` | follow logs |
-| `scripts/admin.sh create-user NAME --generate` | accounts: `create-user`, `reset-password`, `list-users`, `disable-user`, `enable-user` |
+| `scripts/admin.sh create-user NAME --generate` | accounts: `create-user`, `reset-password`, `list-users`, `disable-user`, `enable-user`; `notify` leaves a notification ([notifications.md](notifications.md)) |
 | `scripts/backup.sh` / `--db-only` | see [backups.md](backups.md) |
 
 ## Updating

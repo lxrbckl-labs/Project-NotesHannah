@@ -8,6 +8,8 @@ import {
   type LoginInput,
   type MoveNodeInput,
   NodeWithLinks,
+  Notification,
+  NotificationList,
   Page as PageSchema,
   type PreferencesPatch,
   PreferencesResponse,
@@ -235,6 +237,14 @@ export const api = {
     request("PATCH", "/me/preferences", { body: patch, schema: PreferencesResponse }).then(
       (r) => r.preferences,
     ),
+  /** Her notifications that she has not cleared, newest first (features/notifications). */
+  notifications: () => request("GET", "/notifications", { schema: NotificationList }),
+  dismissNotification: (id: string) =>
+    request("POST", `/notifications/${id}/dismiss`, {
+      schema: z.object({ notification: Notification }),
+    }).then((r) => r.notification),
+  clearNotifications: () =>
+    request("POST", "/notifications/clear", { schema: z.object({ cleared: z.number() }) }),
   changePassword: (input: ChangePasswordInput) =>
     request("POST", "/me/password", { body: input, keepSession: true }),
 

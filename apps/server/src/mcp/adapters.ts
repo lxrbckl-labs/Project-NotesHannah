@@ -111,6 +111,7 @@ export function backendFromServices(
     canvas: services.canvasPort,
     references: services.references,
     marginNotes: services.marginNotes,
+    notifications: services.notifications,
     search: { search: (userId, request) => search.search(userId, request) },
     files: filesPort,
     documents: documentsPort,

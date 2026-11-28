@@ -734,6 +734,29 @@ detachedAt, snippet, createdAt, updatedAt }`.
   `nodeId`) whose summary names the document but never her words. Search (`GET /api/search`) has the
   hit kind `margin_note`; agents read notes with the MCP tool `side_notes`.
 
+## Notifications
+
+Short messages left for her about something done in her account (docs/notifications.md). Code:
+`apps/server/src/domains/notifications/`. Per user: another person's notification answers `not_found`,
+like a missing one. Reading needs any signed-in caller; leaving one needs a session or a write key
+(a read-only key gets `read_only_key`); closing and clearing need **her browser session**, so every API
+key gets `forbidden`. Request bodies are limited to 16 KB.
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `GET /api/notifications` | none | `NotificationList`: `{ items: Notification[], unread }`. Her uncleared ones, newest first, at most 100; `unread` counts the new ones among all uncleared. |
+| `POST /api/notifications` | `{ title, body?, link? }` | `201 { notification }`. *Session or write key.* |
+| `POST /api/notifications/:id/dismiss` | none | `{ notification }` with `dismissedAt` set. Closing again returns it unchanged. A cleared one is `not_found`. *Session.* |
+| `POST /api/notifications/clear` | none | `{ cleared }`, how many were marked. *Session.* |
+
+`Notification` is `{ id (ntf_...), title, body, link, from, createdAt, dismissedAt }`.
+
+- `title` is 1 to 120 characters after trimming; `body` is plain text up to 2000, default empty; `link` is
+  null or a path of the app starting with one `/` (at most 500 characters; `//x`, web addresses, `/api/...`,
+  `/login` and `/mcp` are `invalid_input`). Unknown fields are refused.
+- `from` is the API key's name for a key, and the person's own name for a session.
+- Clearing marks the rows (`cleared_at`) and closes any still new; nothing is deleted.
+
 ## Requests
 
 The request queue (features L1 to L5): she leaves a request, an agent claims it over MCP or

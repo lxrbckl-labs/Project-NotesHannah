@@ -12,6 +12,7 @@ export * from "./documents.js";
 export * from "./ids.js";
 export * from "./library.js";
 export * from "./margin-notes.js";
+export * from "./notifications.js";
 /** Practice questions, grading, sessions and scheduling. Namespaced: its names are generic. */
 export * as practice from "./practice/index.js";
 export * from "./preferences.js";

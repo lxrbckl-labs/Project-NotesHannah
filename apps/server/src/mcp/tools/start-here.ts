@@ -143,6 +143,10 @@ function toolMap(f: Facts): string {
       "side_notes",
       "her private notes beside a document's blocks: where she is stuck; list, recent; read only",
     ],
+    [
+      "notifications",
+      "leave ONE short notification when finished work should be known (title, body, link); list hers",
+    ],
   ];
   return lines
     .filter(([name]) => has(f, name))

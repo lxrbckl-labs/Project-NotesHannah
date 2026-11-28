@@ -442,3 +442,13 @@ Added 2026-11-17 at Alex's request. `/calendar`, in the sidebar and the phone's 
   glides to the current group. A group's badge shows only its number of sources.
 - The guide has a new part, "Looking at a file", and its PDF was rebuilt. The guide's screenshots were not
   retaken: `pnpm guide:figures` needs its own instance with the pharmacy demo set.
+
+## W. Notifications (2026-11-28, server built; the screen is being built beside it)
+
+Details: [notifications.md](notifications.md).
+
+- **W1** Whoever looks after the app, or an agent with a write key, leaves her a short notification
+  (title, optional text, optional link to a page of the app). It shows as a card in the corner until she
+  closes it; closed ones stay in a list behind the notifications button; "Clear all" empties the list.
+- **W2** Ways to leave one: the MCP tool `notifications`, `POST /api/notifications`, and the admin
+  command `notify` (one user or all). She cannot reply, and an API key cannot close or clear.

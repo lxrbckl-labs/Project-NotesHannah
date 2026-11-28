@@ -21,6 +21,7 @@ import type { ConceptsService } from "../domains/concepts/index.js";
 import type { ExamsService } from "../domains/exams/index.js";
 import type { LibraryService } from "../domains/library/index.js";
 import type { MarginNotesService } from "../domains/margin-notes/index.js";
+import type { NotificationsService } from "../domains/notifications/index.js";
 import type { PracticeService } from "../domains/practice/index.js";
 import type { ReferencesService } from "../domains/references/index.js";
 import type { RequestsService } from "../domains/requests/index.js";
@@ -234,6 +235,9 @@ export type ReferencesToolPort = Pick<ReferencesService, "list" | "create">;
 /** Her side notes (docs/side-notes.md): read only. Only her browser session writes them. */
 export type MarginNotesToolPort = Pick<MarginNotesService, "forAgent" | "recent">;
 
+/** Her notifications: an agent may leave one and read the list; closing and clearing stay hers. */
+export type NotificationsToolPort = Pick<NotificationsService, "list" | "create">;
+
 /** The calendar (src/domains/calendar): exams by date and the days she studied. Read only. */
 export interface CalendarToolPort {
   read(auth: AuthContext, query: CalendarQuery): CalendarResponse;
@@ -265,6 +269,7 @@ export interface McpBackend {
   canvas?: CanvasToolPort | undefined;
   references?: ReferencesToolPort | undefined;
   marginNotes?: MarginNotesToolPort | undefined;
+  notifications?: NotificationsToolPort | undefined;
   calendar?: CalendarToolPort | undefined;
   preferences?: PreferencesToolPort | undefined;
 }

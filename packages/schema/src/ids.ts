@@ -30,6 +30,7 @@ export const ID_PREFIX = {
   frame: "frm",
   reference: "ref",
   marginNote: "mgn",
+  notification: "ntf",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIX;
@@ -112,3 +113,4 @@ export const EdgeId = idSchema("edge");
 export const FrameId = idSchema("frame");
 export const ReferenceId = idSchema("reference");
 export const MarginNoteId = idSchema("marginNote");
+export const NotificationId = idSchema("notification");

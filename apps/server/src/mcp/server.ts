@@ -15,6 +15,7 @@ import { examsTool } from "./tools/exams.js";
 import { getPage, saveTranscript, sourceFiles } from "./tools/files.js";
 import { getItem } from "./tools/get-item.js";
 import { browseLibrary, changesTool, editLibrary, searchTool } from "./tools/library.js";
+import { notificationsTool } from "./tools/notifications.js";
 import { practiceQuestions, studyProgress } from "./tools/practice.js";
 import { referencesTool } from "./tools/references.js";
 import { requestsTool } from "./tools/requests.js";
@@ -49,6 +50,7 @@ export function toolsFor(backend: Omit<McpBackend, "library">): ToolDef[] {
     ...(backend.exams ? [examsTool] : []),
     ...(backend.references ? [referencesTool] : []),
     ...(backend.marginNotes ? [sideNotesTool] : []),
+    ...(backend.notifications ? [notificationsTool] : []),
   ];
 }
 

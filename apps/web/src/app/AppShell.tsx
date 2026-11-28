@@ -40,6 +40,7 @@ import { PickNodesProvider } from "../features/library/pickNodes";
 import { RightPanel } from "../features/library/RightPanel";
 import { TreeStateProvider } from "../features/library/treeState";
 import { AskProvider, useAsk } from "../features/mounts/ask";
+import { NotificationCards, NotificationsButton } from "../features/notifications";
 import { backgroundUrl, useBackground } from "../features/preferences/useBackground";
 import {
   useHomePage,
@@ -266,6 +267,9 @@ function Shell() {
               >
                 <Plus size={18} />
               </IconButton>
+              <BarLine />
+              {/* What was left for her about work done in her account (features/notifications). */}
+              <NotificationsButton />
               {/* The details panel's button, at its own end of the bar: the right, where the panel is. */}
               {layout === "computer" && inLibrary ? (
                 <>
@@ -325,6 +329,8 @@ function Shell() {
           </main>
 
           {layout === "phone" ? <TabBar /> : null}
+          {/* New notifications: cards in the corner until she closes them. */}
+          <NotificationCards phone={layout === "phone"} />
         </div>
 
         <SideSlide open={showPanel} side="right">

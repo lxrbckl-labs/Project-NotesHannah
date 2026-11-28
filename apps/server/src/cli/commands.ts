@@ -1,4 +1,4 @@
-import { ApiKeyScope, CreateApiKeyInput, Password } from "@notes/schema";
+import { ApiKeyScope, CreateApiKeyInput, CreateNotificationInput, Password } from "@notes/schema";
 import { type Config, ConfigError, loadConfig } from "../config.js";
 import { type Db, migrate, openDatabase } from "../db/client.js";
 import { createApiKey } from "../domains/accounts/keys.js";
@@ -12,6 +12,7 @@ import {
   setUserDisabled,
   type UserRow,
 } from "../domains/accounts/users.js";
+import { createNotificationsService } from "../domains/notifications/index.js";
 import { AppError } from "../http/errors.js";
 import { bindStorage } from "../storage/binding.js";
 import { initStorage, openStorage, type Storage } from "../storage/storage.js";
@@ -31,6 +32,9 @@ Commands:
   create-key <username> --name "Name" --scope read|write
                                           Create an API key for an agent; prints the
                                           secret once (it is stored only as a hash)
+  notify (--user <username> | --all) --title "Title" [--body "Text"] [--link /path]
+         [--from "Name"]              Leave a notification for one user or every active
+                                          user (--from defaults to "Alex")
 
 Environment: DATA_DIR, DB_PATH (see .env.example).`;
 
@@ -52,7 +56,15 @@ interface Parsed {
   flags: Map<string, string | true>;
 }
 
-const VALUE_FLAGS = new Set(["--name", "--scope"]);
+const VALUE_FLAGS = new Set([
+  "--name",
+  "--scope",
+  "--user",
+  "--title",
+  "--body",
+  "--link",
+  "--from",
+]);
 
 export function parseArgs(argv: string[]): Parsed {
   const [command, ...rest] = argv;
@@ -189,6 +201,46 @@ export async function runAdmin(argv: string[], io: CliIo): Promise<number> {
           `Created ${created.key.scope} key "${created.key.name}" (${created.key.id}) for ${user.username}.`,
         );
         io.out(`Secret (shown once): ${created.secret}`);
+        return 0;
+      }
+      case "notify": {
+        const ctx = context(io);
+        db = ctx.db;
+        const text = (flag: string) => {
+          const v = flags.get(flag);
+          return typeof v === "string" ? v : undefined;
+        };
+        const all = flags.has("--all");
+        if (all === (text("--user") !== undefined)) {
+          throw new AppError("invalid_input", "Give either --user <username> or --all.", {
+            hint: 'Example: notify --user hannah --title "Your notes are ready"',
+          });
+        }
+        const input = CreateNotificationInput.safeParse({
+          title: text("--title"),
+          ...(text("--body") !== undefined ? { body: text("--body") } : {}),
+          ...(text("--link") !== undefined ? { link: text("--link") } : {}),
+        });
+        if (!input.success) {
+          throw new AppError("invalid_input", "The notification is not valid.", {
+            hint: input.error.issues
+              .map((i) => `${i.path.join(".") || "--title"}: ${i.message}`)
+              .join("; "),
+          });
+        }
+        const from = (text("--from") ?? "Alex").trim() || "Alex";
+        const targets = all
+          ? listUsers(db).filter((u) => u.disabled_at === null)
+          : [requireUser(db, text("--user"))];
+        const notifications = createNotificationsService({ db, now: ctx.now });
+        db.transaction(() => {
+          for (const u of targets) notifications.createFor(u.id, input.data, from);
+        })();
+        io.out(
+          `Left the notification for ${targets.length} ${targets.length === 1 ? "user" : "users"}${
+            targets.length === 1 ? ` (${targets[0]?.username})` : ""
+          }.`,
+        );
         return 0;
       }
       case "list-users": {

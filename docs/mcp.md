@@ -15,9 +15,9 @@ operations), [converter.md](converter.md) (how uploads become pages),
 
 Everything below is live on the shared services: `createApp` passes the one `Services`
 object to `mcpRoutes(deps, services)`, so MCP and the HTTP API run the same domain code.
-Nineteen tools are registered in production, covering the library, files, documents,
+Twenty tools are registered in production, covering the library, files, documents,
 the study map, requests, practice, exams, concepts, trusted references (added 2026-11-16) and her
-side notes (read only, added 2026-11-16). On 2026-11-22 the existing tools gained the app's newer
+side notes (read only, added 2026-11-16) and notifications (added 2026-11-28). On 2026-11-22 the existing tools gained the app's newer
 features (calendar, saved instructions, file rename, revision history), with no new tool; see
 "Parity with the app". Proved end to end with the real server, the real
 converter container and headless Claude Code and Codex sessions (see Live checks).
@@ -58,6 +58,7 @@ converter container and headless Claude Code and Codex sessions (see Live checks
 | `exams` | Upcoming exams with coverage and progress; create, update (never delete) | write |
 | `references` | Trusted outside references: `list` returns the built-in sites (PharmGuides and its sections, with its search address pattern, flagged trusted) and her saved references (optionally for one place and what is inside it); `add` saves one she asked for. No change or delete. The description carries the writing rule (below) | write |
 | `side_notes` | Her private side notes beside a document's blocks (docs/side-notes.md): `list` a document's notes (open first, in block order, detached last; each with its anchor block id and type, quote, colour, resolved, detached, the block's last known text, her words, timestamps); `recent` her open notes across documents, newest first, with document title and id (`limit`, default 20). No add, change or delete: only her session writes them | read-only |
+| `notifications` | Leave her a notification (docs/notifications.md): `leave` one (`title`, optional `body` and `link`, a page of the app such as `/library/nod_...`); `list` what is on her list (id, new or closed, title, from, when, link). The description tells agents to leave ONE short notification when a piece of work is finished, not one per file or step, and that she cannot reply (use `requests`). Agents cannot close or clear | `leave` writes, `list` reads |
 
 Why this list (and not more) and why ONE `study_map` tool: each tool is one job an agent recognises by name. Actions
 that share a subject fold into one tool with an `action` (requests, source_files, concepts,
@@ -295,6 +296,8 @@ Checked against every route in `apps/server/src/domains/*/routes.ts` on 2026-11-
 | Merge concepts | `POST /api/concepts/:id/merge` | `concepts` merge | covered (with her claimed request) |
 | Delete a concept or relation, review | `DELETE /api/concepts/:id`, `/relations/:id`, `POST .../review` | none | excluded: the domain refuses any key |
 | Drug name check | `POST /api/concepts/name-checks`, `/:id/name-check` | none | not added: runs by itself after an upsert; left for Alex |
+| Notifications: list, leave | `GET`, `POST /api/notifications` | `notifications` | covered |
+| Close, clear notifications | `POST /api/notifications/:id/dismiss`, `/clear` | none | excluded: hers (the routes take her session only) |
 | Saved references: list, add | `GET`, `POST /api/references` | `references` | covered |
 | Change, delete a saved reference | `PATCH`, `DELETE /api/references/:id` | none | excluded: hers (decision of 2026-11-16) |
 | Questions: create, validate, list, get, update, trash, restore | `/api/practice/questions...` | `practice_questions`, `get_item` | covered |

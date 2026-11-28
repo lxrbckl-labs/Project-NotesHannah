@@ -17,6 +17,7 @@ import { filesRoutes } from "./domains/files/index.js";
 import { healthRoutes } from "./domains/health/routes.js";
 import { libraryRoutes } from "./domains/library/index.js";
 import { marginNotesRoutes } from "./domains/margin-notes/index.js";
+import { notificationsRoutes } from "./domains/notifications/index.js";
 import { practiceRoutes } from "./domains/practice/index.js";
 import { backgroundRoutes, preferencesRoutes } from "./domains/preferences/index.js";
 import { referencesRoutes } from "./domains/references/index.js";
@@ -95,6 +96,7 @@ export function createApp(config: Config, options: AppOptions = {}): Hono<AppEnv
   app.route("/api", requestsRoutes(deps, {}, services.requests));
   app.route("/api", referencesRoutes(services.references));
   app.route("/api", marginNotesRoutes(services.marginNotes));
+  app.route("/api", notificationsRoutes(services.notifications));
   // The drug-name check is off unless RXNORM_CHECK=1 (see docs/concepts.md).
   app.route("/api", conceptsRoutes(deps, {}, services.concepts));
   // The agent front door: POST /mcp (API key only) and GET /agents.txt.

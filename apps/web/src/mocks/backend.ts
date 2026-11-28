@@ -5,6 +5,7 @@ import {
   COURSE_SECTIONS,
   CreateApiKeyInput,
   CreateNodeInput,
+  CreateNotificationInput,
   CreateReferenceInput,
   canContain,
   type FileType,
@@ -15,6 +16,7 @@ import {
   MAX_FOLDER_DEPTH,
   MoveNodeInput,
   type NodeWithLinks,
+  type Notification,
   newId,
   type Page,
   PreferencesPatch,
@@ -154,6 +156,8 @@ export function createMockBackend(options: MockOptions = {}) {
   let keys: Array<{ key: ApiKey; secret: string }>;
   let references: MockReference[] = [];
   let tabOrder: string[] | null = null;
+  /** Notifications left for her (features/notifications); none until a test leaves one. */
+  let notifications: Notification[] = [];
   /** Her saved instructions for agent requests (the preferences store). */
   let instructions: unknown[] = [];
   /** Whether the keyboard shortcut badges show (Settings). */
@@ -843,6 +847,38 @@ export function createMockBackend(options: MockOptions = {}) {
     if (method === "GET" && path.startsWith("/calendar")) {
       const today = new Date().toISOString().slice(0, 10);
       return ok({ from: today, to: today, today, exams: [], days: [], streak: 0 });
+    }
+    if (path === "/notifications" && method === "GET") {
+      return ok({
+        items: notifications,
+        unread: notifications.filter((n) => n.dismissedAt === null).length,
+      });
+    }
+    if (path === "/notifications" && method === "POST") {
+      const input = body(CreateNotificationInput, payload);
+      const notification: Notification = {
+        id: newId("notification"),
+        title: input.title,
+        body: input.body,
+        link: input.link,
+        from: "Alex",
+        createdAt: new Date().toISOString(),
+        dismissedAt: null,
+      };
+      notifications = [notification, ...notifications];
+      return ok({ notification }, 201);
+    }
+    if (path === "/notifications/clear" && method === "POST") {
+      const cleared = notifications.length;
+      notifications = [];
+      return ok({ cleared });
+    }
+    const dismissed = /^\/notifications\/([^/]+)\/dismiss$/.exec(path);
+    if (dismissed && method === "POST") {
+      const found = notifications.find((n) => n.id === dismissed[1]);
+      if (!found) return fail("not_found", "No such notification.");
+      found.dismissedAt ??= new Date().toISOString();
+      return ok({ notification: found });
     }
     if (path === "/me/preferences" && method === "GET") {
       return ok({

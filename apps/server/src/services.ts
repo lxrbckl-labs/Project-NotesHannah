@@ -40,6 +40,10 @@ import {
 } from "./domains/library/index.js";
 import { createMarginNotesService, type MarginNotesService } from "./domains/margin-notes/index.js";
 import {
+  createNotificationsService,
+  type NotificationsService,
+} from "./domains/notifications/index.js";
+import {
   createPracticePort,
   createPracticeService,
   type PracticePort,
@@ -88,6 +92,8 @@ export interface Services {
   references: ReferencesService;
   /** Her side notes beside a document's blocks, stored apart from them (docs/side-notes.md). */
   marginNotes: MarginNotesService;
+  /** Short messages left for her about things done in her account (docs/notifications.md). */
+  notifications: NotificationsService;
   /** The second view of a document: cards, connectors and frames, pins of hers (docs/canvas.md). */
   canvas: CanvasService;
   /** "What changed since" (H9). Every domain's changes land here. */
@@ -306,6 +312,8 @@ export function createServices(deps: ServicesDeps, options: ServicesOptions = {}
   const marginNotes = createMarginNotesService({ db, now }, trace);
   later.marginNotes = marginNotes;
 
+  const notifications = createNotificationsService({ db, now });
+
   const search = createSearchService({
     library,
     files,
@@ -327,6 +335,7 @@ export function createServices(deps: ServicesDeps, options: ServicesOptions = {}
     canvas,
     references,
     marginNotes,
+    notifications,
     changes,
     activity,
     search,

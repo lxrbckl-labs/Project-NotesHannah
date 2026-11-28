@@ -17,6 +17,7 @@ import { Card, CardTitle } from "../../components/ui/card";
 import { PageHeader } from "../../components/ui/page-header";
 import { useMe } from "../auth/useAuth";
 import { LoveLetter } from "../letter/LoveLetter";
+import { NotificationList } from "../notifications";
 import { ChangePassword, SignOutControls } from "./Account";
 import { ApiKeys } from "./ApiKeys";
 import { BackgroundCard } from "./BackgroundCard";
@@ -78,6 +79,13 @@ export function SettingsPage() {
               Design reference
             </LinkRow>
           </div>
+        </SettingsCard>
+
+        <SettingsCard
+          title="Notifications"
+          description="What was done in your account. New ones also show in the corner until you close them."
+        >
+          <NotificationList className="max-h-96" />
         </SettingsCard>
 
         <InstructionsCard />
