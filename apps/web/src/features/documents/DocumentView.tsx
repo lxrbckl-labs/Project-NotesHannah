@@ -16,6 +16,8 @@ import {
   CircleCheckBig,
   CloudAlert,
   CloudCheck,
+  Eye,
+  EyeOff,
   History,
   ListTree,
   LoaderCircle,
@@ -38,8 +40,9 @@ import {
 import { Button, IconButton } from "../../components/ui/button";
 import { Sheet } from "../../components/ui/sheet";
 import { useToast } from "../../components/ui/toast";
-import { HotkeyTooltip } from "../../components/ui/tooltip";
+import { HotkeyTooltip, Tooltip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
+import { readFlag, writeFlag } from "../../lib/storage";
 import { useHotkey, useHotkeyAria } from "../hotkeys";
 import { BlockShell } from "./blocks/BlockShell";
 import {
@@ -613,6 +616,23 @@ function DocumentScreen({
   };
 
   const unverified = doc ? countUnverified(doc.blocks) : 0;
+  // "Hide review": the count, the banner and every "Unverified" mark go out of sight, in every document, until
+  // she shows them again. Kept in this browser. Nothing about the blocks changes: they stay unreviewed.
+  const [reviewHidden, setReviewHidden] = useState(() => readFlag(REVIEW_HIDDEN_KEY, false));
+  const toggleReview = () =>
+    setReviewHidden((hidden) => {
+      writeFlag(REVIEW_HIDDEN_KEY, !hidden);
+      return !hidden;
+    });
+  // On the page's root, so the marks inside panels and sheets (drawn outside this tree) follow too; the
+  // rules are in documents.css.
+  useEffect(() => {
+    if (!reviewHidden) return;
+    document.documentElement.dataset.review = "off";
+    return () => {
+      delete document.documentElement.dataset.review;
+    };
+  }, [reviewHidden]);
   const nextUnverified = () => {
     if (!doc || !scroller.current) return;
     const top = scroller.current.getBoundingClientRect().top + 90;
@@ -842,6 +862,8 @@ function DocumentScreen({
               controller={controller}
               unverified={unverified}
               onNext={nextUnverified}
+              reviewHidden={reviewHidden}
+              onToggleReview={toggleReview}
               onOutline={() => togglePanel("outline")}
               outlineOpen={
                 layout === "phone" ? sheet.open && sheet.tab === "outline" : dock.visible("outline")
@@ -1078,6 +1100,9 @@ function ResizeHandle({ width, setWidth }: { width: number; setWidth: (w: number
   );
 }
 
+/** This browser's "hide review" choice (lib/storage). */
+const REVIEW_HIDDEN_KEY = "notes-review-hidden";
+
 function ReviewSummary({
   unverified,
   onNext,
@@ -1090,7 +1115,7 @@ function ReviewSummary({
   if (unverified === 0) {
     return (
       <p
-        className="mt-4 mb-0 inline-flex items-center gap-2 rounded-pill border border-success-border bg-success-soft px-3 py-1 text-label font-medium text-success"
+        className="review-mark mt-4 mb-0 inline-flex items-center gap-2 rounded-pill border border-success-border bg-success-soft px-3 py-1 text-label font-medium text-success"
         data-testid="all-reviewed"
       >
         <CircleCheckBig aria-hidden className="size-4" /> Everything here is reviewed
@@ -1098,7 +1123,7 @@ function ReviewSummary({
     );
   }
   return (
-    <div className="@container mt-5">
+    <div className="review-mark @container mt-5">
       <div
         className="flex flex-col gap-3 rounded-card border border-warning-border bg-warning-soft px-4 py-3 @[34rem]:flex-row @[34rem]:items-center"
         data-testid="review-summary"
@@ -1199,6 +1224,8 @@ function TopBar({
   controller,
   unverified,
   onNext,
+  reviewHidden,
+  onToggleReview,
   onOutline,
   outlineOpen,
   onNotes,
@@ -1214,6 +1241,9 @@ function TopBar({
   controller: DocumentController;
   unverified: number;
   onNext: () => void;
+  /** She chose to hide everything about review. */
+  reviewHidden: boolean;
+  onToggleReview: () => void;
   onOutline: () => void;
   outlineOpen: boolean;
   onNotes: () => void;
@@ -1262,18 +1292,45 @@ function TopBar({
       >
         {unverified > 0 && (
           <>
-            <button
-              type="button"
-              onClick={onNext}
-              data-testid="unverified-count"
-              aria-label={`${unverified} unverified: jump to the next`}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-control bg-warning-soft px-2.5 text-label font-semibold text-warning tabular-nums transition-colors duration-(--duration-instant) hover:brightness-95 xl:min-h-8"
-            >
-              <TriangleAlert aria-hidden className="size-3.5" />
-              <span data-testid="unverified-number">{unverified}</span>
-              <span className={cn(compact && "sr-only")}>to review</span>
-              <ArrowDown aria-hidden className="size-3.5" />
-            </button>
+            {reviewHidden ? (
+              // Hidden: one quiet button brings review back. It still says how many are waiting.
+              <IconButton
+                variant="bare"
+                size="sm"
+                label={`Show review (${unverified} to review)`}
+                onClick={onToggleReview}
+                data-testid="review-show"
+              >
+                <Eye className="size-[18px]" />
+              </IconButton>
+            ) : (
+              // Two segments in one pill: the count (jumps to the next one) and "hide".
+              <div className="inline-flex items-stretch overflow-hidden rounded-control bg-warning-soft text-warning">
+                <button
+                  type="button"
+                  onClick={onNext}
+                  data-testid="unverified-count"
+                  aria-label={`${unverified} unverified: jump to the next`}
+                  className="inline-flex min-h-11 items-center gap-1.5 px-2.5 text-label font-semibold tabular-nums transition-colors duration-(--duration-instant) hover:brightness-95 xl:min-h-8"
+                >
+                  <TriangleAlert aria-hidden className="size-3.5" />
+                  <span data-testid="unverified-number">{unverified}</span>
+                  <span className={cn(compact && "sr-only")}>to review</span>
+                  <ArrowDown aria-hidden className="size-3.5" />
+                </button>
+                <Tooltip content="Hide review" side="bottom">
+                  <button
+                    type="button"
+                    onClick={onToggleReview}
+                    data-testid="review-hide"
+                    aria-label="Hide review"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center border-l border-warning-border px-2 transition-colors duration-(--duration-instant) hover:brightness-95 xl:min-h-8 xl:min-w-8"
+                  >
+                    <EyeOff aria-hidden className="size-3.5" />
+                  </button>
+                </Tooltip>
+              </div>
+            )}
             <BarLine />
           </>
         )}

@@ -430,3 +430,34 @@ test("rolls back a failed edit and offers retry", async ({ page }) => {
   await expect(page.getByTestId("unverified-number")).toHaveText(String(count));
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
 });
+
+test("hide review takes every review mark out of sight, and the eye brings them back", async ({
+  page,
+}) => {
+  await open(page);
+  const count = page.getByTestId("unverified-count");
+  const badges = page.getByTestId("unverified-badge");
+  await expect(count).toBeVisible();
+  await expect(page.getByTestId("review-summary")).toBeVisible();
+  await expect(badges.first()).toBeVisible();
+  const waiting = (await page.getByTestId("unverified-number").textContent()) ?? "";
+
+  await page.getByTestId("review-hide").click();
+  await expect(count).toHaveCount(0);
+  await expect(page.getByTestId("review-summary")).toBeHidden();
+  await expect(badges.first()).toBeHidden();
+  // Nothing was marked reviewed: the button that brings review back still says how many wait.
+  const show = page.getByTestId("review-show");
+  await expect(show).toHaveAccessibleName(`Show review (${waiting} to review)`);
+
+  // The choice is kept in this browser.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Beta blockers", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("review-show")).toBeVisible();
+  await expect(page.getByTestId("review-summary")).toBeHidden();
+
+  await page.getByTestId("review-show").click();
+  await expect(page.getByTestId("unverified-number")).toHaveText(waiting);
+  await expect(page.getByTestId("review-summary")).toBeVisible();
+  await expect(badges.first()).toBeVisible();
+});

@@ -55,7 +55,7 @@ export function OutlinePanel({
                 <span className="min-w-0 flex-1 truncate">{item.text || "Untitled section"}</span>
                 {item.unverified > 0 && (
                   <span
-                    className="rounded-pill border border-warning-border bg-warning-soft px-1.5 text-caption font-semibold text-warning tabular-nums"
+                    className="review-mark rounded-pill border border-warning-border bg-warning-soft px-1.5 text-caption font-semibold text-warning tabular-nums"
                     title={`${item.unverified} to review`}
                   >
                     <span className="sr-only">, to review: </span>

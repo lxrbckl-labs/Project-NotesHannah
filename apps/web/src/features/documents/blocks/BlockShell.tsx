@@ -555,6 +555,13 @@ export const BlockShell = memo(function BlockShell({
     block.generalKnowledge ||
     loose.length > 0 ||
     unverified;
+  /** The footer is there only for the "Unverified" mark: with review hidden it must leave no gap. */
+  const footerOnlyReview =
+    unverified &&
+    block.citations.length === 0 &&
+    (block.references?.length ?? 0) === 0 &&
+    !block.generalKnowledge &&
+    loose.length === 0;
 
   const addAfter = (anchor: DOMRect | null) => actions.openInsertMenu(block.id, false, anchor);
 
@@ -600,7 +607,7 @@ export const BlockShell = memo(function BlockShell({
             className={cn(
               "absolute top-1 bottom-1 -left-3 w-1 rounded-pill after:absolute after:-inset-x-1.5 after:inset-y-0 after:content-[''] md:-left-4",
               unverified
-                ? "bg-warning-solid"
+                ? "review-bar bg-warning-solid"
                 : byAgent
                   ? "bg-hue-purple-solid/25"
                   : "bg-transparent hover:bg-hue-green-solid/30",
@@ -751,14 +758,19 @@ export const BlockShell = memo(function BlockShell({
       </div>
 
       {showFooter && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-label">
+        <div
+          className={cn(
+            "mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-label",
+            footerOnlyReview && "review-mark",
+          )}
+        >
           <SourcesRow block={block} />
           <OutsideRefsRow block={block} />
           {block.generalKnowledge && <GeneralKnowledgeTag />}
           {loose.length > 0 && <FlagIndicator flags={loose} />}
           {unverified && (
             <span
-              className="ml-auto inline-flex items-center gap-1 rounded-pill border border-warning-border bg-warning-soft py-0.5 pr-0.5 pl-2.5 text-caption font-medium text-warning"
+              className="review-mark ml-auto inline-flex items-center gap-1 rounded-pill border border-warning-border bg-warning-soft py-0.5 pr-0.5 pl-2.5 text-caption font-medium text-warning"
               data-testid="unverified-badge"
             >
               <TriangleAlert aria-hidden className="size-3.5" />
