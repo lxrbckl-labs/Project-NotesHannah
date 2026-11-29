@@ -81,6 +81,32 @@ export function useDismissNotification() {
   });
 }
 
+/** Remove one from the list (and from the corner, if it was still new). */
+export function useRemoveNotification() {
+  const client = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: api.removeNotification,
+    onMutate: async (id: string) => {
+      await client.cancelQueries({ queryKey: notificationsKey });
+      const before = client.getQueryData<NotificationList>(notificationsKey);
+      if (before) {
+        const wasNew = before.items.some((n) => n.id === id && n.dismissedAt === null);
+        client.setQueryData<NotificationList>(notificationsKey, {
+          items: before.items.filter((n) => n.id !== id),
+          unread: Math.max(0, before.unread - (wasNew ? 1 : 0)),
+        });
+      }
+      return { before };
+    },
+    onError: (error, _id, context) => {
+      if (context?.before) client.setQueryData(notificationsKey, context.before);
+      toast.error(error);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: notificationsKey }),
+  });
+}
+
 /** Clear the whole list, new ones included. */
 export function useClearNotifications() {
   const client = useQueryClient();

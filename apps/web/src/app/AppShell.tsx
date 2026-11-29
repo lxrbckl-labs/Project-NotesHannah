@@ -52,6 +52,7 @@ import {
 } from "../features/preferences/usePreferences";
 import { InstructionsProvider } from "../features/requests/ui/instructions";
 import { QuickFind } from "../features/search/QuickFind";
+import { SettingsContents } from "../features/settings/SettingsContents";
 import { TabStrip } from "../features/tabs/TabStrip";
 import { useTabs } from "../features/tabs/useTabs";
 import { TourProvider, useTour } from "../features/tour/Tour";
@@ -156,14 +157,17 @@ function Shell() {
   const inLibraryPage = useMatch("/library/*");
   const inLibraryHome = useMatch("/library");
   const inLibrary = !!inLibraryPage || !!inLibraryHome;
-  const showPanel = layout === "computer" && panelOpen && inLibrary;
+  // On Settings the same sidebar lists the page's cards ("On this page"), since that page has grown long.
+  const inSettings = !!useMatch("/settings");
+  const hasPanel = inLibrary || inSettings;
+  const showPanel = layout === "computer" && panelOpen && hasPanel;
 
   // The app's own shortcuts (features/hotkeys/registry.ts). The provider leaves them off on a phone.
   const [keysOpen, setKeysOpen] = useState(false);
   useHotkey("app.quickFind", () => setFindOpen((open) => !open));
   useHotkey("app.sidebar", () => setSidebarOpen((open) => !open));
   useHotkey("app.details", () => setPanelOpen((open) => !open), {
-    enabled: layout === "computer" && inLibrary,
+    enabled: layout === "computer" && hasPanel,
   });
   useHotkey("app.shortcuts", () => setKeysOpen((open) => !open));
   useAppHotkeys();
@@ -271,11 +275,19 @@ function Shell() {
               {/* What was left for her about work done in her account (features/notifications). */}
               <NotificationsButton />
               {/* The details panel's button, at its own end of the bar: the right, where the panel is. */}
-              {layout === "computer" && inLibrary ? (
+              {layout === "computer" && hasPanel ? (
                 <>
                   <BarLine />
                   <IconButton
-                    aria-label={panelOpen ? "Hide details panel" : "Show details panel"}
+                    aria-label={
+                      inSettings
+                        ? panelOpen
+                          ? "Hide sections panel"
+                          : "Show sections panel"
+                        : panelOpen
+                          ? "Hide details panel"
+                          : "Show details panel"
+                    }
                     size="sm"
                     variant="bare"
                     tooltip="bottom"
@@ -335,13 +347,13 @@ function Shell() {
 
         <SideSlide open={showPanel} side="right">
           <div className="relative flex" style={{ width: panelWidth }}>
-            <RightPanel nodeId={match?.params.nodeId} />
+            {inSettings ? <SettingsContents /> : <RightPanel nodeId={match?.params.nodeId} />}
             <SideResize
               side="right"
               width={panelWidth}
               initial={PANEL_WIDTH}
               onWidth={setPanelWidth}
-              label="Resize the details panel"
+              label={inSettings ? "Resize the sections panel" : "Resize the details panel"}
             />
           </div>
         </SideSlide>

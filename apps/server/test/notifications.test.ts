@@ -73,6 +73,25 @@ describe("the notifications service", () => {
     expect(n.list(t.she).items[0]?.dismissedAt).toBe(first.dismissedAt);
   });
 
+  it("removing one hides only that one, counts it out of the new ones, and deletes nothing", () => {
+    const t = composed();
+    const n = t.services.notifications;
+    const a = n.create(t.bot, { title: "A" });
+    const b = n.create(t.bot, { title: "B" });
+    expect(n.clear(t.she, a.id)).toEqual({ cleared: 1 });
+    const left = n.list(t.she);
+    expect(left.items.map((x) => x.id)).toEqual([b.id]);
+    expect(left.unread).toBe(1);
+    // Gone for her: a second remove, and closing it, both say there is no such notification.
+    expect(code(() => n.clear(t.she, a.id))).toBe("not_found");
+    expect(code(() => n.dismiss(t.she, a.id))).toBe("not_found");
+    // Another person cannot remove hers.
+    expect(code(() => n.clear(t.bobUser, b.id))).toBe("not_found");
+    expect((t.db.prepare("SELECT COUNT(*) AS n FROM notifications").get() as { n: number }).n).toBe(
+      2,
+    );
+  });
+
   it("clear all hides every one, marks them closed, and deletes nothing", () => {
     const t = composed();
     const n = t.services.notifications;
@@ -241,6 +260,27 @@ describe("notifications over HTTP", () => {
       ((await t.request("/api/notifications", { cookies: s.she })).body as NotificationList).unread,
     ).toBe(1);
 
+    // Removing one is hers alone too: a key is refused, her session removes it.
+    const third = (
+      (
+        await t.request("/api/notifications", {
+          cookies: s.she,
+          method: "POST",
+          body: { title: "Third" },
+        })
+      ).body as { notification: Notification }
+    ).notification;
+    const one = await t.request(`/api/notifications/${third.id}/clear`, {
+      cookies: s.she,
+      method: "POST",
+    });
+    expect(one.status).toBe(200);
+    expect(one.body).toEqual({ cleared: 1 });
+    expect(
+      (await t.request(`/api/notifications/${third.id}/clear`, { cookies: s.she, method: "POST" }))
+        .status,
+    ).toBe(404);
+
     const cleared = await t.request("/api/notifications/clear", { cookies: s.she, method: "POST" });
     expect(cleared.status).toBe(200);
     expect(cleared.body).toEqual({ cleared: 2 });
@@ -249,7 +289,7 @@ describe("notifications over HTTP", () => {
       unread: 0,
     });
     expect((t.db.prepare("SELECT COUNT(*) AS n FROM notifications").get() as { n: number }).n).toBe(
-      2,
+      3,
     );
     expect(
       (await t.request(`/api/notifications/${n.id}/dismiss`, { cookies: s.she, method: "POST" }))

@@ -747,6 +747,7 @@ key gets `forbidden`. Request bodies are limited to 16 KB.
 | `GET /api/notifications` | none | `NotificationList`: `{ items: Notification[], unread }`. Her uncleared ones, newest first, at most 100; `unread` counts the new ones among all uncleared. |
 | `POST /api/notifications` | `{ title, body?, link? }` | `201 { notification }`. *Session or write key.* |
 | `POST /api/notifications/:id/dismiss` | none | `{ notification }` with `dismissedAt` set. Closing again returns it unchanged. A cleared one is `not_found`. *Session.* |
+| `POST /api/notifications/:id/clear` | none | `{ cleared: 1 }`. Removes that one from her list (marked cleared, like "Clear all" for one). Already cleared or not hers: `not_found`. *Session.* |
 | `POST /api/notifications/clear` | none | `{ cleared }`, how many were marked. *Session.* |
 
 `Notification` is `{ id (ntf_...), title, body, link, from, createdAt, dismissedAt }`.

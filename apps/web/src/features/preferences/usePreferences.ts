@@ -60,6 +60,7 @@ export function usePreferences() {
             tourSeen: true,
             shortcutBadges: true,
             homePage: DEFAULT_HOME_PAGE,
+            notificationTimeout: null,
           } satisfies Preferences,
         }
       : {}),
@@ -99,6 +100,7 @@ export function useSaveTabOrder() {
         tourSeen: before?.tourSeen ?? true,
         shortcutBadges: before?.shortcutBadges ?? true,
         homePage: before?.homePage ?? DEFAULT_HOME_PAGE,
+        notificationTimeout: before?.notificationTimeout ?? null,
       });
       writeTabOrderMirror(userId, next);
       return { before };
@@ -170,6 +172,37 @@ export function useSaveShortcutBadges() {
       return { before };
     },
     onError: (error, _on, context) => {
+      if (context?.before) client.setQueryData(preferencesKey, context.before);
+      else void client.invalidateQueries({ queryKey: preferencesKey });
+      toast.error(error);
+    },
+    onSuccess: (saved) => client.setQueryData(preferencesKey, saved),
+  });
+}
+
+/** Seconds before a notification's corner card closes by itself (Settings, "Notifications"); null is never. */
+export function useNotificationTimeout(): number | null {
+  return usePreferences().data?.notificationTimeout ?? null;
+}
+
+/** Choose how long a notification's card stays. The change shows at once; a refusal puts it back with a toast. */
+export function useSaveNotificationTimeout() {
+  const client = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (seconds: number | null) => api.updatePreferences({ notificationTimeout: seconds }),
+    onMutate: async (seconds) => {
+      await client.cancelQueries({ queryKey: preferencesKey });
+      const before = client.getQueryData<Preferences>(preferencesKey);
+      if (before) {
+        client.setQueryData<Preferences>(preferencesKey, {
+          ...before,
+          notificationTimeout: seconds,
+        });
+      }
+      return { before };
+    },
+    onError: (error, _seconds, context) => {
       if (context?.before) client.setQueryData(preferencesKey, context.before);
       else void client.invalidateQueries({ queryKey: preferencesKey });
       toast.error(error);

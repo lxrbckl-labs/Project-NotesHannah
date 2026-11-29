@@ -4,6 +4,7 @@ import {
   type PreferencesPatch,
   resolveHomePage,
   resolveInstructions,
+  resolveNotificationTimeout,
   resolveTabOrder,
 } from "@notes/schema";
 import type { Db } from "../../db/client.js";
@@ -15,6 +16,7 @@ interface StoredPreferences {
   tourSeen?: unknown;
   shortcutBadges?: unknown;
   homePage?: unknown;
+  notificationTimeout?: unknown;
 }
 
 function readStored(db: Db, userId: string): StoredPreferences {
@@ -40,6 +42,7 @@ export function getPreferences(db: Db, userId: string): Preferences {
     // On unless she turned them off: only `false` is ever stored.
     shortcutBadges: stored.shortcutBadges !== false,
     homePage: resolveHomePage(stored.homePage),
+    notificationTimeout: resolveNotificationTimeout(stored.notificationTimeout),
   };
 }
 
@@ -70,6 +73,11 @@ export function updatePreferences(
     // The default (the library) is never stored.
     if (patch.homePage === DEFAULT_HOME_PAGE) delete doc.homePage;
     else doc.homePage = patch.homePage;
+  }
+  if (patch.notificationTimeout !== undefined) {
+    // The default (never) is never stored.
+    if (patch.notificationTimeout === null) delete doc.notificationTimeout;
+    else doc.notificationTimeout = patch.notificationTimeout;
   }
   if (patch.instructions !== undefined) {
     // An empty list is "none saved": forget the field rather than keep an empty array.

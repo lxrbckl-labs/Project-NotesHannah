@@ -78,6 +78,10 @@ export function createNotificationsService(deps: Pick<ServerDeps, "db" | "now">)
       `UPDATE notifications SET cleared_at = @at, dismissed_at = COALESCE(dismissed_at, @at)
        WHERE user_id = @user AND cleared_at IS NULL`,
     ),
+    clearOne: db.prepare(
+      `UPDATE notifications SET cleared_at = @at, dismissed_at = COALESCE(dismissed_at, @at)
+       WHERE id = @id AND user_id = @user AND cleared_at IS NULL`,
+    ),
     keyName: db.prepare("SELECT name FROM api_keys WHERE id = ? AND user_id = ?"),
     userName: db.prepare("SELECT display_name, username FROM users WHERE id = ?"),
   };
@@ -149,7 +153,14 @@ export function createNotificationsService(deps: Pick<ServerDeps, "db" | "now">)
     return { cleared: r.changes };
   }
 
-  return { list, create, createFor, dismiss, clearAll };
+  /** Remove one from her list: marked cleared (and closed), like "Clear all" for a single one. The row stays. */
+  function clear(auth: AuthContext, id: string): { cleared: number } {
+    const r = q.clearOne.run({ at: nowIso(), id, user: auth.userId });
+    if (r.changes === 0) throw notFound();
+    return { cleared: r.changes };
+  }
+
+  return { list, create, createFor, dismiss, clear, clearAll };
 }
 
 export type NotificationsService = ReturnType<typeof createNotificationsService>;

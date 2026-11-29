@@ -102,3 +102,77 @@ test("on a phone the list is on the Settings page", async ({ page }, testInfo) =
   await list.getByRole("button", { name: "Clear all" }).click();
   await expect(list.getByTestId("notification-row")).toHaveCount(0);
 });
+
+test("each notification in the list is a card with an X that removes just that one", async ({
+  page,
+}) => {
+  await signIn(page);
+  await leave(page, "First thing done");
+  await leave(page, "Second thing done");
+  await openSettings(page);
+  const list = page.getByTestId("notification-list");
+  const rows = list.getByTestId("notification-row");
+  await expect(rows).toHaveCount(2);
+  await rows
+    .filter({ hasText: "First thing done" })
+    .getByRole("button", { name: "Remove this notification" })
+    .click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Second thing done");
+  // It is gone from the corner too, and the other one is untouched.
+  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page).first()).toContainText("Second thing done");
+});
+
+test("on Settings the right sidebar lists the page's sections, and closes like the details sidebar", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "computer", "The right sidebar is on the computer layout.");
+  await signIn(page);
+  await openSettings(page);
+  const contents = page.getByTestId("settings-contents");
+  await expect(contents).toBeVisible();
+  // It is the app's right sidebar: against the window's right edge, as tall as the page area.
+  const box = await contents.boundingBox();
+  const size = page.viewportSize();
+  if (!box || !size) throw new Error("no sidebar");
+  expect(Math.abs(box.x + box.width - size.width)).toBeLessThanOrEqual(1);
+  expect(box.height).toBeGreaterThan(size.height * 0.7);
+  await expect(contents.getByRole("link", { name: "Appearance" })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  // A title takes her to its card.
+  const apiKeys = page.getByRole("heading", { level: 2, name: "API keys" });
+  await expect(apiKeys).not.toBeInViewport();
+  await contents.getByRole("link", { name: "API keys" }).click();
+  await expect(apiKeys).toBeInViewport();
+  // The header's button closes it; it stays closed after a reload, and the same button brings it back.
+  await page.getByRole("button", { name: "Hide sections panel" }).click();
+  await expect(contents).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await expect(contents).toHaveCount(0);
+  await page.getByRole("button", { name: "Show sections panel" }).click();
+  await expect(contents).toBeVisible();
+});
+
+test("with a time chosen in Settings, a new card closes by itself and stays in the list", async ({
+  page,
+}) => {
+  await signIn(page);
+  await openSettings(page);
+  const setting = page.getByTestId("notification-timeout");
+  // Never, until she picks a time.
+  await expect(setting).toContainText("Never: a new notification stays in the corner");
+  await setting.getByRole("radio", { name: "5 s" }).click();
+  await expect(setting).toContainText("After 5 s on screen");
+  await leave(page, "Closes by itself");
+  await expect(cards(page)).toHaveCount(1);
+  await page.waitForTimeout(3_000);
+  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page)).toHaveCount(0, { timeout: 5_000 });
+  // Closed, not removed.
+  await expect(page.getByTestId("notification-row")).toHaveCount(1);
+  await expect(page.getByTestId("notification-row").first()).toHaveAttribute("data-new", "false");
+});

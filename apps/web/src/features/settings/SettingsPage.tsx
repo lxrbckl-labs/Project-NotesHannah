@@ -24,6 +24,8 @@ import { BackgroundCard } from "./BackgroundCard";
 import { HomeCard } from "./HomeCard";
 import { InstructionsCard } from "./InstructionsCard";
 import { KeyboardCard } from "./KeyboardCard";
+import { NotificationTimeoutSetting } from "./NotificationTimeoutSetting";
+import { SETTINGS_CARDS_ATTR } from "./SettingsContents";
 import { TabBarCard } from "./TabBarCard";
 
 function SettingsCard({
@@ -71,7 +73,8 @@ export function SettingsPage() {
   return (
     <Page>
       <PageHeader title="Settings" icon={<Settings />} />
-      <div className="grid gap-5">
+      {/* The right sidebar lists these cards by title (SettingsContents, drawn by the shell). */}
+      <div className="grid gap-5" {...{ [SETTINGS_CARDS_ATTR]: "" }}>
         <SettingsCard title="Appearance" description="Follow your device, or pick light or dark.">
           <ThemeSwitch />
           <div className="mt-4">
@@ -85,7 +88,8 @@ export function SettingsPage() {
           title="Notifications"
           description="What was done in your account. New ones also show in the corner until you close them."
         >
-          <NotificationList className="max-h-96" />
+          <NotificationList className="max-h-[28rem]" showTitle={false} />
+          <NotificationTimeoutSetting />
         </SettingsCard>
 
         <InstructionsCard />

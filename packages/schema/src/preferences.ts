@@ -97,6 +97,28 @@ export function resolveHomePage(saved: unknown): HomePage {
   return parsed.success ? parsed.data : DEFAULT_HOME_PAGE;
 }
 
+/**
+ * How long a new notification's card stays in the corner before it closes by itself, in seconds; `null` is
+ * never (the default): it stays until she closes it. Closing by itself is the same as her closing it: the
+ * notification stays in the list.
+ */
+export const NOTIFICATION_TIMEOUT = { min: 1, max: 3600 } as const;
+/** The choices the Settings page offers, in seconds. Any whole number in the range is accepted. */
+export const NOTIFICATION_TIMEOUT_CHOICES = [5, 10, 30, 60, 300] as const;
+export const NotificationTimeout = z
+  .number()
+  .int()
+  .min(NOTIFICATION_TIMEOUT.min)
+  .max(NOTIFICATION_TIMEOUT.max)
+  .nullable();
+export type NotificationTimeout = z.infer<typeof NotificationTimeout>;
+
+/** What was saved, or never when nothing valid was. */
+export function resolveNotificationTimeout(saved: unknown): NotificationTimeout {
+  const parsed = NotificationTimeout.safeParse(saved);
+  return parsed.success ? parsed.data : null;
+}
+
 /** What the server returns: every field resolved, so a client never has to fill in a default. */
 export const Preferences = z.object({
   tabOrder: TabOrder,
@@ -108,6 +130,8 @@ export const Preferences = z.object({
   shortcutBadges: z.boolean().default(true),
   /** Where the app's mark in the header leads; the library until she picks another place. */
   homePage: HomePage.default(DEFAULT_HOME_PAGE),
+  /** Seconds before a notification's corner card closes by itself; null (the default) is never. */
+  notificationTimeout: NotificationTimeout.default(null),
 });
 export type Preferences = z.infer<typeof Preferences>;
 
@@ -126,6 +150,8 @@ export const PreferencesPatch = z
     shortcutBadges: z.boolean().optional(),
     /** The page the app's mark in the header leads to. */
     homePage: HomePage.optional(),
+    /** Seconds before a notification's corner card closes by itself, or null for never. */
+    notificationTimeout: NotificationTimeout.optional(),
   })
   .strict();
 export type PreferencesPatch = z.infer<typeof PreferencesPatch>;

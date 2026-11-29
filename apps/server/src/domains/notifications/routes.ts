@@ -51,14 +51,23 @@ export function notificationsRoutes(service: NotificationsService): Hono<AppEnv>
     return c.json(service.clearAll(getAuth(c)));
   });
 
-  app.post("/notifications/:id/dismiss", requireSession, (c) => {
-    const parsed = NotificationId.safeParse(c.req.param("id"));
+  const nid = (value: string | undefined) => {
+    const parsed = NotificationId.safeParse(value);
     if (!parsed.success) {
       throw new AppError("not_found", "No such notification.", {
         hint: "Notification IDs look like ntf_...; list them with GET /api/notifications.",
       });
     }
-    return c.json({ notification: service.dismiss(getAuth(c), parsed.data) });
+    return parsed.data;
+  };
+
+  app.post("/notifications/:id/dismiss", requireSession, (c) => {
+    return c.json({ notification: service.dismiss(getAuth(c), nid(c.req.param("id"))) });
+  });
+
+  // Remove one from her list (the X on a notification in the list): "Clear all" for a single one.
+  app.post("/notifications/:id/clear", requireSession, (c) => {
+    return c.json(service.clear(getAuth(c), nid(c.req.param("id"))));
   });
 
   return app;

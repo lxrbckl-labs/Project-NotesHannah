@@ -31,7 +31,13 @@ Each person has her own list. Another person's notification behaves exactly like
 |---|---|---|
 | New | Left, not closed yet (`dismissedAt` empty). | A card in the corner of the screen until she closes it, and the number on the notifications button. |
 | Closed | She closed its card (`dismissedAt` set). | Gone from the corner; still in the list behind the notifications button. |
-| Cleared | She pressed "Clear all" (`cleared_at` set). | Gone from the list too, and never sent again. |
+| Cleared | She removed it from the list with its X, or pressed "Clear all" (`cleared_at` set). | Gone from the list too, and never sent again. |
+
+**Closing by itself.** By default a card never closes by itself. In Settings, under Notifications, she can
+pick a time ("Close a new one by itself": 5 s, 10 s, 30 s, 1 min, 5 min, or Never). With a time set, a
+card closes that long after it appeared on her screen, exactly as if she had closed it: the notification
+stays in the list. The choice is a preference on her account (`notificationTimeout`, whole seconds from 1
+to 3600, or `null` for never, through `PATCH /api/me/preferences`), so it follows her to every device.
 
 Clearing is a mark, never a delete: the row stays in the database with the time it was cleared (and, if
 it was still new, the same time as its closing). Closing twice changes nothing; the first time stays.

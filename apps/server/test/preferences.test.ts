@@ -220,6 +220,26 @@ describe("the home page", () => {
   });
 });
 
+describe("how long a notification's card stays", () => {
+  test("never for a new account, a time once set, hers alone, and back to never", async () => {
+    const { get, patch, hannah, bea } = await setup();
+    expect((await get(hannah)).notificationTimeout).toBeNull();
+    expect((await patch(hannah, { notificationTimeout: 30 })).status).toBe(200);
+    expect((await get(hannah)).notificationTimeout).toBe(30);
+    expect((await get(bea)).notificationTimeout).toBeNull();
+    expect((await patch(hannah, { notificationTimeout: null })).status).toBe(200);
+    expect((await get(hannah)).notificationTimeout).toBeNull();
+  });
+
+  test("refuses a time that is not a whole number of seconds from 1 to 3600", async () => {
+    const { get, patch, hannah } = await setup();
+    for (const bad of [0, -5, 2.5, 3601, "30", true]) {
+      expect((await patch(hannah, { notificationTimeout: bad })).status).toBe(400);
+    }
+    expect((await get(hannah)).notificationTimeout).toBeNull();
+  });
+});
+
 describe("the shortcut badges switch", () => {
   test("on for a new account, off once turned off, hers alone, and back on", async () => {
     const { get, patch, hannah, bea } = await setup();

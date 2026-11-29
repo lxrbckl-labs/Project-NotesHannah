@@ -243,6 +243,9 @@ export const api = {
     request("POST", `/notifications/${id}/dismiss`, {
       schema: z.object({ notification: Notification }),
     }).then((r) => r.notification),
+  /** Remove one from her list ("Clear all" for a single one). */
+  removeNotification: (id: string) =>
+    request("POST", `/notifications/${id}/clear`, { schema: z.object({ cleared: z.number() }) }),
   clearNotifications: () =>
     request("POST", "/notifications/clear", { schema: z.object({ cleared: z.number() }) }),
   changePassword: (input: ChangePasswordInput) =>

@@ -164,6 +164,8 @@ export function createMockBackend(options: MockOptions = {}) {
   let shortcutBadges = true;
   /** Where the header's mark leads (Settings, "Home page"). */
   let homePage: HomePage = "library";
+  /** Seconds before a notification's corner card closes by itself; null is never (Settings). */
+  let notificationTimeout: number | null = null;
   let signedIn = false;
   let password = MOCK_PASSWORD;
   let failedLogins = 0;
@@ -873,6 +875,14 @@ export function createMockBackend(options: MockOptions = {}) {
       notifications = [];
       return ok({ cleared });
     }
+    const removed = /^\/notifications\/([^/]+)\/clear$/.exec(path);
+    if (removed && method === "POST") {
+      if (!notifications.some((n) => n.id === removed[1])) {
+        return fail("not_found", "No such notification.");
+      }
+      notifications = notifications.filter((n) => n.id !== removed[1]);
+      return ok({ cleared: 1 });
+    }
     const dismissed = /^\/notifications\/([^/]+)\/dismiss$/.exec(path);
     if (dismissed && method === "POST") {
       const found = notifications.find((n) => n.id === dismissed[1]);
@@ -888,6 +898,7 @@ export function createMockBackend(options: MockOptions = {}) {
           tourSeen: true,
           shortcutBadges,
           homePage,
+          notificationTimeout,
         },
       });
     }
@@ -896,6 +907,7 @@ export function createMockBackend(options: MockOptions = {}) {
       if (patch.instructions !== undefined) instructions = patch.instructions;
       if (patch.shortcutBadges !== undefined) shortcutBadges = patch.shortcutBadges;
       if (patch.homePage !== undefined) homePage = patch.homePage;
+      if (patch.notificationTimeout !== undefined) notificationTimeout = patch.notificationTimeout;
       if (patch.tabOrder !== undefined) {
         tabOrder = patch.tabOrder === null || patch.tabOrder.length === 0 ? null : patch.tabOrder;
       }
@@ -906,6 +918,7 @@ export function createMockBackend(options: MockOptions = {}) {
           tourSeen: true,
           shortcutBadges,
           homePage,
+          notificationTimeout,
         },
       });
     }
