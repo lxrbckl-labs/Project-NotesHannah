@@ -1,4 +1,9 @@
-import type { RequestLink, RequestStatus, StudyRequestWithContext } from "@notes/schema";
+import type {
+  RequestAttachment,
+  RequestLink,
+  RequestStatus,
+  StudyRequestWithContext,
+} from "@notes/schema";
 
 /**
  * An invented set of requests for the demo, tests and screenshots: a dozen in every state, with
@@ -88,6 +93,8 @@ interface Seed {
     previousStatus: "done" | "declined";
   }>;
   note?: string;
+  /** Files she attached. */
+  attachments?: RequestAttachment[];
 }
 
 const SEEDS: Seed[] = [
@@ -106,6 +113,28 @@ const SEEDS: Seed[] = [
     message: "",
     status: "waiting",
     ago: 95,
+    attachments: [
+      {
+        fileId: fid(2),
+        name: "ARBs handout.pdf",
+        state: "available",
+        type: "pdf",
+        bytes: 1_840_000,
+        pageCount: 8,
+        status: "converted",
+        nodeId: nid(2),
+      },
+      {
+        fileId: fid(3),
+        name: "Whiteboard photo.jpg",
+        state: "trashed",
+        type: "jpeg",
+        bytes: 2_400_000,
+        pageCount: 1,
+        status: "converted",
+        nodeId: nid(2),
+      },
+    ],
   },
   {
     n: 3,
@@ -254,6 +283,7 @@ export function seedRequests(now: number): StudyRequestWithContext[] {
       target: s.target,
       kind: s.kind,
       message: s.message,
+      attachments: s.attachments ?? [],
       status: s.status,
       createdBy: { type: "user", userId: USER },
       claimedBy:

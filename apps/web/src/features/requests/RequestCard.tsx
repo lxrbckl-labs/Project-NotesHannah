@@ -14,6 +14,7 @@ import {
   targetTypeLabel,
 } from "./model/wording";
 import type { StudyRequestWithContext } from "./types";
+import { AttachmentList } from "./ui/attachments";
 import { useRequestsEnv } from "./ui/context";
 import { KindTag, LinkChip, StatusPill, TargetIcon } from "./ui/parts";
 
@@ -120,6 +121,7 @@ export function RequestCard({
           </p>
         </details>
       ) : null}
+      <AttachmentList attachments={request.attachments ?? []} />
 
       {answered && reply ? (
         <section

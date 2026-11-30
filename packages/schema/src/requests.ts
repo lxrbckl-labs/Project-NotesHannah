@@ -11,6 +11,7 @@ import {
   RequestId,
   UserId,
 } from "./ids.js";
+import { FileStatus, FileType } from "./sources.js";
 
 /**
  * The request queue (features L1 to L5). She leaves a request inside the app;
@@ -32,6 +33,8 @@ export const REQUEST_LIMITS = {
   links: 50,
   /** Reopen notes kept on one request. */
   reopens: 50,
+  /** Files she attaches to one request (each within the upload limits of any upload). */
+  attachments: 20,
 } as const;
 
 // ---- targets -----------------------------------------------------------
@@ -389,6 +392,33 @@ export const RequestInstructions = z.strictObject({
 });
 export type RequestInstructions = z.infer<typeof RequestInstructions>;
 
+/**
+ * A file she attached when she left the request: uploaded through the normal upload route, then
+ * named here. It is an ordinary source file of hers (filed under the request's lecture, or in the
+ * inbox), so it can later be moved, trashed or deleted for good; the request keeps the row and says
+ * what became of it instead of breaking.
+ */
+export const RequestAttachmentState = z.enum(["available", "trashed", "deleted"]);
+export type RequestAttachmentState = z.infer<typeof RequestAttachmentState>;
+
+export const RequestAttachment = z.object({
+  fileId: FileId,
+  /** Its name now; once it is deleted for good, the name it had when she attached it. */
+  name: z.string(),
+  /** "available", "trashed" (in her trash, restorable) or "deleted" (gone for good). */
+  state: RequestAttachmentState,
+  /** The detected file type; null once deleted. */
+  type: FileType.nullable(),
+  bytes: z.number().int().min(0).nullable(),
+  /** Pages or slides, once converted; null before that or once deleted. */
+  pageCount: z.number().int().min(0).nullable(),
+  /** Where it is in conversion (uploaded, converting, converted, transcribed, filed, failed); null once deleted. */
+  status: FileStatus.nullable(),
+  /** Where it is filed; null while in the inbox or once deleted. */
+  nodeId: NodeId.nullable(),
+});
+export type RequestAttachment = z.infer<typeof RequestAttachment>;
+
 export const StudyRequest = z.object({
   id: RequestId,
   userId: UserId,
@@ -398,6 +428,8 @@ export const StudyRequest = z.object({
   message: z.string().max(REQUEST_LIMITS.messageChars),
   /** The saved instructions she attached, as they were then; absent or null when she chose none. */
   instructions: RequestInstructions.nullable().optional(),
+  /** Files she attached, in the order she added them. Empty when she attached none. */
+  attachments: z.array(RequestAttachment).max(REQUEST_LIMITS.attachments).default([]),
   status: RequestStatus,
   /** Always her; agents never create requests. */
   createdBy: z.strictObject({ type: z.literal("user"), userId: UserId }),
@@ -449,7 +481,10 @@ export type RequestCounts = z.infer<typeof RequestCounts>;
 
 const Message = z.string().trim().max(REQUEST_LIMITS.messageChars);
 
-/** Hers. `message` may be left out for a quick action; "other" needs it. */
+/**
+ * Hers. `message` may be left out for a quick action; "other" needs it, unless saved instructions or
+ * attached files say what she wants.
+ */
 export const CreateRequestInput = z
   .strictObject({
     target: RequestTarget,
@@ -457,13 +492,31 @@ export const CreateRequestInput = z
     message: Message.default(""),
     /** Saved instructions to carry with the request (a copy of their title and body). */
     instructions: RequestInstructions.nullable().optional(),
+    /**
+     * Files to attach, in order: IDs of files she uploaded (POST /api/uploads) that are hers and not
+     * in the trash. Files still in the inbox are filed under the request's lecture (or its course's
+     * Sources) when the request is made.
+     */
+    attachments: z
+      .array(FileId)
+      .max(REQUEST_LIMITS.attachments, {
+        error: `Attach at most ${REQUEST_LIMITS.attachments} files to one request.`,
+      })
+      .refine((ids) => new Set(ids).size === ids.length, {
+        error: "Each file can be attached only once.",
+      })
+      .optional(),
   })
-  // With instructions attached, the instructions say what she wants: no message is needed.
+  // Instructions or attached files say what she wants (work from these): no message is needed.
   .refine(
-    (input) => !kindNeedsMessage(input.kind) || input.message.length > 0 || !!input.instructions,
+    (input) =>
+      !kindNeedsMessage(input.kind) ||
+      input.message.length > 0 ||
+      !!input.instructions ||
+      (input.attachments?.length ?? 0) > 0,
     {
       error:
-        'A request of kind "other" needs a message: say what you want. Quick actions (wrong, unclear, expand, more_like_this, make_questions, summarise, quiz_me) can leave it out.',
+        'A request of kind "other" needs a message: say what you want. Quick actions (wrong, unclear, expand, more_like_this, make_questions, summarise, quiz_me) can leave it out, and so can a request with saved instructions or attached files.',
       path: ["message"],
     },
   );

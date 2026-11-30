@@ -254,6 +254,8 @@ export function createServices(deps: ServicesDeps, options: ServicesOptions = {}
       lookup: createDbTargetLookup(db, { question: createQuestionTargets(db) }),
       activity: activity.port,
       changes,
+      // Her uploads attached to a request are filed through the files domain, logged like any filing.
+      attachments: { file: (auth, fileId, nodeId) => void files.fileUnder(auth, fileId, nodeId) },
     },
   );
   const documents = createDocumentsService(

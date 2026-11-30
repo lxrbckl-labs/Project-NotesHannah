@@ -45,7 +45,7 @@ converter container and headless Claude Code and Codex sessions (see Live checks
 | `search_notes` | Unified search: names, transcribed pages, document blocks, questions, concepts, her saved references, her side notes | read-only |
 | `edit_library` | create, update (rename), move, duplicate, trash, restore; claim and release any library item or document for writing | destructive |
 | `changes` | The change feed since a cursor | read-only |
-| `requests` | Her requests: list (waiting first, with target, path, preview, and the saved instructions she attached), claim, release, complete with a reply and links (figures in the reply are checked against its sources), decline with a reason; `instructions` lists every instruction she saved in Settings (read only) | write |
+| `requests` | Her requests: list (waiting first, with target, path, preview, the saved instructions she attached, and the files she attached with their `fil_` IDs, page counts and conversion status), claim, release, complete with a reply and links (figures in the reply are checked against its sources), decline with a reason; `instructions` lists every instruction she saved in Settings (read only) | write |
 | `source_files` | upload links, list (status and transcription progress), wait for conversion, claim, release, file, move (or back to the inbox), retry, rename; `restore_transcript` makes an earlier transcript revision of a page current again (as a new revision); filing is refused while pages have no transcript unless forced with a reason | write |
 | `get_page` | Page image inline (WebP) or a signed link; native text, notes, the current transcript, neighbours, how often it is cited | read-only |
 | `save_transcript` | Verbatim transcript with flags; refuses unflagged doses | write |
@@ -152,7 +152,8 @@ In one live run an agent's reply to her dose request cited the slide but stated 
 does not give, and nothing checked it. When an agent completes a request (domain `requests`,
 so MCP and the HTTP API alike), every number with a unit, range or decimal in the reply is looked
 for in: the page(s) or block(s) the request is about (a `node` request: the documents and files under
-it), the objects the agent passes in `links`, and her own message. Figures found nowhere come back as
+it), the files she attached to the request (added 2026-11-30), the objects the agent passes in
+`links`, and her own message. Figures found nowhere come back as
 a refusal, naming them, before anything is completed; the agent must add a link to a source that
 contains them, fix the reply, or pass `acknowledgeUnsourced: true`. An acknowledged reply is stored
 with `unsourcedFigures: true` and the list (`unsourcedFigureList`) on the reply, and the app shows it
@@ -309,6 +310,7 @@ Checked against every route in `apps/server/src/domains/*/routes.ts` on 2026-11-
 | Calendar: exams, days studied, streak | `GET /api/calendar` | `study_progress` calendar | **added 2026-11-22** |
 | Requests: list, get, counts, claim, release, complete, decline | `/api/requests...` | `requests`, `get_item` | covered |
 | A request's instructions | `instructions` on each request | `requests` list and claim (follow them) | covered |
+| A request's attached files | `attachments` on each request | `requests` list and claim (read them with `get_item` and `text`; wait for any still converting) | **added 2026-11-30** |
 | Leave, edit, cancel, reopen a request | `POST /api/requests`, `PATCH`, `/cancel`, `/reopen` | none | excluded: requests are hers to agents (the domain refuses agents) |
 | Saved instructions: read | `GET /api/me/preferences` `instructions` | `requests` instructions | **added 2026-11-22** |
 | Saved instructions: add, edit, delete | `PATCH /api/me/preferences` `instructions` | none | excluded for now: they are her rules for agents, so an agent rewriting them would be writing its own rules; the route takes her session only; left for Alex |

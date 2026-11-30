@@ -4,11 +4,12 @@
  *        ?slow=800 (delay every call)  ?fail=1 (every call fails)  ?empty=1 (no requests)
  *        ?fresh=1 (forget which answers she has seen)  ?bar=0 (hide the demo bar)
  */
-import type { RequestTarget } from "@notes/schema";
+import { newId, type RequestAttachment, type RequestTarget, type SourceFile } from "@notes/schema";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../../app/styles.css";
 import { SegmentedControl } from "../../../components/ui/segmented";
+import { ApiClientError, setUploadTransport } from "../../../lib/api";
 import { AskButton } from "../AskButton";
 import { RequestsBadge } from "../RequestsBadge";
 import { RequestsView } from "../RequestsView";
@@ -31,7 +32,87 @@ if (params.get("fresh") === "1") {
   }
 }
 
+/**
+ * Uploads in the demo: no server, so each file "uploads" in a second or so and is remembered for the
+ * store. A file whose name contains "broken" fails the first time (to show Retry).
+ */
+const uploaded = new Map<string, RequestAttachment>();
+const failedOnce = new Set<string>();
+setUploadTransport((file, _nodeId, onProgress) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let rejectNow: (error: unknown) => void = () => {};
+  const promise = new Promise<SourceFile>((resolve, reject) => {
+    rejectNow = reject;
+    let done = 0;
+    const step = () => {
+      done += 0.25;
+      onProgress(Math.min(done, 1));
+      if (done < 1) {
+        timer = setTimeout(step, 150);
+        return;
+      }
+      if (file.name.includes("broken") && !failedOnce.has(file.name)) {
+        failedOnce.add(file.name);
+        reject(
+          new ApiClientError(0, {
+            code: "network",
+            message: "Could not reach the server.",
+            hint: "Check your connection and try again.",
+          }),
+        );
+        return;
+      }
+      const at = new Date().toISOString();
+      const id = newId("file");
+      const type = /\.(png)$/i.test(file.name)
+        ? "png"
+        : /\.jpe?g$/i.test(file.name)
+          ? "jpeg"
+          : "pdf";
+      uploaded.set(id, {
+        fileId: id,
+        name: file.name,
+        state: "available",
+        type,
+        bytes: Math.max(1, file.size),
+        pageCount: null,
+        status: "converting",
+        nodeId: null,
+      });
+      resolve({
+        id,
+        userId: "usr_00000000000000000000000001",
+        nodeId: null,
+        originalName: file.name,
+        sha256: "0".repeat(64),
+        bytes: Math.max(1, file.size),
+        type,
+        status: "converting",
+        errorCode: null,
+        errorMessage: null,
+        pageCount: null,
+        uploadedBy: { type: "user", userId: "usr_00000000000000000000000001" },
+        claimedBy: null,
+        claimedAt: null,
+        createdAt: at,
+        updatedAt: at,
+        trashedAt: null,
+        conversionNotes: [],
+      });
+    };
+    timer = setTimeout(step, 150);
+  });
+  return {
+    promise,
+    cancel: () => {
+      clearTimeout(timer);
+      rejectNow(new ApiClientError(0, { code: "cancelled", message: "Upload canceled." }));
+    },
+  };
+});
+
 const store = createMockRequestsStore({
+  files: (fileId) => uploaded.get(fileId),
   delayMs: Number(params.get("slow") ?? 0) || undefined,
   failWith: params.get("fail") === "1" ? "The demo server is pretending to be down." : undefined,
   empty: params.get("empty") === "1",

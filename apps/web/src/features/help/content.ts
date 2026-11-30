@@ -871,6 +871,11 @@ export const SECTIONS: GuideSection[] = [
         kind: "p",
         text: "When you ask an agent, pick one from the Instructions list in the request. It travels with the request and the assistant follows it. With an instruction chosen you do not have to type anything else. The request keeps its own copy, so changing the instruction later does not change what an older request asked for.",
       },
+      { kind: "h3", text: "Sending files with a request" },
+      {
+        kind: "p",
+        text: "To have something made from new material, such as a study guide from this week's slides, attach the files to the request. Choose Attach files and pick several at once, or drop them on the request window: PDFs, PowerPoints, Word files or photos, up to 20. Each one shows its upload; the X takes it off, and Retry tries again if one did not upload. The files are filed under the lecture you asked about, and the assistant reads them. With files attached you do not have to type anything else.",
+      },
       {
         kind: "p",
         text: "Your requests are listed on the Requests screen: the sidebar on a larger screen, or Settings on a phone.",

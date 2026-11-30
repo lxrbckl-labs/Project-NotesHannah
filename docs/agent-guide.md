@@ -97,6 +97,16 @@ with "text": true), write the lecture note (write_document), record concepts and
 relations (concepts upsert), author practice questions (practice_questions
 create), and release every claim.
 
+Files attached to a request: she can upload files with a request (slides, PDFs,
+Word files, photos). The request lists them under "attachments" with their fil_
+IDs, page counts and conversion status. They are ordinary source files, already
+filed under the request's lecture (or the course's Sources section, or the inbox
+for a request on the whole library): read them with get_item {"id":"fil_...",
+"text": true}, wait for any still converting (source_files wait), and transcribe
+pages without a transcript before you cite them. A request with files and no
+message means: turn these into study material for that place. A file shown as in
+the trash or deleted is gone; work from the rest.
+
 Filing needs transcripts: source_files file (and move) is refused while any page
 of the file has no transcript, and the error lists the page numbers. Only if a
 page truly cannot be transcribed, pass "force": true with a short "reason"

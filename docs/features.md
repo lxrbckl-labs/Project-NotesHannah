@@ -136,6 +136,17 @@ Added 2026-11-15. How she asks for things without running an agent herself.
 - **L4** She sees the agent's reply on the request and can reopen it.
 - **L5** Quick actions on a block for the common cases: wrong, unclear, more like this,
   make questions from this.
+- **L6** (2026-11-30) She can attach files to a request ("here are this week's slides, make a
+  study guide"): up to 20 per request, PDF, PowerPoint, Word, OpenDocument or photos, the same
+  limits as any upload. In the request dialog, "Attach files" picks several at once, or she drops
+  them on the dialog. Each file is a row with its size and upload progress and an X; a failed
+  upload says why and offers Retry. The request can be left once every file is uploaded, and
+  files alone are enough for "something else" (no words needed). Removing a file, or closing the
+  dialog without leaving the request, puts the files she uploaded for it in the trash. Uploads are
+  filed under the request's lecture (or the course's Sources section; the inbox for a request on
+  the whole library). The request card lists the files; each opens where files open, and one
+  later trashed or deleted shows as such. Agents see the files on the request (`requests` list
+  and claim, with their fil_ IDs and conversion status) and are told to read them with get_item.
 
 ## M. Exam planner
 

@@ -13,6 +13,7 @@ import {
   type ReleaseRequestInput,
   type ReopenRequestInput,
   type RequestAction,
+  type RequestAttachment,
   type RequestCounts,
   type RequestInstructions,
   type RequestReopen,
@@ -50,6 +51,38 @@ export interface RequestsPorts {
   claimTtlMs?: number;
   /** The text a reply's figures are checked against. Default: read the documents, files and questions tables. */
   sourceTexts?: SourceTexts;
+  /**
+   * Files the attached uploads that are still in the inbox under the request's place (the files
+   * service's own filing, so the move is logged like any other). Default: none, they stay in the inbox.
+   */
+  attachments?: AttachmentFiler;
+}
+
+/** The files domain's filing, as requests use it. */
+export interface AttachmentFiler {
+  /** File one of her files under `nodeId`, as `auth`. Throws when it cannot; the file then stays put. */
+  file(auth: AuthContext, fileId: string, nodeId: string): void;
+}
+
+interface AttachmentRow {
+  file_id: string;
+  name: string;
+  // From source_files; all null once the file is deleted for good.
+  original_name: string | null;
+  type: RequestAttachment["type"];
+  bytes: number | null;
+  page_count: number | null;
+  status: RequestAttachment["status"];
+  node_id: string | null;
+  trashed_at: number | null;
+  live: number | null;
+}
+
+interface PlaceLink {
+  id: string;
+  kind: string;
+  section: string | null;
+  depth: number;
 }
 
 interface Row {
@@ -163,6 +196,31 @@ export function createRequestsService(
     counts: db.prepare(
       "SELECT status, COUNT(*) AS n FROM requests WHERE user_id = ? AND hidden_at IS NULL GROUP BY status",
     ),
+    attachments: db.prepare(
+      `SELECT a.file_id, a.name, f.original_name, f.type, f.bytes, f.page_count, f.status, f.node_id,
+         f.trashed_at, f.id IS NOT NULL AS live
+       FROM request_attachments a
+       LEFT JOIN source_files f ON f.id = a.file_id AND f.user_id = a.user_id
+       WHERE a.request_id = ? ORDER BY a.position`,
+    ),
+    attach: db.prepare(
+      `INSERT INTO request_attachments (request_id, user_id, position, file_id, name, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ),
+    file: db.prepare(
+      "SELECT id, original_name, node_id, trashed_at FROM source_files WHERE id = ? AND user_id = ?",
+    ),
+    // The target's node and everything above it, nearest first.
+    above: db.prepare(
+      `WITH RECURSIVE up(id, parent_id, kind, section, depth) AS (
+         SELECT id, parent_id, kind, section, 0 FROM nodes WHERE id = ? AND user_id = ?
+         UNION ALL
+         SELECT n.id, n.parent_id, n.kind, n.section, up.depth + 1 FROM nodes n JOIN up ON n.id = up.parent_id
+       ) SELECT id, kind, section, depth FROM up ORDER BY depth`,
+    ),
+    sourcesOf: db.prepare(
+      "SELECT id FROM nodes WHERE parent_id = ? AND user_id = ? AND kind = 'section' AND section = 'sources'",
+    ),
   };
 
   const rowOf = (userId: string, id: string) => q.byId.get(id, userId) as Row | undefined;
@@ -206,6 +264,33 @@ export function createRequestsService(
     }
   }
 
+  /** What became of each attached file: there, in the trash, or deleted for good. */
+  function attachmentsOf(r: Row): RequestAttachment[] {
+    return (q.attachments.all(r.id) as AttachmentRow[]).map((a) =>
+      a.live
+        ? {
+            fileId: a.file_id,
+            name: a.original_name ?? a.name,
+            state: a.trashed_at === null ? "available" : "trashed",
+            type: a.type,
+            bytes: a.bytes,
+            pageCount: a.page_count,
+            status: a.status,
+            nodeId: a.node_id,
+          }
+        : {
+            fileId: a.file_id,
+            name: a.name,
+            state: "deleted",
+            type: null,
+            bytes: null,
+            pageCount: null,
+            status: null,
+            nodeId: null,
+          },
+    );
+  }
+
   function toRequest(r: Row): StudyRequest {
     const claimed = r.status === "in_progress" && r.claimed_by !== null;
     return {
@@ -215,6 +300,7 @@ export function createRequestsService(
       kind: r.kind,
       message: r.message,
       instructions: r.instructions ? (JSON.parse(r.instructions) as RequestInstructions) : null,
+      attachments: attachmentsOf(r),
       status: r.status,
       createdBy: { type: "user", userId: r.user_id },
       claimedBy: claimed ? (JSON.parse(r.claimed_by as string) as Actor) : null,
@@ -348,34 +434,106 @@ export function createRequestsService(
         hint: "Cancel some, or wait for an agent to work through the queue.",
       });
     }
+    const attached = (input.attachments ?? []).map((fileId) => attachable(auth.userId, fileId));
     const t = now();
     const target = input.target;
     const id = newId("request", t);
-    q.insert.run({
-      id,
-      user_id: auth.userId,
-      target_type: target.type,
-      node_id: target.type === "node" ? target.nodeId : null,
-      document_id: target.type === "document" || target.type === "block" ? target.documentId : null,
-      block_id: target.type === "block" ? target.blockId : null,
-      file_id: target.type === "source" ? target.fileId : null,
-      page_id: target.type === "source" ? (target.pageId ?? null) : null,
-      question_id: target.type === "question" ? target.questionId : null,
-      scope_node_id:
-        target.type === "node" ||
-        target.type === "document" ||
-        target.type === "block" ||
-        target.type === "question"
-          ? info.nodeId
-          : null,
-      kind: input.kind,
-      message: input.message,
-      // A copy of the instructions as they are now; later edits in Settings never reach this request.
-      instructions: input.instructions ? JSON.stringify(input.instructions) : null,
-      t,
-    });
+    db.transaction(() => {
+      q.insert.run({
+        id,
+        user_id: auth.userId,
+        target_type: target.type,
+        node_id: target.type === "node" ? target.nodeId : null,
+        document_id:
+          target.type === "document" || target.type === "block" ? target.documentId : null,
+        block_id: target.type === "block" ? target.blockId : null,
+        file_id: target.type === "source" ? target.fileId : null,
+        page_id: target.type === "source" ? (target.pageId ?? null) : null,
+        question_id: target.type === "question" ? target.questionId : null,
+        scope_node_id:
+          target.type === "node" ||
+          target.type === "document" ||
+          target.type === "block" ||
+          target.type === "question"
+            ? info.nodeId
+            : null,
+        kind: input.kind,
+        message: input.message,
+        // A copy of the instructions as they are now; later edits in Settings never reach this request.
+        instructions: input.instructions ? JSON.stringify(input.instructions) : null,
+        t,
+      });
+      attached.forEach((file, position) => {
+        q.attach.run(id, auth.userId, position, file.id, file.original_name, t);
+      });
+    })();
+    // Uploads still in the inbox go where the request is about; files already filed stay put.
+    const place = attached.some((f) => f.node_id === null) ? placeFor(auth.userId, info) : null;
+    if (place !== null && ports.attachments) {
+      for (const file of attached) {
+        if (file.node_id !== null) continue;
+        try {
+          ports.attachments.file(auth, file.id, place);
+        } catch {
+          // A place that went away meanwhile is not worth losing the request over: it stays in the inbox.
+        }
+      }
+    }
     log(auth, need(auth.userId, id), "request.created", `Left ${words(need(auth.userId, id))}`);
     return view(need(auth.userId, id));
+  }
+
+  /** A file she may attach: hers, and not in the trash. */
+  function attachable(
+    userId: string,
+    fileId: string,
+  ): { id: string; original_name: string; node_id: string | null } {
+    const file = q.file.get(fileId, userId) as
+      | { id: string; original_name: string; node_id: string | null; trashed_at: number | null }
+      | undefined;
+    if (!file) {
+      throw new AppError("not_found", `No such file to attach: ${fileId}.`, {
+        hint: 'Upload it first (POST /api/uploads), then send the "id" of the file it returns.',
+        example: { ...REQUEST_EXAMPLES.create, attachments: ["fil_01J9Z8Y7X6W5V4T3S2R1Q0P9N8"] },
+      });
+    }
+    if (file.trashed_at !== null) {
+      throw new AppError(
+        "conflict",
+        `${file.original_name} is in the trash, so it cannot be attached.`,
+        {
+          hint: "Restore it first, or attach another file.",
+        },
+      );
+    }
+    return file;
+  }
+
+  /**
+   * Where her uploads for this request are filed: the nearest lecture at or above what it is about;
+   * otherwise a folder inside the course's Sources section, or that section itself; otherwise, for
+   * anything else inside a course, the course's Sources section. null (the inbox) for the whole
+   * library, a term, or a file that is itself in the inbox.
+   */
+  function placeFor(userId: string, info: TargetInfo): string | null {
+    if (info.nodeId === null) return null;
+    const chain = q.above.all(info.nodeId, userId) as PlaceLink[];
+    let folder: string | null = null;
+    for (const node of chain) {
+      if (node.kind === "lecture") return node.id;
+      if (node.kind === "folder") folder ??= node.id;
+      if (node.kind === "section") {
+        if (node.section === "sources") return folder ?? node.id;
+        const course = chain.find((n) => n.depth === node.depth + 1);
+        return course ? sourcesSection(course.id, userId) : null;
+      }
+      if (node.kind === "course") return sourcesSection(node.id, userId);
+    }
+    return null;
+  }
+
+  function sourcesSection(courseId: string, userId: string): string | null {
+    return (q.sourcesOf.get(courseId, userId) as { id: string } | undefined)?.id ?? null;
   }
 
   function edit(auth: AuthContext, id: string, input: EditRequestInput): StudyRequestWithContext {
@@ -383,7 +541,9 @@ export function createRequestsService(
     check(auth, r.status, "edit");
     const kind = input.kind ?? r.kind;
     const message = input.message ?? r.message;
-    if (kindNeedsMessage(kind) && message.length === 0) {
+    // As when it was made: instructions or attached files say what she wants without a message.
+    const hasAttachments = (q.attachments.all(r.id) as AttachmentRow[]).length > 0;
+    if (kindNeedsMessage(kind) && message.length === 0 && !r.instructions && !hasAttachments) {
       throw new AppError("invalid_input", 'A request of kind "other" needs a message.', {
         hint: "Say what you want, or pick one of the quick actions.",
         example: REQUEST_EXAMPLES.edit,
@@ -594,7 +754,14 @@ export function createRequestsService(
    * whether a figure that does occur is the right one.
    */
   function unsourcedFigures(r: Row, input: CompleteRequestInput): string[] {
-    const texts = [r.message, ...sourceTexts(r.user_id, targetOf(r), input.links)];
+    // The files she attached are sources of this request too.
+    const attached = attachmentsOf(r)
+      .filter((a) => a.state !== "deleted")
+      .map((a) => ({ type: "source" as const, fileId: a.fileId }));
+    const texts = [
+      r.message,
+      ...sourceTexts(r.user_id, targetOf(r), [...input.links, ...attached]),
+    ];
     return figuresNotIn(input.reply, texts);
   }
 
@@ -641,7 +808,7 @@ export function createRequestsService(
       const shown = unsourced.slice(0, 8).map((f) => `"${f}"`);
       throw new AppError(
         "invalid_input",
-        `Warning: the reply states ${shown.join(", ")}${unsourced.length > shown.length ? ", …" : ""}, which ${unsourced.length === 1 ? "does" : "do"} not occur in the pages or blocks this request is about, in her message, or in what you cited. Nothing was completed.`,
+        `Warning: the reply states ${shown.join(", ")}${unsourced.length > shown.length ? ", …" : ""}, which ${unsourced.length === 1 ? "does" : "do"} not occur in the pages or blocks this request is about, in the files she attached, in her message, or in what you cited. Nothing was completed.`,
         {
           hint: 'Check each figure against the source page. Fix the reply, or add to "links" the page ({"type":"source",...}) or block that contains it. Only if it truly comes from general knowledge, complete again with "acknowledgeUnsourced": true: she then sees the reply flagged "contains figures not found in your notes".',
           example: {

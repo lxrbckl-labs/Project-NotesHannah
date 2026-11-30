@@ -5,9 +5,11 @@ import { Button } from "../../components/ui/button";
 import { Notice } from "../../components/ui/notice";
 import { Sheet } from "../../components/ui/sheet";
 import { describeError } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import { REQUEST_STATUS_HUE } from "../../lib/roles";
 import { HONEST_NOTE, TARGET_NOUN } from "./model/wording";
 import type { SubmitRequest } from "./types";
+import { AttachFiles, useAttachDrop, useAttachmentUploads } from "./ui/attachments";
 import { Examples, KindPicker, MessageBox } from "./ui/form";
 import { InstructionPicker, useSavedInstructions } from "./ui/instructions";
 import { TargetIcon } from "./ui/parts";
@@ -54,6 +56,11 @@ export function RequestComposer({
   const saved = useSavedInstructions();
   const [instructionId, setInstructionId] = useState<string | null>(null);
   const instruction = saved.list.find((i) => i.id === instructionId) ?? null;
+  // Files she attaches: each uploads as soon as she picks it; their IDs go with the request.
+  const { uploads, items: files } = useAttachmentUploads();
+  const [leftOut, setLeftOut] = useState(0);
+  const addFiles = (picked: File[]) => setLeftOut(uploads.add(picked).leftOut);
+  const drop = useAttachDrop(addFiles);
 
   // Each time the dialog opens it starts fresh from what the caller preset.
   useEffect(() => {
@@ -64,11 +71,22 @@ export function RequestComposer({
     setError(null);
     setCreated(null);
     setInstructionId(null);
+    setLeftOut(0);
   }, [open, defaultKind, defaultMessage]);
 
+  // Closing without sending: the files she uploaded for it go to the trash (restorable).
+  const close = (next: boolean) => {
+    if (!next && !created) uploads.reset({ discard: true });
+    onOpenChange(next);
+  };
+
   const trimmed = message.trim();
-  // Instructions say what she wants on their own, so they are enough to send.
-  const canSend = kind !== null || trimmed.length > 0 || instruction !== null;
+  const fileIds = files.flatMap((f) => (f.status === "done" && f.result ? [f.result.id] : []));
+  const uploading = files.some((f) => f.status === "uploading" || f.status === "queued");
+  const failedFiles = files.filter((f) => f.status === "error").length;
+  // Instructions or attached files say what she wants on their own, so they are enough to send.
+  const asked = kind !== null || trimmed.length > 0 || instruction !== null || fileIds.length > 0;
+  const canSend = asked && !uploading && failedFiles === 0;
   const name = targetLabel ?? TARGET_NOUN[target.type];
 
   async function send() {
@@ -84,7 +102,10 @@ export function RequestComposer({
         ...(instruction
           ? { instructions: { title: instruction.title, body: instruction.body } }
           : {}),
+        ...(fileIds.length > 0 ? { attachments: fileIds } : {}),
       });
+      // The files now belong to the request.
+      uploads.reset({ discard: false });
       setCreated(request);
       onCreated?.(request);
     } catch (caught) {
@@ -99,7 +120,7 @@ export function RequestComposer({
   return (
     <Sheet
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={close}
       placement="center"
       title={created ? "Request left" : "Ask an agent"}
       description={created ? undefined : `Tell an agent what you would like done about ${name}.`}
@@ -109,20 +130,20 @@ export function RequestComposer({
             {onOpenRequests ? (
               <Button
                 onClick={() => {
-                  onOpenChange(false);
+                  close(false);
                   onOpenRequests();
                 }}
               >
                 See my requests
               </Button>
             ) : null}
-            <Button variant="primary" onClick={() => onOpenChange(false)}>
+            <Button variant="primary" onClick={() => close(false)}>
               Done
             </Button>
           </>
         ) : (
           <>
-            <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button onClick={() => close(false)}>Cancel</Button>
             <Button
               variant="primary"
               data-testid="send-request"
@@ -148,12 +169,26 @@ export function RequestComposer({
         </div>
       ) : (
         <form
-          className="grid gap-5"
+          className={cn(
+            "relative grid gap-5 rounded-card",
+            drop.over && "outline-2 outline-offset-4 outline-accent outline-dashed",
+          )}
+          data-testid="composer-form"
+          data-drop={drop.over ? "over" : undefined}
           onSubmit={(event) => {
             event.preventDefault();
             void send();
           }}
+          {...drop.props}
         >
+          {drop.over ? (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-card bg-surface/90 text-body font-medium"
+            >
+              Drop to attach
+            </div>
+          ) : null}
           <div
             className="flex items-center gap-2.5 rounded-card bg-surface-muted px-3.5 py-2.5 text-ui"
             data-testid="composer-target"
@@ -171,7 +206,7 @@ export function RequestComposer({
             label={kind ? "Anything to add?" : "What would you like?"}
             value={message}
             onChange={setMessage}
-            required={kind === null && instruction === null}
+            required={kind === null && instruction === null && files.length === 0}
             placeholder={
               kind
                 ? "Optional: say more about what you want."
@@ -186,12 +221,20 @@ export function RequestComposer({
             onManage={
               saved.onManage
                 ? () => {
-                    onOpenChange(false);
+                    close(false);
                     saved.onManage?.();
                   }
                 : undefined
             }
           />
+          <AttachFiles uploads={uploads} items={files} leftOut={leftOut} onAdd={addFiles} />
+          {uploading || failedFiles > 0 ? (
+            <p role="status" className="text-ui text-text-muted" data-testid="attachments-wait">
+              {uploading
+                ? "The request can be left once the files finish uploading."
+                : "Retry or remove the files that did not upload, then leave the request."}
+            </p>
+          ) : null}
           <Examples
             targetType={target.type}
             onPick={(text) => {

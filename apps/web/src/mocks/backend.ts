@@ -7,10 +7,14 @@ import {
   CreateNodeInput,
   CreateNotificationInput,
   CreateReferenceInput,
+  CreateRequestInput,
   canContain,
+  canTransition,
+  EditRequestInput,
   type FileType,
   type HomePage,
   isFixed,
+  kindNeedsMessage,
   type LibraryNode,
   LoginInput,
   MAX_FOLDER_DEPTH,
@@ -21,10 +25,15 @@ import {
   type Page,
   PreferencesPatch,
   type ReferenceKind,
+  type RequestAction,
+  type RequestAttachment,
+  type RequestStatus,
   referenceSourceOf,
   resolveTabOrder,
   type SavedReference,
   type SourceFile,
+  type StudyRequest,
+  type StudyRequestContext,
   type Transcript,
   UpdateNodeInput,
   UpdateReferenceInput,
@@ -55,7 +64,14 @@ export interface MockSnapshot {
   references?: MockReference[];
   /** Her saved tab order (the preferences store); absent means the default. */
   tabOrder?: string[] | null;
+  /** Her requests to agents (the requests domain). Missing in snapshots from before they were mirrored. */
+  requests?: MockRequest[];
 }
+
+/** A request as the mock keeps it: attached files as references, resolved when it is read. */
+export type MockRequest = Omit<StudyRequest, "attachments"> & {
+  attachments: Array<{ fileId: string; name: string }>;
+};
 
 /** A saved reference as the mock keeps it; places are resolved when it is read. */
 export interface MockReference {
@@ -156,6 +172,7 @@ export function createMockBackend(options: MockOptions = {}) {
   let keys: Array<{ key: ApiKey; secret: string }>;
   let references: MockReference[] = [];
   let tabOrder: string[] | null = null;
+  let requests: MockRequest[] = [];
   /** Notifications left for her (features/notifications); none until a test leaves one. */
   let notifications: Notification[] = [];
   /** Her saved instructions for agent requests (the preferences store). */
@@ -183,6 +200,7 @@ export function createMockBackend(options: MockOptions = {}) {
       keys = snapshot.keys;
       references = snapshot.references ?? [];
       tabOrder = snapshot.tabOrder ?? null;
+      requests = snapshot.requests ?? [];
       signedIn = snapshot.signedIn;
       password = snapshot.password;
       user.id = nodes[0]?.userId ?? newId("user");
@@ -199,6 +217,7 @@ export function createMockBackend(options: MockOptions = {}) {
     recents = seed.recents;
     references = [];
     tabOrder = null;
+    requests = [];
     signedIn = false;
     password = MOCK_PASSWORD;
     keys = [
@@ -801,6 +820,215 @@ export function createMockBackend(options: MockOptions = {}) {
     return undefined;
   }
 
+  // ---- requests (her side: leave, edit, cancel, reopen, read) ---------------------------------
+
+  /** What became of each attached file, as the server says it. */
+  function attachmentsOf(r: MockRequest): RequestAttachment[] {
+    return r.attachments.map(({ fileId, name }) => {
+      const f = fileById(fileId);
+      if (!f)
+        return {
+          fileId,
+          name,
+          state: "deleted",
+          type: null,
+          bytes: null,
+          pageCount: null,
+          status: null,
+          nodeId: null,
+        };
+      return {
+        fileId,
+        name: f.originalName,
+        state: f.trashedAt ? "trashed" : "available",
+        type: f.type,
+        bytes: f.bytes,
+        pageCount: f.pageCount,
+        status: f.status,
+        nodeId: f.nodeId,
+      };
+    });
+  }
+
+  /** The library node a target lives under (or is), when there is one. */
+  function requestNode(r: Pick<StudyRequest, "target">): LibraryNode | undefined {
+    const t = r.target;
+    if (t.type === "node") return byId(t.nodeId);
+    if (t.type === "source") {
+      const f = fileById(t.fileId);
+      return f?.nodeId ? byId(f.nodeId) : undefined;
+    }
+    return undefined;
+  }
+
+  function requestContext(r: MockRequest): StudyRequestContext {
+    const t = r.target;
+    if (t.type === "library")
+      return { name: "Library", path: "", preview: null, nodeId: null, note: null };
+    const node = requestNode(r);
+    const file = t.type === "source" ? fileById(t.fileId) : undefined;
+    return {
+      name: file?.originalName ?? (t.type === "node" ? (node?.name ?? null) : null),
+      path: node ? withLinks(node).path : null,
+      preview: null,
+      nodeId: node?.id ?? null,
+      note: null,
+    };
+  }
+
+  const requestView = (r: MockRequest) => ({
+    ...r,
+    attachments: attachmentsOf(r),
+    context: requestContext(r),
+  });
+
+  /** Where uploads attached to a request go, by the server's rule (nearest lecture, else Sources). */
+  function requestPlace(node: LibraryNode | undefined): string | null {
+    if (!node) return null;
+    let folder: string | null = null;
+    for (const n of [node, ...ancestorsOf(node).reverse()]) {
+      if (n.kind === "lecture") return n.id;
+      if (n.kind === "folder") folder ??= n.id;
+      if (n.kind === "section") {
+        if (n.section === "sources") return folder ?? n.id;
+        const sources = nodes.find(
+          (x) => x.parentId === n.parentId && x.kind === "section" && x.section === "sources",
+        );
+        return sources?.id ?? null;
+      }
+      if (n.kind === "course") {
+        const sources = nodes.find(
+          (x) => x.parentId === n.id && x.kind === "section" && x.section === "sources",
+        );
+        return sources?.id ?? null;
+      }
+    }
+    return null;
+  }
+
+  function needRequest(id: string): MockRequest {
+    const r = requests.find((x) => x.id === id);
+    if (!r) fail("not_found", "No such request.", "List requests with GET /api/requests.");
+    return r;
+  }
+
+  function moveRequest(r: MockRequest, action: RequestAction): RequestStatus {
+    const check = canTransition(r.status, action, "user");
+    if (!check.ok)
+      fail(check.reason === "actor" ? "forbidden" : "conflict", check.message, check.hint);
+    return check.to;
+  }
+
+  function requestsRoute(
+    method: string,
+    path: string,
+    query: URLSearchParams,
+    payload: unknown,
+  ): Result | undefined {
+    if (!path.startsWith("/requests")) return undefined;
+    tick();
+    if (path === "/requests/counts" && method === "GET") {
+      const counts = { waiting: 0, in_progress: 0, done: 0, declined: 0, cancelled: 0 };
+      for (const r of requests) counts[r.status]++;
+      return ok({ counts: { ...counts, open: counts.waiting + counts.in_progress } });
+    }
+    if (path === "/requests" && method === "GET") {
+      const wanted = (query.get("status") ?? "waiting,in_progress,done,declined").split(",");
+      const limit = Number(query.get("limit") ?? 50);
+      let items = requests.filter((r) => wanted.includes(r.status));
+      if (query.get("order") === "oldest") items = [...items].reverse();
+      return ok({ items: items.slice(0, limit).map(requestView), nextCursor: null });
+    }
+    if (path === "/requests" && method === "POST") {
+      const input = body(CreateRequestInput, payload);
+      const t = input.target;
+      if (t.type === "node") needLive(t.nodeId);
+      if (t.type === "source") needLiveFile(t.fileId, "asked about");
+      const attached = (input.attachments ?? []).map((fileId) => {
+        const f = fileById(fileId);
+        if (!f)
+          fail(
+            "not_found",
+            `No such file to attach: ${fileId}.`,
+            'Upload it first (POST /api/uploads), then send the "id" of the file it returns.',
+          );
+        if (f.trashedAt)
+          fail(
+            "conflict",
+            `${f.originalName} is in the trash, so it cannot be attached.`,
+            "Restore it first, or attach another file.",
+          );
+        return f;
+      });
+      // Her uploads still in the inbox are filed where the request is about.
+      const place = requestPlace(requestNode({ target: t }));
+      if (place) {
+        for (const f of attached) {
+          if (f.nodeId) continue;
+          f.nodeId = place;
+          f.updatedAt = iso();
+          recompute(f);
+        }
+      }
+      const at = iso();
+      const made: MockRequest = {
+        id: newId("request"),
+        userId: user.id,
+        target: t,
+        kind: input.kind,
+        message: input.message,
+        instructions: input.instructions ?? null,
+        attachments: attached.map((f) => ({ fileId: f.id, name: f.originalName })),
+        status: "waiting",
+        createdBy: { type: "user", userId: user.id },
+        claimedBy: null,
+        claimedAt: null,
+        claimExpiresAt: null,
+        reply: null,
+        reopens: [],
+        createdAt: at,
+        updatedAt: at,
+        closedAt: null,
+      };
+      requests = [made, ...requests];
+      return ok({ request: requestView(made) }, 201);
+    }
+    const m = path.match(/^\/requests\/([^/]+)(?:\/(cancel|reopen))?$/);
+    if (!m) return undefined;
+    const r = needRequest(m[1] as string);
+    const action = m[2];
+    if (!action && method === "GET") return ok({ request: requestView(r) });
+    if (!action && method === "PATCH") {
+      const input = body(EditRequestInput, payload);
+      moveRequest(r, "edit");
+      const kind = input.kind ?? r.kind;
+      const message = input.message ?? r.message;
+      if (kindNeedsMessage(kind) && !message && !r.instructions && r.attachments.length === 0)
+        fail("invalid_input", 'A request of kind "other" needs a message.');
+      Object.assign(r, { kind, message, updatedAt: iso() });
+      return ok({ request: requestView(r) });
+    }
+    if (action === "cancel" && method === "POST") {
+      const to = moveRequest(r, "cancel");
+      const at = iso();
+      Object.assign(r, { status: to, claimedBy: null, claimedAt: null, claimExpiresAt: null });
+      Object.assign(r, { updatedAt: at, closedAt: at });
+      return ok({ request: requestView(r) });
+    }
+    if (action === "reopen" && method === "POST") {
+      const previous = r.status as "done" | "declined";
+      const to = moveRequest(r, "reopen");
+      const note = ((payload as { note?: string } | undefined)?.note ?? "").trim();
+      r.reopens = [
+        ...r.reopens,
+        { at: iso(), note, previousStatus: previous, previousReply: r.reply },
+      ];
+      Object.assign(r, { status: to, updatedAt: iso(), closedAt: null });
+      return ok({ request: requestView(r) });
+    }
+    return undefined;
+  }
+
   function route(method: string, path: string, query: URLSearchParams, payload: unknown): Result {
     if (method === "POST" && path === "/auth/login") {
       const input = body(LoginInput, payload);
@@ -1127,6 +1355,9 @@ export function createMockBackend(options: MockOptions = {}) {
     const refs = referenceRoute(method, path, query, payload);
     if (refs) return refs;
 
+    const asked = requestsRoute(method, path, query, payload);
+    if (asked) return asked;
+
     const nodeMatch = path.match(/^\/nodes\/([^/]+)(?:\/(move|duplicate|trash|restore))?$/);
     if (nodeMatch) {
       const id = nodeMatch[1] as string;
@@ -1346,6 +1577,7 @@ export function createMockBackend(options: MockOptions = {}) {
       password,
       references,
       tabOrder,
+      requests,
     });
   }
 

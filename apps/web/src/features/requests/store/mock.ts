@@ -4,6 +4,7 @@ import {
   type EditRequestInput,
   kindNeedsMessage,
   newId,
+  type RequestAttachment,
   type RequestCounts,
   type RequestLink,
   type RequestStatus,
@@ -23,6 +24,8 @@ export interface MockRequestsOptions {
   failWith?: string;
   /** The clock; defaults to the real time. */
   now?: () => number;
+  /** The files she may attach, by ID (the demo's uploads). Unknown IDs are refused, as on the server. */
+  files?: (fileId: string) => RequestAttachment | undefined;
 }
 
 export interface MockRequestsStore extends RequestsStore {
@@ -123,13 +126,19 @@ export function createMockRequestsStore(options: MockRequestsOptions = {}): Mock
       if (
         kindNeedsMessage(input.kind) &&
         input.message.trim().length === 0 &&
-        !input.instructions
+        !input.instructions &&
+        !input.attachments?.length
       ) {
         throw fail(
           "invalid_input",
           'A request of kind "other" needs a message: say what you want.',
         );
       }
+      const attachments = (input.attachments ?? []).map((fileId) => {
+        const file = options.files?.(fileId);
+        if (!file) throw fail("not_found", `No such file to attach: ${fileId}.`);
+        return file;
+      });
       const at = iso();
       const request: StudyRequestWithContext = {
         id: newId("request", clock()),
@@ -138,6 +147,7 @@ export function createMockRequestsStore(options: MockRequestsOptions = {}): Mock
         kind: input.kind,
         message: input.message.trim(),
         instructions: input.instructions ?? null,
+        attachments,
         status: "waiting",
         createdBy: { type: "user", userId: "usr_00000000000000000000000001" },
         claimedBy: null,
@@ -161,7 +171,12 @@ export function createMockRequestsStore(options: MockRequestsOptions = {}): Mock
         message: input.message === undefined ? request.message : input.message.trim(),
         updatedAt: iso(),
       };
-      if (kindNeedsMessage(next.kind) && next.message.length === 0) {
+      if (
+        kindNeedsMessage(next.kind) &&
+        next.message.length === 0 &&
+        !next.instructions &&
+        next.attachments.length === 0
+      ) {
         throw fail(
           "invalid_input",
           'A request of kind "other" needs a message: say what you want.',

@@ -771,11 +771,12 @@ or `{ type: "question", questionId }`. A block target records its document so th
 survives the block being replaced when the document is regenerated: the request then points at
 the document and says so in `context.note`. The target must exist for her and not be in the
 trash. `kind` is `wrong`, `unclear`, `expand`, `more_like_this`, `make_questions`, `summarise`,
-`quiz_me` or `other`; only `other` needs a `message`.
+`quiz_me` or `other`; only `other` needs a `message`, unless the request carries saved
+`instructions` or attached files.
 
 | Method and path | Body or query | Returns |
 |---|---|---|
-| `POST /api/requests` | `{ target, kind?, message? }` (hers) | `201 { request }` |
+| `POST /api/requests` | `{ target, kind?, message?, instructions?, attachments? }` (hers) | `201 { request }` |
 | `GET /api/requests` | `status` (one or more, comma separated; default: all but `cancelled`), `targetType`, `nodeId`, `documentId`, `blockId`, `fileId`, `questionId`, `order` (`newest` or `oldest`), `cursor`, `limit` | list of `StudyRequestWithContext` |
 | `GET /api/requests/counts` | | `{ counts: { waiting, in_progress, done, declined, cancelled, open } }`; `open` is waiting plus in progress, for the badge |
 | `GET /api/requests/:id` | | `{ request }` |
@@ -784,7 +785,7 @@ trash. `kind` is `wrong`, `unclear`, `expand`, `more_like_this`, `make_questions
 | `POST /api/requests/:id/reopen` | `{ note? }` (hers; `done` or `declined`) | `{ request }`, `waiting` again, with a `reopens` entry keeping the earlier reply |
 | `POST /api/requests/:id/claim` | `{ ttlSeconds? }` (agent) | `{ request }`, `in_progress` |
 | `POST /api/requests/:id/release` | none (the agent that holds it) | `{ request }`, `waiting` |
-| `POST /api/requests/:id/complete` | `{ reply, links?, acknowledgeUnsourced? }` (the agent that holds it) | `{ request }`, `done`; numbers with units in the reply that are not in the request's target, her message or the `links` are refused (`invalid_input`, naming them) unless `acknowledgeUnsourced: true` |
+| `POST /api/requests/:id/complete` | `{ reply, links?, acknowledgeUnsourced? }` (the agent that holds it) | `{ request }`, `done`; numbers with units in the reply that are not in the request's target, its attached files, her message or the `links` are refused (`invalid_input`, naming them) unless `acknowledgeUnsourced: true` |
 | `POST /api/requests/:id/decline` | `{ reason }` (any agent when `waiting`; the holder when `in_progress`) | `{ request }`, `declined` |
 
 - **Who may do what.** Creating, editing, cancelling and reopening need her browser session:
@@ -792,6 +793,22 @@ trash. `kind` is `wrong`, `unclear`, `expand`, `more_like_this`, `make_questions
   and declining need an API key with write scope: her session gets `forbidden`. A read-only
   key reads (including the counts) and is refused every change with `read_only_key`. Reading
   works for both.
+- **Attached files.** `attachments` on `POST /api/requests` is a list of up to 20 file IDs, each
+  once, in the order she added them: files she uploaded first through `POST /api/uploads` (the
+  normal upload route, same size and type limits). Each must be hers and not in the trash
+  (`not_found` naming the ID, or `conflict`). Files still in the inbox are filed when the request
+  is made, through the files domain (a `file.filed` change like any filing): under the nearest
+  lecture at or above the target; otherwise in a folder of the course's Sources section, or that
+  section; otherwise, for anything else inside a course (a study guide, a practice item), the
+  course's Sources section. A request on the whole library, a term, or a file in the inbox leaves
+  them in the inbox; a file already filed somewhere stays there. Table `request_attachments`
+  (`0970_request_attachments.sql`). Every request the API returns (her list, the agent's list, a
+  single request, the result of every change) carries `attachments`: `{ fileId, name, state, type,
+  bytes, pageCount, status, nodeId }`, where `state` is `available`, `trashed` (in her trash; the
+  request stays visible, unlike a request whose target is trashed) or `deleted` (gone for good:
+  the name she attached it under, everything else null). Attachments are set when the request is
+  made; `PATCH` does not change them, and with files attached `PATCH` may empty the message of
+  an `other` request.
 - **Context for an agent.** Every item of a listing carries `context`: the target's `name`,
   its library `path`, a short `preview` (the block's, document's, page's or question's first
   words), the library `nodeId`, and a `note` (a regenerated block, a trashed or deleted target).

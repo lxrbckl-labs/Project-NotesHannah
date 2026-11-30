@@ -284,6 +284,7 @@ function requestsGuide(): string {
       .join("; ")}.`,
     '1. requests {"action":"list"}: open ones, waiting first, each with its target, path and a preview.',
     '2. requests {"action":"claim","requestId":"req_…"}: 30 minutes, claim again to renew.',
+    '   A request may carry "attachments": files she uploaded with it, already filed under its lecture (or the course\'s Sources, or the inbox). Read them like any source file: get_item {"id":"fil_…","text":true}; wait for any still converting (source_files wait) and transcribe pages that have no transcript before citing them. With no message, the files are the request: turn them into study material for that place.',
     '3. Do it. On a block she wrote: edit_blocks {"operation":"update_block",...,"requestId":"req_…"}; the request lifts her block\'s protection only while you hold its claim and only for its document or block.',
     '4. requests {"action":"complete","requestId":"req_…","reply":"what you did","links":[{"type":"block","documentId":"doc_…","blockId":"blk_…"}]}, or "decline" with a reason. She sees the reply.',
   ].join("\n");

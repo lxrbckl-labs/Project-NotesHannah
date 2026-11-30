@@ -5,6 +5,7 @@ import {
   NodeId,
   PageRequest,
   REQUEST_KIND_INFO,
+  type RequestAttachment,
   RequestId,
   RequestStatus,
   type StudyRequestWithContext,
@@ -65,12 +66,41 @@ function nextStep(r: StudyRequestWithContext): string {
   }
 }
 
+/** One attached file in words: its ID, name, and how far it is (or that it is gone). */
+function attachmentPhrase(a: RequestAttachment): string {
+  const name = `"${clip(a.name, 120).text}"`;
+  if (a.state === "deleted") return `${a.fileId} ${name} (deleted for good: skip it)`;
+  if (a.state === "trashed") return `${a.fileId} ${name} (in her trash: skip it)`;
+  const pages = a.pageCount === null ? "" : `, ${a.pageCount} page${a.pageCount === 1 ? "" : "s"}`;
+  const status =
+    a.status === "uploaded" || a.status === "converting"
+      ? "still converting"
+      : a.status === "failed"
+        ? "conversion failed"
+        : a.status;
+  return `${a.fileId} ${name} (${a.type}${pages}, ${status})`;
+}
+
+/** The files she attached, and how to read them. Empty when there are none. */
+export function attachmentsText(r: StudyRequestWithContext): string {
+  const files = r.attachments ?? [];
+  if (files.length === 0) return "";
+  const converting = files.some(
+    (a) => a.state === "available" && (a.status === "uploaded" || a.status === "converting"),
+  );
+  return ` She attached ${files.length} file${files.length === 1 ? "" : "s"}: ${files.map(attachmentPhrase).join("; ")}. Read each like any source file: get_item {"id":"fil_…","text":true}${converting ? ', after source_files {"action":"wait","fileIds":[…]} for those still converting' : ""}; transcribe pages that have no transcript before you cite them.`;
+}
+
 export function requestLine(r: StudyRequestWithContext): string {
   const claim =
     r.status === "in_progress" && r.claimedBy?.type === "agent"
       ? `, claimed by ${r.claimedBy.label ?? `key ${r.claimedBy.keyId}`} until ${r.claimExpiresAt}`
       : "";
-  const said = r.message ? ` She wrote: "${clip(r.message, 300).text}".` : "";
+  const said = r.message
+    ? ` She wrote: "${clip(r.message, 300).text}".`
+    : r.kind === "other" && (r.attachments ?? []).length > 0 && !r.instructions
+      ? " She wrote nothing: the files are the request. Turn them into study material for this place as you would new uploads (transcribe, file, write the notes)."
+      : "";
   // Her saved instructions for this kind of work: the agent must follow them, so they are given whole
   // in the item ("instructions") and named here.
   const rules = r.instructions
@@ -78,7 +108,7 @@ export function requestLine(r: StudyRequestWithContext): string {
     : "";
   const preview = r.context.preview ? ` Preview: "${clip(r.context.preview, 120).text}".` : "";
   const note = r.context.note ? ` Note: ${r.context.note}.` : "";
-  return `- ${r.id} [${r.status}${claim}] ${r.kind} (${REQUEST_KIND_INFO[r.kind].meaning}) on ${targetPhrase(r)}.${said}${rules}${preview}${note}`;
+  return `- ${r.id} [${r.status}${claim}] ${r.kind} (${REQUEST_KIND_INFO[r.kind].meaning}) on ${targetPhrase(r)}.${said}${rules}${attachmentsText(r)}${preview}${note}`;
 }
 
 function requestItem(r: StudyRequestWithContext) {
@@ -89,6 +119,8 @@ function requestItem(r: StudyRequestWithContext) {
     message: r.message,
     // Her saved instructions attached to this request (title and body), or null. Follow them.
     instructions: r.instructions ?? null,
+    // The files she attached, in order, with their state and conversion status. Read them.
+    attachments: r.attachments ?? [],
     target: r.target,
     context: r.context,
     claimedBy: r.claimedBy,
@@ -162,7 +194,7 @@ const EXAMPLES: Record<Action, Record<string, unknown>> = {
 export const requestsTool = defineTool({
   name: "requests",
   title: "Her requests: what she asked agents to do",
-  description: `What she has asked for, left on a lecture, a document, a block, a page, a question or the whole library ("this is wrong", "make me a quiz on this", ...). CHECK THESE FIRST in every session. A request may carry "instructions" (a title and a body): her own saved rules for that kind of work. Follow them exactly; where they and your habits differ, hers win. Actions: "list" (open ones, waiting first, each with what it points at, its path and a preview); "claim" one before working on it (30 minutes, claim again to renew; another agent's claim is refused); "complete" it with a short reply saying what you did and links to what you made or changed (doses and other numbers with units in the reply are checked against the page or block it is about and what you link; figures found nowhere are refused with a warning until you link a source that has them or pass acknowledgeUnsourced: true, which flags the reply for her); "decline" with a reason when it cannot be done; "release" it if you stop; "instructions" lists every instruction she has saved in Settings (read only: follow the one that fits work you do without a request too; only she writes them). Her blocks and the questions she wrote are protected from agents: completing her request is the one way to change them, by passing "requestId" to edit_blocks while you hold the claim.`,
+  description: `What she has asked for, left on a lecture, a document, a block, a page, a question or the whole library ("this is wrong", "make me a quiz on this", ...). CHECK THESE FIRST in every session. A request may carry "instructions" (a title and a body): her own saved rules for that kind of work. Follow them exactly; where they and your habits differ, hers win. A request may also carry "attachments": files she uploaded with it (slides, PDFs, Word files, photos), listed with their fil_ IDs, page counts and conversion status, already filed under the request's lecture (or the course's Sources, or the inbox for a library request). They are ordinary source files: read them with get_item {"id":"fil_…","text":true}; they may still be converting (source_files wait), and pages without a transcript need one (save_transcript) before you cite them. One shown as in the trash or deleted is gone: work from the rest. Actions: "list" (open ones, waiting first, each with what it points at, its path and a preview); "claim" one before working on it (30 minutes, claim again to renew; another agent's claim is refused); "complete" it with a short reply saying what you did and links to what you made or changed (doses and other numbers with units in the reply are checked against the page or block it is about, the files she attached and what you link; figures found nowhere are refused with a warning until you link a source that has them or pass acknowledgeUnsourced: true, which flags the reply for her); "decline" with a reason when it cannot be done; "release" it if you stop; "instructions" lists every instruction she has saved in Settings (read only: follow the one that fits work you do without a request too; only she writes them). Her blocks and the questions she wrote are protected from agents: completing her request is the one way to change them, by passing "requestId" to edit_blocks while you hold the claim.`,
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,

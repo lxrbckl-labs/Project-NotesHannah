@@ -9,6 +9,7 @@ export {
 } from "./lookup.js";
 export { requestsRoutes } from "./routes.js";
 export {
+  type AttachmentFiler,
   createRequestsService,
   DEFAULT_CLAIM_TTL_MS,
   type EditScope,

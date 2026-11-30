@@ -172,9 +172,16 @@ export function targetName(request: Pick<StudyRequestWithContext, "target" | "co
 }
 
 /** What she asked, in one line: her words, else the quick action. */
-export function headline(request: Pick<StudyRequestWithContext, "kind" | "message">): string {
+export function headline(
+  request: Pick<StudyRequestWithContext, "kind" | "message"> & {
+    attachments?: readonly unknown[] | undefined;
+  },
+): string {
   const message = request.message.trim();
-  if (request.kind === "other") return message || "Something else";
+  if (request.kind === "other") {
+    if (!message && request.attachments?.length) return "Work from the attached files";
+    return message || "Something else";
+  }
   return message || kindLabel(request.kind);
 }
 

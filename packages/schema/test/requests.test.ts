@@ -172,8 +172,39 @@ describe("the request object", () => {
     closedAt: null,
   };
 
-  it("parses a waiting request", () => {
-    expect(StudyRequest.parse(base)).toEqual(base);
+  it("parses a waiting request; one from before attachments has none", () => {
+    expect(StudyRequest.parse(base)).toEqual({ ...base, attachments: [] });
+  });
+
+  it("carries the files she attached, including one deleted since", () => {
+    const fileId = newId("file");
+    const attachments = [
+      {
+        fileId,
+        name: "Week 9.pdf",
+        state: "available",
+        type: "pdf",
+        bytes: 2048,
+        pageCount: 12,
+        status: "converted",
+        nodeId: newId("node"),
+      },
+      {
+        fileId: newId("file"),
+        name: "Old.pdf",
+        state: "deleted",
+        type: null,
+        bytes: null,
+        pageCount: null,
+        status: null,
+        nodeId: null,
+      },
+    ];
+    expect(StudyRequest.parse({ ...base, attachments }).attachments).toEqual(attachments);
+    expect(
+      StudyRequest.safeParse({ ...base, attachments: [{ ...attachments[0], state: "lost" }] })
+        .success,
+    ).toBe(false);
   });
 
   it("only her can be the creator", () => {
