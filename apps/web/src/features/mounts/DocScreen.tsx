@@ -1,17 +1,9 @@
 import { type DocumentKind, lectureLabel } from "@notes/schema";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  BookOpen,
-  GraduationCap,
-  Layers,
-  Paperclip,
-  PenLine,
-  Sparkles,
-} from "lucide-react";
+import { BookOpen, GraduationCap, Layers, Paperclip, PenLine, Sparkles } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { Button, backButtonClass } from "../../components/ui/button";
+import { Button } from "../../components/ui/button";
 import { segmentItemClass } from "../../components/ui/segmented";
 import { EmptyState, ErrorState, Skeleton } from "../../components/ui/states";
 import { Tooltip } from "../../components/ui/tooltip";
@@ -21,6 +13,7 @@ import { useHotkey } from "../hotkeys";
 import { useNode } from "../library/queries";
 import { ReferencesButton } from "../references/ReferencesStrip";
 import { AskButton, useAsk } from "./ask";
+import { DocBack } from "./DocBack";
 import { useStores } from "./services";
 
 const CanvasScreen = lazy(() => import("./CanvasScreen"));
@@ -137,15 +130,9 @@ function DocScreen({ mode }: { mode: "page" | "canvas" }) {
     <div className="flex h-full min-h-0 flex-col" data-testid="doc-screen" data-mode={mode}>
       {mode === "page" ? (
         <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-3 py-2 md:pl-5 md:pr-2">
-          <Tooltip content="Back to the library">
-            <Link
-              to={n.parentId ? `/library/${n.parentId}` : "/library"}
-              aria-label="Back to the library"
-              className={backButtonClass}
-            >
-              <ArrowLeft size={20} />
-            </Link>
-          </Tooltip>
+          {/* Back is where she came from in this tab (a search, the lecture, a source), not always the
+              library; with nowhere to go back to it is the place this lecture is filed. */}
+          <DocBack fallback={n.parentId ? `/library/${n.parentId}` : "/library"} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-display text-lg font-semibold md:text-xl">{title}</h1>
             <p className="truncate text-xs text-text-muted">{n.path}</p>
@@ -176,6 +163,8 @@ function DocScreen({ mode }: { mode: "page" | "canvas" }) {
                   role="tab"
                   aria-selected={t.on}
                   to={t.to}
+                  // The same visit in another view: Back leaves the lecture, it does not flip views.
+                  replace
                   aria-label={t.label}
                   className={`${segmentItemClass(t.on)} max-sm:px-2.5 xl:min-h-7!`}
                 >
