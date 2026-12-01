@@ -64,6 +64,25 @@ proposed for after the first release. See [architecture.md](architecture.md) for
 - **D12** Revision history and restore per document.
 - **D13** Outline panel.
 - **D14** *Later:* flowchart and diagram block.
+- **D15** View button in the document bar (2026-11-30, from her ask for smaller tables and a full-screen page): one
+  icon (sliders) opening a small popover with two rows of choices, both kept in this browser like "hide review"
+  (`ui/viewPrefs.ts`, `ui/ViewMenu.tsx`; attributes `data-doc-tables` and `data-doc-page` on `<html>`, rules in
+  `documents.css`, screen only, so printing keeps the normal layout).
+  - **Tables: Comfortable / Compact / Dense** for table and comparison-table blocks. Comfortable is the original
+    look. Compact (the default) and Dense shrink text, padding and the narrowest column, and let a table take
+    exactly the page's width so cells wrap before it scrolls; a table that still does not fit scrolls sideways
+    in its own box. On a computer: block tables 16px with 10/14px cell padding and 112px columns (Comfortable),
+    14px, 6/10px, 96px (Compact), 12px, 4/7px, 72px (Dense); comparison tables 14px cells and 12px heads with
+    12/14px padding and 144px columns (Comfortable), 13px and 11.5px, 7/10px, 112px (Compact), 12px and 11px,
+    4/7px, 88px (Dense). The header row and first column keep their fill and weight. The canvas is unchanged.
+  - **Page: Normal / Wide / Full screen.** Wide lifts the reading width's cap: the sheet runs the width of the
+    content area with its usual margins (no Wide on a phone, where the page already is the full width).
+    Full screen hides the app's top bar (and its tabs), the left sidebar, the right panel, the phone's tab bar
+    and the document's own sidebars; the document's header and bar stay, with "Exit full screen" in the bar
+    (on a phone in the View button's place). Asking for a panel (Outline, Side notes, the Panels menu)
+    brings the sidebars back as they were. Escape, `F` or the button leave it, and so does leaving the page.
+    Full screen is never remembered: a reload comes back to Normal or Wide. The browser's own full-screen
+    mode is not used.
 
 ## E. Canvas
 
@@ -390,10 +409,10 @@ Added 2026-11-17 at Alex's request. `/calendar`, in the sidebar and the phone's 
   panel, ask an agent, upload, "?", the tour, new term); Library pages (new course, folder, lecture,
   document, favorite, rename, move, open the page, practice this) and the library home (expand and
   collapse all, fold Recently Opened and Favorites); Document (Read or Edit, resources, side notes,
-  version history); Source file (pages, zoom, fit, full screen, download); Practice (start, skip,
+  version history, full screen `F`); Source file (pages, zoom, fit, full screen, download); Practice (start, skip,
   focus aids); Calendar (months, today); Requests (new, the six filters); References (save one).
 - **Keys the screens read themselves.** The editor's keys (`Alt+O`, `⌘⌥M`, `Alt+↓`,
-  `⌘⇧Enter`), the practice player's (answers by number or letter, Enter, Escape, Space, 1 to 4 on a
+  `⌘⇧Enter`, Escape to leave full screen), the practice player's (answers by number or letter, Enter, Escape, Space, 1 to 4 on a
   flashcard), the tree's (arrows, F2, Delete) and the viewer's Escape are listed in the registry as
   `selfHandled`, so the overlay and guide show them; their code is unchanged. The editor's text keys
   stay on its own Keyboard card.

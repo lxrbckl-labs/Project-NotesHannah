@@ -13,10 +13,13 @@ export function SideSlide({
   open,
   side,
   children,
+  className,
 }: {
   open: boolean;
   side: "left" | "right";
   children: ReactNode;
+  /** Extra classes on the sliding box (`app-chrome` for the shell's two sidebars). */
+  className?: string;
 }) {
   const [present, setPresent] = useState(open);
   const [shown, setShown] = useState(open);
@@ -46,7 +49,7 @@ export function SideSlide({
   if (!present) return null;
   return (
     <div
-      className="side-slide print:hidden"
+      className={className ? `side-slide print:hidden ${className}` : "side-slide print:hidden"}
       data-open={shown}
       data-settled={settled}
       data-side={side}

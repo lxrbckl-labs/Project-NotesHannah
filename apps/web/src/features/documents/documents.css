@@ -393,3 +393,84 @@ img.ProseMirror-separator {
 [data-review="off"] .review-bar {
   background-color: transparent !important;
 }
+
+/* The View button (ui/ViewMenu.tsx, ui/viewPrefs.ts): table density and page width, as attributes on <html>
+   while a document is open. Screen only: printing always uses the normal layout. */
+@media screen {
+  /* Tables. Comfortable (no attribute) is the original look: block tables 16px with 10px 14px cells, comparison
+     tables 14px (12px heads) with 12px 14px cells. Compact and Dense shrink the text, the padding and the
+     narrowest a column may get, and let the table take exactly the width of the page so cells wrap before the
+     table has to scroll; a table that still does not fit scrolls sideways in its own box, as before. The
+     header row and the first column keep their own fill and weight at every density. */
+  :is([data-doc-tables="compact"], [data-doc-tables="dense"]) .doc-table {
+    width: 100%;
+  }
+  :is([data-doc-tables="compact"], [data-doc-tables="dense"]) .doc-compare {
+    min-width: 100%;
+  }
+
+  [data-doc-tables="compact"] .doc-table .doc-cell {
+    font-size: 0.875rem; /* 14px */
+    line-height: 1.4;
+    padding: 0.375rem 0.625rem; /* 6px 10px */
+    min-width: 6rem; /* 96px */
+  }
+  [data-doc-tables="compact"] .doc-table .doc-cell-text {
+    max-width: 17.5rem; /* 280px */
+  }
+  [data-doc-tables="compact"] .doc-compare .doc-compare-head {
+    font-size: 0.71875rem; /* 11.5px */
+    line-height: 1.3;
+    padding: 0.375rem 0.625rem; /* 6px 10px */
+    min-width: 7rem; /* 112px */
+  }
+  [data-doc-tables="compact"] .doc-compare .doc-compare-head.doc-sticky-col {
+    min-width: 6.5rem; /* 104px */
+  }
+  [data-doc-tables="compact"] .doc-compare .doc-cell {
+    font-size: 0.8125rem; /* 13px */
+    line-height: 1.35;
+    padding: 0.4375rem 0.625rem; /* 7px 10px */
+  }
+
+  [data-doc-tables="dense"] .doc-table .doc-cell {
+    font-size: 0.75rem; /* 12px */
+    line-height: 1.35;
+    padding: 0.25rem 0.4375rem; /* 4px 7px */
+    min-width: 4.5rem; /* 72px */
+  }
+  [data-doc-tables="dense"] .doc-table .doc-cell-text {
+    max-width: 15rem; /* 240px */
+  }
+  [data-doc-tables="dense"] .doc-compare .doc-compare-head {
+    font-size: 0.6875rem; /* 11px */
+    line-height: 1.25;
+    padding: 0.25rem 0.4375rem; /* 4px 7px */
+    min-width: 5.5rem; /* 88px */
+  }
+  [data-doc-tables="dense"] .doc-compare .doc-cell {
+    font-size: 0.75rem; /* 12px */
+    line-height: 1.3;
+    padding: 0.25rem 0.4375rem; /* 4px 7px */
+  }
+
+  /* Page width. Wide (and Full screen) lift the reading column's cap: the sheet runs the width of the content
+     area less its usual 24px margins, with the same inner padding, so tables and cards gain the room. */
+  :is([data-doc-page="wide"], [data-doc-page="full"]) .doc-page {
+    max-width: none;
+  }
+  :is([data-doc-page="wide"], [data-doc-page="full"]) .doc-drop {
+    max-width: calc(100% - 3rem);
+  }
+
+  /* Full screen: the app's top bar (with its tabs), both sidebars and the phone's tab bar go; the document's
+     own header and bar stay, with "Exit full screen" in the bar. */
+  /* biome-ignore-start lint/complexity/noImportantStyles: over the shell's own display and padding */
+  [data-doc-page="full"] .app-chrome {
+    display: none !important;
+  }
+  [data-doc-page="full"] .clear-tabbar {
+    padding-bottom: 0 !important;
+  }
+  /* biome-ignore-end lint/complexity/noImportantStyles: over the shell's own display and padding */
+}

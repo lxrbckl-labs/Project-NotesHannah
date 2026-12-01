@@ -44,6 +44,7 @@ import { HotkeyTooltip, Tooltip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import { readFlag, writeFlag } from "../../lib/storage";
 import { useHotkey, useHotkeyAria } from "../hotkeys";
+import { openOverlay } from "../hotkeys/dispatch";
 import { BlockShell } from "./blocks/BlockShell";
 import {
   ActionsContext,
@@ -81,6 +82,7 @@ import { References } from "./panels/References";
 import { DocumentController } from "./state/controller";
 import type { DocumentStore, RequestKind } from "./store/types";
 import { formatWhen, useIsTouch, useLayout, useReducedMotion } from "./ui/hooks";
+import { awayDock, ExitFullScreen, type ReaderView, useReaderView, ViewMenu } from "./ui/ViewMenu";
 import "./documents.css";
 
 export interface DocumentViewProps {
@@ -180,8 +182,17 @@ function DocumentScreen({
   >(() => new Map());
   const [citation, setCitation] = useState<number | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  // The sidebars (P5) and, on a phone, the sheet that stands in for them.
-  const dock = useDock();
+  // The View button: table density and page width (Normal, Wide, Full screen), kept like "hide review".
+  const readerView = useReaderView({ phone: layout === "phone", documentId });
+  // The sidebars (P5) and, on a phone, the sheet that stands in for them. Full screen puts them away
+  // until she asks for a panel again (ui/ViewMenu.tsx, awayDock); her arrangement is left as it was.
+  const shownDock = useDock();
+  const [panelsBack, setPanelsBack] = useState(false);
+  useEffect(() => {
+    if (!readerView.full) setPanelsBack(false);
+  }, [readerView.full]);
+  const dock =
+    readerView.full && !panelsBack ? awayDock(shownDock, () => setPanelsBack(true)) : shownDock;
   const [sheet, setSheet] = useState<{ open: boolean; tab: PanelId }>({
     open: false,
     tab: "outline",
@@ -688,6 +699,8 @@ function DocumentScreen({
           controller.review("reviewed", [id]);
         }
       } else if (event.key === "Escape") {
+        // Escape leaves full screen, unless it is closing a menu or a dialog (which takes it first).
+        if (readerView.full && !event.defaultPrevented && !openOverlay()) readerView.exitFull();
         signals.active.set(null);
         notes.focus(null);
       }
@@ -872,6 +885,7 @@ function DocumentScreen({
               notesOpen={layout !== "phone" && dock.visible("notes")}
               dock={layout === "phone" ? null : dock}
               onHistory={() => setHistoryOpen(true)}
+              view={readerView}
               compact={layout === "phone"}
               // The ribbon has undo and redo from tablet width; the phone dock has them on touch.
               showUndo={editing && layout === "phone" && !isTouch}
@@ -898,7 +912,8 @@ function DocumentScreen({
                   <article
                     data-testid="doc-page"
                     className={cn(
-                      "mx-auto max-w-[46rem] pt-8 pb-[40vh]",
+                      // doc-page: Wide and Full screen lift the width cap (documents.css).
+                      "doc-page mx-auto max-w-[46rem] pt-8 pb-[40vh]",
                       "px-[max(20px,env(safe-area-inset-left))]",
                       // From tablet up the document is a sheet of paper on the desk, as in a word
                       // processor; the space under it lets the last lines scroll up to eye level.
@@ -963,7 +978,7 @@ function DocumentScreen({
                     <div
                       aria-hidden
                       data-testid="drop-indicator"
-                      className="pointer-events-none absolute right-0 left-0 mx-auto h-1 max-w-[46rem] rounded-pill bg-selection shadow-[0_0_0_3px_var(--hue-blue-soft)]"
+                      className="doc-drop pointer-events-none absolute right-0 left-0 mx-auto h-1 max-w-[46rem] rounded-pill bg-selection shadow-[0_0_0_3px_var(--hue-blue-soft)]"
                       style={{ top: drop.top }}
                     />
                   )}
@@ -1213,8 +1228,10 @@ function rememberedMode(): "read" | "edit" | null {
 }
 
 /** The thin line between groups in the document bar. */
-function BarLine() {
-  return <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-border" />;
+function BarLine({ tight }: { tight?: boolean }) {
+  return (
+    <span aria-hidden className={cn("h-5 w-px shrink-0 bg-border", tight ? "mx-0" : "mx-0.5")} />
+  );
 }
 
 function TopBar({
@@ -1232,6 +1249,7 @@ function TopBar({
   notesOpen,
   dock,
   onHistory,
+  view,
   compact,
   showUndo,
 }: {
@@ -1251,6 +1269,8 @@ function TopBar({
   /** The sidebars, from tablet width up; the phone has its sheet instead. */
   dock: DockApi | null;
   onHistory: () => void;
+  /** Table density and page width (the View button), and the way out of full screen. */
+  view: ReaderView;
   compact: boolean;
   showUndo: boolean;
 }) {
@@ -1259,6 +1279,7 @@ function TopBar({
     <div className="sticky top-0 z-(--z-sticky) flex shrink-0 items-center gap-2 border-b border-border bg-surface/85 px-2 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] backdrop-blur md:pl-3 md:pr-2">
       <div className="flex min-w-0 flex-1 items-center gap-1">
         <SaveStatus state={state} controller={controller} compact={compact} />
+        {view.full && !compact && <ExitFullScreen onExit={view.exitFull} compact={false} />}
         {showUndo && (
           <>
             <span aria-hidden className="mx-1 h-5 w-px bg-border" />
@@ -1283,7 +1304,7 @@ function TopBar({
       </div>
       {/* One bar for everything on the right: every control the same height (44px on touch, 32px on a
           computer) and the same corners, grouped by what it does with a thin line between the groups:
-          review, the side panels, history, and Edit. */}
+          review, the side panels and the view, history, and Edit. */}
       <div
         role="toolbar"
         aria-label="Document"
@@ -1316,7 +1337,8 @@ function TopBar({
                   <TriangleAlert aria-hidden className="size-3.5" />
                   <span data-testid="unverified-number">{unverified}</span>
                   <span className={cn(compact && "sr-only")}>to review</span>
-                  <ArrowDown aria-hidden className="size-3.5" />
+                  {/* On a phone the arrow goes: the bar holds six controls at 375 wide. */}
+                  <ArrowDown aria-hidden className={cn("size-3.5", compact && "hidden")} />
                 </button>
                 <Tooltip content="Hide review" side="bottom">
                   <button
@@ -1331,7 +1353,7 @@ function TopBar({
                 </Tooltip>
               </div>
             )}
-            <BarLine />
+            <BarLine tight={compact} />
           </>
         )}
         <IconButton
@@ -1361,7 +1383,13 @@ function TopBar({
             <PanelsMenu dock={dock} />
           </>
         )}
-        <BarLine />
+        {/* On a phone full screen's way out takes the View button's place: the bar has no room for both. */}
+        {view.full && compact ? (
+          <ExitFullScreen onExit={view.exitFull} compact />
+        ) : (
+          <ViewMenu view={view} />
+        )}
+        <BarLine tight={compact} />
         <IconButton
           variant="bare"
           size="sm"
@@ -1372,7 +1400,7 @@ function TopBar({
         >
           <History className="size-[18px]" />
         </IconButton>
-        <BarLine />
+        <BarLine tight={compact} />
         {/* Two modes, always both on show. Read is for studying: no caret, no handles, no formatting
             bar, and a tap on a source or a concept just opens it. Edit is for writing. Her choice is
             remembered on this device. Pressing Edit again while editing also goes back to reading. */}

@@ -76,12 +76,12 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
         className="doc-scroll-x rounded-card border border-border bg-surface"
         data-testid="comparison-scroll"
       >
-        <table className="w-full min-w-max border-separate border-spacing-0 text-ui leading-snug">
+        <table className="doc-compare w-full min-w-max border-separate border-spacing-0 text-ui leading-snug">
           <thead>
             <tr>
               <th
                 scope="col"
-                className="doc-sticky-col min-w-32 border-b border-tone-border bg-tone-soft px-3.5 py-2.5 text-left text-caption font-semibold uppercase tracking-wide text-tone-text"
+                className="doc-sticky-col doc-compare-head min-w-32 border-b border-tone-border bg-tone-soft px-3.5 py-2.5 text-left text-caption font-semibold uppercase tracking-wide text-tone-text"
               >
                 <span className="sr-only">Drug</span>
               </th>
@@ -90,7 +90,7 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                   // biome-ignore lint/suspicious/noArrayIndexKey: attributes are positional
                   key={c}
                   scope="col"
-                  className="min-w-36 max-w-64 border-b border-l border-tone-border border-l-border/60 bg-tone-soft px-3.5 py-2.5 text-left text-caption font-semibold uppercase tracking-wide text-tone-text"
+                  className="doc-compare-head min-w-36 max-w-64 border-b border-l border-tone-border border-l-border/60 bg-tone-soft px-3.5 py-2.5 text-left text-caption font-semibold uppercase tracking-wide text-tone-text"
                 >
                   {tools ? (
                     <span className="flex items-center gap-1">
@@ -121,7 +121,7 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                 <th
                   scope="row"
                   className={cn(
-                    "doc-sticky-col border-r border-border/60 bg-surface px-3.5 py-3 text-left align-top font-semibold shadow-[1px_0_0_var(--color-border)]",
+                    "doc-sticky-col doc-cell border-r border-border/60 bg-surface px-3.5 py-3 text-left align-top font-semibold shadow-[1px_0_0_var(--color-border)]",
                     r > 0 && "border-t border-t-border/60",
                   )}
                 >
@@ -157,7 +157,7 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                     // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional
                     key={c}
                     className={cn(
-                      "max-w-64 border-l border-border/60 px-3.5 py-3 align-top",
+                      "doc-cell max-w-64 border-l border-border/60 px-3.5 py-3 align-top",
                       r > 0 && "border-t border-t-border/60",
                     )}
                   >

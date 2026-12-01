@@ -224,3 +224,59 @@ test.describe("the app is never taller than the window", () => {
     expect(measured.windowScrolled).toBe(0);
   });
 });
+
+test.describe("a document in full screen", () => {
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`hides the app around it at ${size.width} wide, and leaves with Escape or the page`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      await signInBuilt(page);
+      await page.goto("/library");
+      await page.goto(`/doc/${ids().docNodeId}`);
+      const screen = page.getByTestId("doc-screen");
+      await expect(page.getByTestId("doc-toolbar")).toBeVisible();
+      // The shell's bars: the top bar and sidebar on a computer, the tab bar on a phone.
+      const chrome =
+        size.width < 768
+          ? [page.getByTestId("tab-bar")]
+          : [page.getByTestId("app-bar"), page.getByTestId("sidebar")];
+      for (const bar of chrome) await expect(bar).toBeVisible();
+
+      const enter = async () => {
+        await page.getByTestId("view-button").click();
+        await page.getByTestId("view-menu").getByRole("radio", { name: "Full screen" }).click();
+        if (await page.getByTestId("view-menu").isVisible()) await page.keyboard.press("Escape");
+        await expect(page.getByTestId("exit-full-screen")).toBeVisible();
+      };
+      await enter();
+      for (const bar of chrome) await expect(bar).toBeHidden();
+      // The document's own header (back, title, Page and Canvas) stays.
+      await expect(screen.locator("header").first()).toBeVisible();
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("exit-full-screen")).toHaveCount(0);
+      for (const bar of chrome) await expect(bar).toBeVisible();
+
+      // F, from the hotkey list, does the same on a tablet or a computer (keys are off on a phone).
+      if (size.width >= 768) {
+        await page.keyboard.press("f");
+        await expect(page.getByTestId("exit-full-screen")).toBeVisible();
+        for (const bar of chrome) await expect(bar).toBeHidden();
+        await page.keyboard.press("f");
+        await expect(page.getByTestId("exit-full-screen")).toHaveCount(0);
+      }
+
+      // Leaving the page leaves full screen.
+      await enter();
+      await screen.getByRole("button", { name: "Back" }).click();
+      await expect(screen).toHaveCount(0);
+      await expect(page.locator("html")).not.toHaveAttribute("data-doc-page", "full");
+      for (const bar of chrome) await expect(bar).toBeVisible();
+    });
+  }
+});

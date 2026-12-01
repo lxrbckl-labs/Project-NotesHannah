@@ -355,6 +355,21 @@ export const HOTKEYS: readonly HotkeyDef[] = [
     where: "document",
   },
   {
+    id: "doc.fullScreen",
+    keys: ["f"],
+    label: "Full screen, or leave it",
+    group: "Document",
+    where: "document",
+  },
+  {
+    id: "doc.leaveFullScreen",
+    keys: ["escape"],
+    label: "Leave full screen",
+    group: "Document",
+    where: "document",
+    selfHandled: true,
+  },
+  {
     id: "doc.sideNote",
     keys: ["mod+alt+m"],
     label: "Add a side note on this block (Edit)",

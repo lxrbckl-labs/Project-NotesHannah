@@ -200,7 +200,8 @@ function Shell() {
         // that holds everything (the document toolbar's look): the two sidebar toggles, the search, her open
         // tabs, and the button for a new one. With one tab the search is a wide field; from two tabs on it
         // shrinks to its icon and the tabs take the room, scrolling sideways when they do not fit.
-        <header className="pt-safe px-safe border-b border-border bg-surface/80 backdrop-blur print:hidden">
+        // app-chrome: hidden while a document is in full screen (documents.css).
+        <header className="app-chrome pt-safe px-safe border-b border-border bg-surface/80 backdrop-blur print:hidden">
           <div className="flex items-center gap-2 p-2">
             {/* The app's mark is the way home: to the place she chose in Settings ("Home page"). */}
             {/* Its hint also says which version of the app is running (lib/version.ts). */}
@@ -304,7 +305,7 @@ function Shell() {
       ) : null}
 
       <div className="flex min-h-0 flex-1 print:block">
-        <SideSlide open={showSidebar} side="left">
+        <SideSlide open={showSidebar} side="left" className="app-chrome">
           {/* Her width, dragged from the inner edge and remembered in this browser (app/SideResize). */}
           <div className="relative flex" style={{ width: sidebarWidth }}>
             <Sidebar />
@@ -345,7 +346,7 @@ function Shell() {
           <NotificationCards phone={layout === "phone"} />
         </div>
 
-        <SideSlide open={showPanel} side="right">
+        <SideSlide open={showPanel} side="right" className="app-chrome">
           <div className="relative flex" style={{ width: panelWidth }}>
             {inSettings ? <SettingsContents /> : <RightPanel nodeId={match?.params.nodeId} />}
             <SideResize
@@ -579,7 +580,7 @@ function TabBar() {
     <nav
       data-testid="tab-bar"
       aria-label="Primary"
-      className="vt-tabbar pb-safe px-safe fixed inset-x-0 bottom-0 z-(--z-nav) border-t border-border bg-surface/95 backdrop-blur print:hidden"
+      className="app-chrome vt-tabbar pb-safe px-safe fixed inset-x-0 bottom-0 z-(--z-nav) border-t border-border bg-surface/95 backdrop-blur print:hidden"
     >
       <ul className="flex">
         {tabs.map(({ id, to, label, icon: Icon }) => (

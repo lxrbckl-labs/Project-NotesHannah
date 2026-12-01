@@ -48,7 +48,7 @@ export function TableBlock({ block }: { block: BlockOf<"table"> }) {
           data-testid="table-scroll"
           className="doc-scroll-x rounded-card border border-border bg-surface"
         >
-          <table className="w-max min-w-full border-separate border-spacing-0 text-body leading-normal">
+          <table className="doc-table w-max min-w-full border-separate border-spacing-0 text-body leading-normal">
             {tools && (
               <thead>
                 <tr>
@@ -83,14 +83,15 @@ export function TableBlock({ block }: { block: BlockOf<"table"> }) {
                         key={c}
                         scope={header ? (r === 0 ? "col" : "row") : undefined}
                         className={cn(
-                          "min-w-28 border-border px-3.5 py-2.5 text-left align-top",
+                          "doc-cell min-w-28 border-border px-3.5 py-2.5 text-left align-top",
                           r > 0 && "border-t",
                           c > 0 && "border-l",
                           header ? "bg-surface-muted font-semibold" : "bg-surface font-normal",
                         )}
                       >
-                        {/* Long text wraps at a readable width instead of stretching the column. */}
-                        <div className="max-w-80">
+                        {/* Long text wraps at a readable width instead of stretching the column.
+                            The View button's table density narrows it (documents.css). */}
+                        <div className="doc-cell-text max-w-80">
                           <RichField
                             blockId={block.id}
                             field={`cell-${r}-${c}`}

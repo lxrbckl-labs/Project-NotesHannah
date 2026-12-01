@@ -461,3 +461,154 @@ test("hide review takes every review mark out of sight, and the eye brings them 
   await expect(page.getByTestId("review-summary")).toBeVisible();
   await expect(badges.first()).toBeVisible();
 });
+
+// ---- The View button: table density and page width ------------------------------------------------
+
+/** Pick a choice in the View popover and close it again. */
+async function choose(page: Page, name: string) {
+  await page.getByTestId("view-button").click();
+  await page.getByTestId("view-menu").getByRole("radio", { name, exact: true }).click();
+  // On a phone choosing full screen puts the View button (and its popover) away by itself.
+  const menu = page.getByTestId("view-menu");
+  if (await menu.isVisible()) await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+}
+
+const style = (target: Locator, prop: "fontSize" | "paddingTop" | "paddingLeft") =>
+  target.evaluate((el, p) => getComputedStyle(el)[p], prop);
+
+const noPageScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+test("table density: Compact by default, Dense and Comfortable change the cells, and it is kept", async ({
+  page,
+}, info) => {
+  await open(page);
+  const cell = block(page, "table").locator("td.doc-cell").first();
+  const compare = page.getByTestId("comparison-table").locator("td.doc-cell").first();
+  await expect(page.locator("html")).toHaveAttribute("data-doc-tables", "compact");
+  expect(await style(cell, "fontSize")).toBe("14px");
+  expect(await style(compare, "fontSize")).toBe("13px");
+
+  await choose(page, "Dense");
+  await expect(page.locator("html")).toHaveAttribute("data-doc-tables", "dense");
+  expect(await style(cell, "fontSize")).toBe("12px");
+  expect(await style(cell, "paddingTop")).toBe("4px");
+  expect(await style(compare, "fontSize")).toBe("12px");
+  // From tablet width the comparison fits its box now: its cells wrap instead of pushing the table wider.
+  // (A phone still scrolls it sideways inside its own box.)
+  if (info.project.name !== "phone") {
+    const scroll = page.getByTestId("comparison-scroll");
+    expect(await scroll.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  expect(await noPageScroll(page)).toBe(true);
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Beta blockers", level: 1 })).toBeVisible();
+  expect(await style(cell, "fontSize")).toBe("12px");
+
+  await choose(page, "Comfortable");
+  await expect(page.locator("html")).not.toHaveAttribute("data-doc-tables", /.+/);
+  expect(await style(cell, "fontSize")).toBe("16px");
+  expect(await style(cell, "paddingLeft")).toBe("14px");
+});
+
+test("Wide makes the page wider than Normal, and is kept", async ({ page }, info) => {
+  await open(page);
+  if (info.project.name === "phone") {
+    // The page is already the full width of a phone: no Wide to offer.
+    await page.getByTestId("view-button").click();
+    const menu = page.getByTestId("view-menu");
+    await expect(menu.getByRole("radio", { name: "Normal" })).toBeVisible();
+    await expect(menu.getByRole("radio", { name: "Wide" })).toHaveCount(0);
+    return;
+  }
+  // The document's own sidebars share the row with the page; put them away so the width shows.
+  for (const side of ["left", "right"]) {
+    await page.getByTestId("panels-button").click();
+    const item = page.getByTestId(`toggle-${side}-sidebar`);
+    await expect(item).toBeVisible();
+    if ((await item.getAttribute("aria-checked")) === "true") await item.click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
+  // Let the sidebars finish sliding away.
+  await page.waitForTimeout(500);
+  const sheet = page.getByTestId("doc-page");
+  const width = async () => (await sheet.boundingBox())?.width ?? 0;
+  const normal = await width();
+  await choose(page, "Wide");
+  await expect(page.locator("html")).toHaveAttribute("data-doc-page", "wide");
+  // A tablet held upright has no room past the reading width; from a computer's width the page grows.
+  if (isComputer(info.project.name)) await expect.poll(width).toBeGreaterThan(normal + 50);
+  else expect(await width()).toBeGreaterThanOrEqual(normal);
+  expect(await noPageScroll(page)).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Beta blockers", level: 1 })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-doc-page", "wide");
+  await choose(page, "Normal");
+  await expect(page.locator("html")).not.toHaveAttribute("data-doc-page", /.+/);
+  await expect.poll(width).toBeLessThan(normal + 1);
+});
+
+test("Full screen hides the app around the document, shows the way out, and Escape leaves it", async ({
+  page,
+}) => {
+  await open(page);
+  // The demo has no app shell: stand in for its bars with an element marked as the shell marks them.
+  await page.evaluate(() => {
+    const bar = document.createElement("div");
+    bar.className = "app-chrome";
+    bar.dataset.testid = "fake-chrome";
+    bar.textContent = "App bar";
+    document.body.prepend(bar);
+  });
+  const chrome = page.getByTestId("fake-chrome");
+  const exit = page.getByTestId("exit-full-screen");
+  await expect(chrome).toBeVisible();
+  await expect(exit).toHaveCount(0);
+
+  await choose(page, "Full screen");
+  await expect(page.locator("html")).toHaveAttribute("data-doc-page", "full");
+  await expect(chrome).toBeHidden();
+  await expect(exit).toBeVisible();
+  await expect(exit).toHaveAccessibleName("Exit full screen");
+  // The document's own bar stays.
+  await expect(page.getByTestId("doc-toolbar")).toBeVisible();
+  expect(await noPageScroll(page)).toBe(true);
+
+  await page.keyboard.press("Escape");
+  await expect(exit).toHaveCount(0);
+  await expect(chrome).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-doc-page", "full");
+
+  // The button leaves it too.
+  await choose(page, "Full screen");
+  await exit.click();
+  await expect(exit).toHaveCount(0);
+
+  // Full screen is never remembered.
+  await choose(page, "Full screen");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Beta blockers", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("exit-full-screen")).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-doc-page", "full");
+});
+
+test("the View settings never make the page scroll sideways", async ({ page }, info) => {
+  test.skip(!isComputer(info.project.name), "one project walks through the widths");
+  await open(page);
+  await choose(page, "Dense");
+  for (const width of [375, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const choice of width < 768
+      ? ["Normal", "Full screen"]
+      : ["Normal", "Wide", "Full screen"]) {
+      await choose(page, choice);
+      expect(await noPageScroll(page), `${width} ${choice}`).toBe(true);
+      const bar = await page.getByTestId("doc-toolbar").boundingBox();
+      expect((bar?.x ?? 0) + (bar?.width ?? 0), `${width} ${choice}`).toBeLessThanOrEqual(width);
+    }
+    await page.getByTestId("exit-full-screen").click();
+  }
+});
