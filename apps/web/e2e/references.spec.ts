@@ -238,7 +238,7 @@ test.describe("where she studies", () => {
       "https://kdigo.org/guidelines/",
     );
     const outside = page.getByTestId("search-pharmguides");
-    await expect(outside).toContainText("Search PharmGuides for “kidney”");
+    await expect(outside).toContainText("Guidelines on PharmGuides for “kidney”");
     await expect(outside).toHaveAttribute("href", `${SEARCH}kidney`);
     await expect(outside).toHaveAttribute("target", "_blank");
 

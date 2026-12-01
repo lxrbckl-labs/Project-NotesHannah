@@ -117,7 +117,7 @@ function OutsideSearch({ q, onPick }: { q: string; onPick: (() => void) | undefi
     >
       <Globe size={16} aria-hidden className="shrink-0 text-text-muted" />
       <span className="min-w-0 flex-1 truncate">
-        Search {PHARMGUIDES.name} for “{q}”
+        Guidelines on {PHARMGUIDES.name} for “{q}” (their search goes by condition)
       </span>
     </ExternalLink>
   );

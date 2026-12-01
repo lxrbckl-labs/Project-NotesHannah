@@ -23,6 +23,8 @@ export interface ReferenceSite {
   home: string;
   /** Their search, with {words} where the words go; null when there is none. */
   searchPattern: string | null;
+  /** What their search finds, shown in the search box (their search may match titles only). */
+  searchHint?: string;
   parts: readonly ReferenceSitePart[];
   /** Topic names to search for, when the topics have no address of their own. */
   topics: readonly string[];
@@ -40,6 +42,8 @@ export const REFERENCE_SITES: readonly ReferenceSite[] = [
       "A searchable index of clinical practice guidelines, sorted by therapeutic area, with pharmacy tools beside it.",
     home: `${PG}/`,
     searchPattern: `${PG}/search/?query={words}`,
+    // Their search matches guideline titles: a condition finds guidelines, a drug name finds nothing.
+    searchHint: "Search guidelines by condition, e.g. hypertension",
     parts: [
       {
         label: "Guidelines by category",

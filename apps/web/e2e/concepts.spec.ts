@@ -21,13 +21,15 @@ test.describe("concept page", () => {
     await expect(page.getByTestId("concepts-index")).toBeVisible();
   });
 
-  test("a quiet link looks the concept up on PharmGuides in a new tab", async ({ page }) => {
+  test("a quiet link looks up guidelines for what the drug treats on PharmGuides, in a new tab", async ({
+    page,
+  }) => {
     await page.route(/pharmguides\.com/, (route) => route.abort());
     await openDemo(page, { concept: "metoprolol" });
     const link = page.getByTestId("pharmguides-lookup");
     await expect(link).toHaveAttribute(
       "href",
-      "https://www.pharmguides.com/search/?query=Metoprolol",
+      "https://www.pharmguides.com/search/?query=Atrial+fibrillation+rate+control",
     );
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");

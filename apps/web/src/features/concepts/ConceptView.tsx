@@ -144,6 +144,19 @@ function nameCheckLine(check: NameCheck | undefined) {
   }
 }
 
+/**
+ * The words to search PharmGuides for from this concept. Their search matches guideline titles, so a drug
+ * name finds nothing: a condition searches by its own name, a drug or class by the first condition it
+ * treats, and anything else has no link.
+ */
+function guidelineWords(data: ConceptPage): string | null {
+  const c = data.concept;
+  if (c.type === "indication") return c.name;
+  if (c.type !== "drug" && c.type !== "drug_class") return null;
+  const treats = data.groups.find((g) => g.type === "treats" && g.direction === "out");
+  return treats?.items[0]?.concept.name ?? null;
+}
+
 function Header({
   data,
   statuses,
@@ -158,6 +171,7 @@ function Header({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const check = nameCheckLine(c.drug?.nameCheck);
+  const guideline = guidelineWords(data);
   const review = async (status: Concept["reviewStatus"]) => {
     setBusy(true);
     setError(null);
@@ -270,15 +284,17 @@ function Header({
           label="Ask about this"
         />
       </div>
-      <p className="text-ui">
-        <ExternalLink
-          href={pharmGuidesSearch(c.name)}
-          data-testid="pharmguides-lookup"
-          className="text-text-muted underline underline-offset-2 hover:text-accent"
-        >
-          Look up on PharmGuides
-        </ExternalLink>
-      </p>
+      {guideline ? (
+        <p className="text-ui">
+          <ExternalLink
+            href={pharmGuidesSearch(guideline)}
+            data-testid="pharmguides-lookup"
+            className="text-text-muted underline underline-offset-2 hover:text-accent"
+          >
+            Guidelines for {guideline} on PharmGuides
+          </ExternalLink>
+        </p>
+      ) : null}
     </Card>
   );
 }

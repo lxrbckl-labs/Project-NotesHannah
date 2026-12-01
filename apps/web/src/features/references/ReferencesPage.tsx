@@ -113,7 +113,7 @@ function ResourceCard({ resource: r }: { resource: BuiltInResource }) {
                 id={`${id}-q`}
                 type="search"
                 enterKeyHint="search"
-                placeholder={`Search ${r.name}`}
+                placeholder={r.searchHint ?? `Search ${r.name}`}
                 value={words}
                 onChange={(e) => setWords(e.target.value)}
                 className={cn(inputClass, "pl-10")}
