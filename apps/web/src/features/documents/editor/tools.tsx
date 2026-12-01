@@ -11,7 +11,16 @@ import {
   Underline,
 } from "lucide-react";
 import { Popover as RadixPopover } from "radix-ui";
-import { type ReactNode, useCallback, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button, IconButton } from "../../../components/ui/button";
 import { floatingPanelClass } from "../../../components/ui/popover";
 import { Tooltip } from "../../../components/ui/tooltip";
@@ -33,14 +42,38 @@ export const SHIFT = MOD === "⌘" ? "⇧" : "Shift+";
 /** Keep the caret in the text: pressing a toolbar control must not move the focus. */
 export const keepCaret = (event: { preventDefault: () => void }) => event.preventDefault();
 
+/**
+ * True inside the document's bar: the controls take the bar's one size (32px on a computer, 44px
+ * on touch) and its thin group lines. The selection bubble and the phone's dock keep their own.
+ */
+export const InBarContext = createContext(false);
+
+/** A popover opened from a menu item rather than its own button: it shows beside `ref`. */
+export interface AnchoredOpen {
+  ref: RefObject<HTMLElement | null>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
 /** A thin vertical rule between groups of controls. */
 export function Divider() {
-  return <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-border" />;
+  const inBar = useContext(InBarContext);
+  return (
+    <span
+      aria-hidden
+      className={cn("w-px shrink-0 bg-border", inBar ? "mx-0.5 h-5" : "mx-1 h-6")}
+    />
+  );
 }
 
 /** The look of a square toolbar control that is not an `IconButton` (popover triggers). */
-export const toolSquareClass =
-  "flex size-11 shrink-0 items-center justify-center rounded-control transition-colors duration-(--duration-instant) disabled:pointer-events-none disabled:opacity-40 xl:size-9 [&_svg]:size-[18px]";
+export function useToolSquareClass(): string {
+  const inBar = useContext(InBarContext);
+  return cn(
+    "flex size-11 shrink-0 items-center justify-center rounded-control transition-colors duration-(--duration-instant) disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[18px]",
+    inBar ? "xl:size-8" : "xl:size-9",
+  );
+}
 
 export function ToolButton({
   label,
@@ -62,9 +95,11 @@ export function ToolButton({
   tooltips?: boolean;
   testId?: string;
 }) {
+  const inBar = useContext(InBarContext);
   const button = (
     <IconButton
       variant="bare"
+      size={inBar ? "sm" : "md"}
       label={label}
       // This button's hint is the one below, which also shows the shortcut.
       tooltip={false}
@@ -170,74 +205,103 @@ export function useMarks(editor: Editor | null): MarkState {
 /** Run a command on the editor and leave the caret in it. */
 export const chainOf = (editor: Editor) => editor.chain().focus();
 
-/** Bold, italic, underline, strikethrough and code. */
-export function MarkButtons({
-  editor,
-  marks,
-  tooltips = true,
-}: {
-  editor: Editor | null;
-  marks: MarkState;
-  tooltips?: boolean;
-}) {
+export type MarkId = "bold" | "italic" | "underline" | "strike" | "code";
+
+/** One inline mark as data, so the bar can show it as a button or, short of room, in "More". */
+export interface MarkAction {
+  id: MarkId;
+  label: string;
+  icon: ReactNode;
+  shortcut: string;
+  pressed: boolean;
+  disabled: boolean;
+  run: () => void;
+}
+
+const MARK_IDS: readonly MarkId[] = ["bold", "italic", "underline", "strike", "code"];
+
+/** Bold, italic, underline, strikethrough and code at the caret, each with its toggle. */
+export function markActions(editor: Editor | null, marks: MarkState): MarkAction[] {
   const off = !editor;
   const run = (fn: (e: Editor) => void) => () => {
     if (editor && !editor.isDestroyed) fn(editor);
   };
-  return (
-    <>
+  return [
+    {
+      id: "bold",
+      label: "Bold",
+      icon: <Bold strokeWidth={2.5} />,
+      shortcut: `${MOD}B`,
+      pressed: marks.bold,
+      disabled: off,
+      run: run((e) => chainOf(e).toggleBold().run()),
+    },
+    {
+      id: "italic",
+      label: "Italic",
+      icon: <Italic />,
+      shortcut: `${MOD}I`,
+      pressed: marks.italic,
+      disabled: off,
+      run: run((e) => chainOf(e).toggleItalic().run()),
+    },
+    {
+      id: "underline",
+      label: "Underline",
+      icon: <Underline />,
+      shortcut: `${MOD}U`,
+      pressed: marks.underline,
+      disabled: off,
+      run: run((e) => chainOf(e).toggleUnderline().run()),
+    },
+    {
+      id: "strike",
+      label: "Strikethrough",
+      icon: <Strikethrough />,
+      shortcut: `${MOD}${SHIFT}S`,
+      pressed: marks.strike,
+      disabled: off,
+      run: run((e) => chainOf(e).toggleStrike().run()),
+    },
+    {
+      id: "code",
+      label: "Code",
+      icon: <Code />,
+      shortcut: `${MOD}E`,
+      pressed: marks.code,
+      disabled: off,
+      run: run((e) => chainOf(e).toggleCode().run()),
+    },
+  ];
+}
+
+/** Bold, italic, underline, strikethrough and code (or the ones in `only`). */
+export function MarkButtons({
+  editor,
+  marks,
+  tooltips = true,
+  only = MARK_IDS,
+}: {
+  editor: Editor | null;
+  marks: MarkState;
+  tooltips?: boolean;
+  only?: readonly MarkId[];
+}) {
+  return markActions(editor, marks)
+    .filter((mark) => only.includes(mark.id))
+    .map((mark) => (
       <ToolButton
-        label="Bold"
-        shortcut={`${MOD}B`}
-        active={marks.bold}
-        disabled={off}
+        key={mark.id}
+        label={mark.label}
+        shortcut={mark.shortcut}
+        active={mark.pressed}
+        disabled={mark.disabled}
         tooltips={tooltips}
-        onPress={run((e) => chainOf(e).toggleBold().run())}
+        onPress={mark.run}
       >
-        <Bold strokeWidth={2.5} />
+        {mark.icon}
       </ToolButton>
-      <ToolButton
-        label="Italic"
-        shortcut={`${MOD}I`}
-        active={marks.italic}
-        disabled={off}
-        tooltips={tooltips}
-        onPress={run((e) => chainOf(e).toggleItalic().run())}
-      >
-        <Italic />
-      </ToolButton>
-      <ToolButton
-        label="Underline"
-        shortcut={`${MOD}U`}
-        active={marks.underline}
-        disabled={off}
-        tooltips={tooltips}
-        onPress={run((e) => chainOf(e).toggleUnderline().run())}
-      >
-        <Underline />
-      </ToolButton>
-      <ToolButton
-        label="Strikethrough"
-        shortcut={`${MOD}${SHIFT}S`}
-        active={marks.strike}
-        disabled={off}
-        tooltips={tooltips}
-        onPress={run((e) => chainOf(e).toggleStrike().run())}
-      >
-        <Strikethrough />
-      </ToolButton>
-      <ToolButton
-        label="Code"
-        shortcut={`${MOD}E`}
-        active={marks.code}
-        disabled={off}
-        tooltips={tooltips}
-        onPress={run((e) => chainOf(e).toggleCode().run())}
-      >
-        <Code />
-      </ToolButton>
-    </>
-  );
+    ));
 }
 
 /** A swatch grid in a popover that never takes the focus, so the selection stays. */
@@ -338,6 +402,7 @@ export function HighlightPicker({
   side?: "top" | "bottom";
   tooltips?: boolean;
 }) {
+  const square = useToolSquareClass();
   const trigger = (
     <Tooltip content="Highlight color">
       <button
@@ -346,10 +411,7 @@ export function HighlightPicker({
         disabled={!editor}
         onMouseDown={keepCaret}
         data-hue={current ?? "yellow"}
-        className={cn(
-          toolSquareClass,
-          "relative text-text-muted hover:bg-surface-muted hover:text-text",
-        )}
+        className={cn(square, "relative text-text-muted hover:bg-surface-muted hover:text-text")}
       >
         <Highlighter />
         {/* The current highlighter colour, as a bar under the pen. */}
@@ -418,6 +480,7 @@ export function BlockColourPicker({
   tooltips?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const square = useToolSquareClass();
   const trigger = (
     <Tooltip content="Block color">
       <button
@@ -426,10 +489,7 @@ export function BlockColourPicker({
         disabled={disabled}
         onMouseDown={keepCaret}
         data-hue={current ?? undefined}
-        className={cn(
-          toolSquareClass,
-          "relative text-text-muted hover:bg-surface-muted hover:text-text",
-        )}
+        className={cn(square, "relative text-text-muted hover:bg-surface-muted hover:text-text")}
       >
         <span
           aria-hidden
@@ -495,6 +555,7 @@ export function LinkPicker({
   side = "bottom",
   tooltips = true,
   onOpenChange,
+  anchor,
 }: {
   editor: Editor | null;
   current: string | null;
@@ -502,13 +563,27 @@ export function LinkPicker({
   tooltips?: boolean;
   /** The address field takes the focus: the phone dock stays up while it is open. */
   onOpenChange?: (open: boolean) => void;
+  /**
+   * No button of its own: the field opens beside this element when `open` is set (the bar's
+   * "More" menu, once the link button has folded into it).
+   */
+  anchor?: AnchoredOpen;
 }) {
-  const [open, setOpenState] = useState(false);
+  const square = useToolSquareClass();
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = anchor ? anchor.open : ownOpen;
   const setOpen = (next: boolean) => {
-    setOpenState(next);
+    if (anchor) anchor.onOpenChange(next);
+    else setOwnOpen(next);
     onOpenChange?.(next);
   };
   const [href, setHref] = useState("");
+  // The field starts from the link at the caret each time it opens, whichever way it was opened.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setHref(current ?? "https://");
+  }
   const chain = () => (editor && !editor.isDestroyed ? chainOf(editor) : null);
   const trigger = (
     <Tooltip content="Link">
@@ -519,7 +594,7 @@ export function LinkPicker({
         disabled={!editor}
         onMouseDown={keepCaret}
         className={cn(
-          toolSquareClass,
+          square,
           current
             ? "bg-accent text-accent-contrast"
             : "text-text-muted hover:bg-surface-muted hover:text-text",
@@ -530,14 +605,10 @@ export function LinkPicker({
     </Tooltip>
   );
   return (
-    <RadixPopover.Root
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) setHref(current ?? "https://");
-      }}
-    >
-      {tooltips ? (
+    <RadixPopover.Root open={open} onOpenChange={setOpen}>
+      {anchor ? (
+        <RadixPopover.Anchor virtualRef={anchor.ref} />
+      ) : tooltips ? (
         <Tooltip content="Link">
           <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
         </Tooltip>

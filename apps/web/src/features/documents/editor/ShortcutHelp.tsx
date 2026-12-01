@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { floatingPanelClass } from "../../../components/ui/popover";
 import { Tooltip } from "../../../components/ui/tooltip";
 import { cn } from "../../../lib/cn";
-import { keepCaret, MOD, SHIFT, toolSquareClass } from "./tools";
+import { type AnchoredOpen, keepCaret, MOD, SHIFT, useToolSquareClass } from "./tools";
 
 /**
  * The cheat sheet behind the keyboard button: what to type at the start of a
@@ -113,8 +113,18 @@ export function ShortcutList() {
   );
 }
 
-/** The keyboard button and its popover. */
-export function ShortcutHelp({ tooltips = true }: { tooltips?: boolean }) {
+/**
+ * The keyboard button and its popover. With `anchor` there is no button: the bar's "More" menu
+ * opens the cheat sheet beside itself.
+ */
+export function ShortcutHelp({
+  tooltips = true,
+  anchor,
+}: {
+  tooltips?: boolean;
+  anchor?: AnchoredOpen;
+}) {
+  const square = useToolSquareClass();
   const trigger = (
     <RadixPopover.Trigger asChild>
       <button
@@ -123,7 +133,7 @@ export function ShortcutHelp({ tooltips = true }: { tooltips?: boolean }) {
         data-testid="shortcut-help"
         onMouseDown={keepCaret}
         className={cn(
-          toolSquareClass,
+          square,
           "text-text-muted hover:bg-surface-muted hover:text-text data-[state=open]:bg-surface-muted",
         )}
       >
@@ -132,8 +142,16 @@ export function ShortcutHelp({ tooltips = true }: { tooltips?: boolean }) {
     </RadixPopover.Trigger>
   );
   return (
-    <RadixPopover.Root>
-      {tooltips ? <Tooltip content="Typing shortcuts">{trigger}</Tooltip> : trigger}
+    <RadixPopover.Root
+      {...(anchor ? { open: anchor.open, onOpenChange: anchor.onOpenChange } : {})}
+    >
+      {anchor ? (
+        <RadixPopover.Anchor virtualRef={anchor.ref} />
+      ) : tooltips ? (
+        <Tooltip content="Typing shortcuts">{trigger}</Tooltip>
+      ) : (
+        trigger
+      )}
       <RadixPopover.Portal>
         <RadixPopover.Content
           side="bottom"

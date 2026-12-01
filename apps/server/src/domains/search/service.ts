@@ -1,4 +1,10 @@
-import { SEARCH_KINDS, type SearchHit, type SearchKind, type SearchPage } from "@notes/schema";
+import {
+  CONCEPT_MATCH_LABEL,
+  SEARCH_KINDS,
+  type SearchHit,
+  type SearchKind,
+  type SearchPage,
+} from "@notes/schema";
 import { AppError } from "../../http/errors.js";
 import type { ConceptsService } from "../concepts/index.js";
 import type { DocumentsService } from "../documents/index.js";
@@ -142,7 +148,12 @@ export function createSearchService(sources: SearchSources) {
                 name: c.name,
                 conceptType: c.type,
                 genericName: c.genericName,
-                snippet: c.genericName ? `${c.name} (${c.genericName})` : c.name,
+                // When a brand, generic or alias matched rather than the name, say which.
+                snippet: c.matched
+                  ? `${CONCEPT_MATCH_LABEL[c.matched.field]}: ${c.matched.text}`
+                  : c.genericName
+                    ? `${c.name} (${c.genericName})`
+                    : c.name,
               }),
             )
         : [],

@@ -31,6 +31,7 @@ export const ID_PREFIX = {
   reference: "ref",
   marginNote: "mgn",
   notification: "ntf",
+  backgroundPhoto: "bgp",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIX;
@@ -114,3 +115,4 @@ export const FrameId = idSchema("frame");
 export const ReferenceId = idSchema("reference");
 export const MarginNoteId = idSchema("marginNote");
 export const NotificationId = idSchema("notification");
+export const BackgroundPhotoId = idSchema("backgroundPhoto");

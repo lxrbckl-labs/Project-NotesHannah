@@ -135,6 +135,20 @@ describe("unified search", () => {
     expect(run(t, "zebras", {}, t.bob).items).toEqual([]);
   });
 
+  it("says which brand matched a concept whose name did not", () => {
+    const t = composed();
+    t.services.concepts.createConcept(t.she, {
+      type: "drug",
+      name: "metoprolol",
+      drug: { brandNames: ["Lopressor"] },
+    });
+    const [byBrand] = run(t, "lopress", { kinds: ["concept"] }).items;
+    expect(byBrand).toMatchObject({ kind: "concept", name: "metoprolol" });
+    expect(byBrand && "snippet" in byBrand && byBrand.snippet).toBe("Brand name: Lopressor");
+    const [byName] = run(t, "metop", { kinds: ["concept"] }).items;
+    expect(byName && "snippet" in byName && byName.snippet).toBe("metoprolol");
+  });
+
   it("ignores text with no searchable words", async () => {
     const t = composed();
     await dataset(t);

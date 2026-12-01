@@ -3,17 +3,19 @@ import {
   ComparisonResult,
   Concept,
   ConceptPage,
+  ConceptSearchResult,
   ConceptSummary,
   type CreateRequestInput,
   FilterResult,
   GraphResult,
   pageOf,
+  SearchPage,
   StudyRequest,
 } from "@notes/schema";
 import { z } from "zod";
 import type { AppHttp } from "../../../lib/api";
 import { ApiClientError } from "../../../lib/api";
-import type { ConceptsStore } from "../types";
+import { type ConceptsStore, PASSAGE_KINDS, type PassageHit } from "../types";
 
 const ConceptList = pageOf(ConceptSummary);
 const Items = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item) });
@@ -53,7 +55,17 @@ export function createHttpConceptsStore(http: AppHttp): ConceptsStore {
         type: options.type,
         limit: options.limit,
       });
-      return parse(Items(ConceptSummary), body).items;
+      return parse(Items(ConceptSearchResult), body).items;
+    },
+    async searchNotes(q, options = {}) {
+      const body = await http.get("/search", {
+        q,
+        kinds: PASSAGE_KINDS.join(","),
+        limit: options.limit ?? 20,
+      });
+      return parse(SearchPage, body).items.filter((hit): hit is PassageHit =>
+        (PASSAGE_KINDS as readonly string[]).includes(hit.kind),
+      );
     },
     async page(id) {
       return parse(ConceptPage, await http.get(`/concepts/${id}/page`));

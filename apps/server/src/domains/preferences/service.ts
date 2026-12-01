@@ -1,7 +1,9 @@
 import {
+  DEFAULT_BACKGROUND_INTERVAL,
   DEFAULT_HOME_PAGE,
   type Preferences,
   type PreferencesPatch,
+  resolveBackgroundInterval,
   resolveHomePage,
   resolveInstructions,
   resolveNotificationTimeout,
@@ -17,6 +19,7 @@ interface StoredPreferences {
   shortcutBadges?: unknown;
   homePage?: unknown;
   notificationTimeout?: unknown;
+  backgroundInterval?: unknown;
 }
 
 function readStored(db: Db, userId: string): StoredPreferences {
@@ -43,6 +46,7 @@ export function getPreferences(db: Db, userId: string): Preferences {
     shortcutBadges: stored.shortcutBadges !== false,
     homePage: resolveHomePage(stored.homePage),
     notificationTimeout: resolveNotificationTimeout(stored.notificationTimeout),
+    backgroundInterval: resolveBackgroundInterval(stored.backgroundInterval),
   };
 }
 
@@ -78,6 +82,11 @@ export function updatePreferences(
     // The default (never) is never stored.
     if (patch.notificationTimeout === null) delete doc.notificationTimeout;
     else doc.notificationTimeout = patch.notificationTimeout;
+  }
+  if (patch.backgroundInterval !== undefined) {
+    // The default (five minutes) is never stored.
+    if (patch.backgroundInterval === DEFAULT_BACKGROUND_INTERVAL) delete doc.backgroundInterval;
+    else doc.backgroundInterval = patch.backgroundInterval;
   }
   if (patch.instructions !== undefined) {
     // An empty list is "none saved": forget the field rather than keep an empty array.

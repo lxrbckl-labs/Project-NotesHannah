@@ -676,9 +676,10 @@ h3 {
   transition: none;
 }
 
-/* Her own picture behind the pages (Settings, Background), in place of the dotted grid. It fills the
-   main area and stays put while the page scrolls. A veil in the page colour sits over it, so a title
-   written straight on the page stays readable over any picture, in light and in dark. */
+/* Her own photos behind the pages (Settings, Background), in place of the dotted grid. Each photo is one
+   layer behind the main area (features/preferences/BackgroundLayers.tsx) and stays put while the page
+   scrolls. A veil in the page colour sits over it, so a title written straight on the page stays readable
+   over any picture, in light and in dark. */
 .own-background {
   background-image:
     linear-gradient(
@@ -689,6 +690,25 @@ h3 {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+}
+.own-background-layer {
+  position: absolute;
+  inset: 0;
+}
+/* The next photo fades in over the one on screen, which is let go once it is covered. Reduced motion
+   swaps at once (the component also skips the fade then). */
+.own-background-layer[data-fade="true"] {
+  animation: own-background-in 1s var(--ease-calm) both;
+}
+@keyframes own-background-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .own-background-layer[data-fade="true"] {
+    animation: none;
+  }
 }
 
 /* Every button in the bar, not only its direct children: Ask sits inside a hint wrapper, and while the

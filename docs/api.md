@@ -52,6 +52,27 @@ ids that are still tabs keep her order (first occurrence only), and any tab she 
 as one added to the app after she saved, goes at the end in default order. So the response always
 lists all five.
 
+`backgroundInterval` is how often the background changes between her photos: `open` (each time
+she opens the app), `30s`, `1m`, `5m`, `15m` or `1h`. `5m` until she picks another, and the default is
+never stored. Anything else is `invalid_input`.
+
+### Background photos
+
+Her own photos behind the pages (Settings, Background): table `background_photos`, migration `0920`
+(which made the one picture she had in `user_backgrounds` her first photo and left that table as it
+was). A browser session only, like the preferences; each photo is served to its owner only, and
+another account's id is `404`. At most `BACKGROUND_MAX_PHOTOS` (50) per account, each at most
+`BACKGROUND_MAX_BYTES` (8 MB) and a JPEG, PNG or WebP by its first bytes (the `Content-Type` header is
+not trusted). How often they change is the preference `backgroundInterval` above.
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `GET /api/me/backgrounds` | | `{ photos: BackgroundPhoto[] }` (`{ id, createdAt }`), oldest first |
+| `POST /api/me/backgrounds` | the picture's bytes | `201 { photo: BackgroundPhoto, photos: BackgroundPhoto[] }`. The 51st is `conflict` (409) and nothing is added; not a picture is `invalid_input`; too big is `too_large`. |
+| `GET /api/me/backgrounds/:id` | | the picture, `Cache-Control: private, max-age=31536000, immutable` (an id is never reused and its bytes never change) |
+| `DELETE /api/me/backgrounds/:id` | | `{ photos }` left; `404` when it is not hers or already gone |
+| `DELETE /api/me/backgrounds` | | `{ photos: [] }`: all of hers gone, back to the dotted grid |
+
 Sign-in is limited per account and per address, with delays that grow on repeated
 failures. A limited attempt returns `rate_limited`.
 
@@ -308,7 +329,7 @@ returns `{ items: SearchHit[], nextCursor }` (`SearchHit` is in `@notes/schema`)
 | `page` | the **current transcript** of a page of a live file | `pageId`, `pageIndex` (1-based), `fileId`, `fileName`, `nodeId` (null while in the inbox), `transcriptId`, `snippet` |
 | `block` | the **text of a block** of a live document | `documentId`, `nodeId`, `documentTitle`, `blockId`, `blockType`, `snippet` |
 | `question` | the **prompt text** of a practice question she can see | `questionId`, `questionType`, `nodeId` (where she finds it), `snippet` |
-| `concept` | a concept's **name, alias, generic or brand name** | `conceptId`, `name`, `conceptType`, `genericName`, `snippet` |
+| `concept` | a concept's **name, alias, generic or brand name** | `conceptId`, `name`, `conceptType`, `genericName`, `snippet` (the name, or the brand, generic or alias that matched instead: "Brand name: Lopressor") |
 | `reference` | the **title, note or address** of one of her saved references | `referenceId`, `title`, `url`, `referenceKind`, `source`, `snippet` |
 | `margin_note` | the **text or quote** of one of her side notes on a live document | `noteId`, `documentId`, `nodeId`, `documentTitle`, `blockId`, `resolved`, `detached`, `snippet` (the note's first words) |
 
@@ -678,7 +699,7 @@ user name or password.
 | `PATCH /api/references/:id` | any of the create fields | `{ reference }` |
 | `DELETE /api/references/:id` | none | `204`. *Session.* |
 
-`SavedReference` is `{ id, title, url, note, kind, source ("pharmguides" by host, or null),
+`SavedReference` is `{ id, title, url, note, kind, source ("pharmguides" or "lexicomp" by host, or null),
 favourite, places: [{ nodeId, name, kind, path, courseId, courseName, trashed }], createdBy,
 createdAt, updatedAt }`. Places are courses, folders, lectures or documents. A place in the trash
 keeps its tie (marked `trashed`, left out of `nodeId` and `courseId` filters) and it returns with the
@@ -848,7 +869,7 @@ See [concepts.md](concepts.md) for the model.
 | Method and path | Body or query | Returns |
 |---|---|---|
 | `GET /api/concepts` | `type`, `q`, `cursor`, `limit` | list of `ConceptSummary`, alphabetical (relevance with `q`) |
-| `GET /api/concepts/search` | `q`, `type`, `limit` | `{ items: ConceptSummary[] }`; prefix match on names, aliases, generic and brand names |
+| `GET /api/concepts/search` | `q`, `type`, `limit` | `{ items: ConceptSearchResult[] }`: a `ConceptSummary` plus `matched` (`{ field: "brand" \| "generic" \| "alias", text }`, or null when the name itself matched); prefix match on names, aliases, generic and brand names |
 | `GET /api/concepts/types` | | `{ concepts, relations }`: the concept types and the relation rules (the validity table) |
 | `GET /api/concepts/brand-generic` | `classId?`, `limit?` | `{ items: BrandGenericPair[] }` for the drill |
 | `GET /api/concepts/path` | `from`, `to`, `maxHops?` (default 6, at most 8), `relationTypes?` | `PathResult` |

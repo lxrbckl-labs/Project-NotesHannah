@@ -1,4 +1,6 @@
 import {
+  type BackgroundInterval,
+  DEFAULT_BACKGROUND_INTERVAL,
   DEFAULT_HOME_PAGE,
   DEFAULT_TAB_ORDER,
   type HomePage,
@@ -61,6 +63,7 @@ export function usePreferences() {
             shortcutBadges: true,
             homePage: DEFAULT_HOME_PAGE,
             notificationTimeout: null,
+            backgroundInterval: DEFAULT_BACKGROUND_INTERVAL,
           } satisfies Preferences,
         }
       : {}),
@@ -101,6 +104,7 @@ export function useSaveTabOrder() {
         shortcutBadges: before?.shortcutBadges ?? true,
         homePage: before?.homePage ?? DEFAULT_HOME_PAGE,
         notificationTimeout: before?.notificationTimeout ?? null,
+        backgroundInterval: before?.backgroundInterval ?? DEFAULT_BACKGROUND_INTERVAL,
       });
       writeTabOrderMirror(userId, next);
       return { before };
@@ -229,6 +233,38 @@ export function useSaveHomePage() {
       return { before };
     },
     onError: (error, _page, context) => {
+      if (context?.before) client.setQueryData(preferencesKey, context.before);
+      else void client.invalidateQueries({ queryKey: preferencesKey });
+      toast.error(error);
+    },
+    onSuccess: (saved) => client.setQueryData(preferencesKey, saved),
+  });
+}
+
+/** How often the background changes between her photos (Settings, "Background"); five minutes by default. */
+export function useBackgroundInterval(): BackgroundInterval {
+  return usePreferences().data?.backgroundInterval ?? DEFAULT_BACKGROUND_INTERVAL;
+}
+
+/** Choose how often the background changes. The change shows at once; a refusal puts it back with a toast. */
+export function useSaveBackgroundInterval() {
+  const client = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (interval: BackgroundInterval) =>
+      api.updatePreferences({ backgroundInterval: interval }),
+    onMutate: async (interval) => {
+      await client.cancelQueries({ queryKey: preferencesKey });
+      const before = client.getQueryData<Preferences>(preferencesKey);
+      if (before) {
+        client.setQueryData<Preferences>(preferencesKey, {
+          ...before,
+          backgroundInterval: interval,
+        });
+      }
+      return { before };
+    },
+    onError: (error, _interval, context) => {
       if (context?.before) client.setQueryData(preferencesKey, context.before);
       else void client.invalidateQueries({ queryKey: preferencesKey });
       toast.error(error);

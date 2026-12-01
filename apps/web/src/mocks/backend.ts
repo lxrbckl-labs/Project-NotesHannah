@@ -1,6 +1,10 @@
 import {
   type ApiError,
   type ApiKey,
+  BACKGROUND_MAX_BYTES,
+  BACKGROUND_MAX_PHOTOS,
+  type BackgroundInterval,
+  type BackgroundPhoto,
   ChangePasswordInput,
   COURSE_SECTIONS,
   CreateApiKeyInput,
@@ -66,6 +70,10 @@ export interface MockSnapshot {
   tabOrder?: string[] | null;
   /** Her requests to agents (the requests domain). Missing in snapshots from before they were mirrored. */
   requests?: MockRequest[];
+  /** Her background photos (ids and times only; the mock keeps no bytes). Missing in older snapshots. */
+  backgroundPhotos?: BackgroundPhoto[];
+  /** How often the background changes (the preferences store); absent means the default. */
+  backgroundInterval?: BackgroundInterval;
 }
 
 /** A request as the mock keeps it: attached files as references, resolved when it is read. */
@@ -183,6 +191,10 @@ export function createMockBackend(options: MockOptions = {}) {
   let homePage: HomePage = "library";
   /** Seconds before a notification's corner card closes by itself; null is never (Settings). */
   let notificationTimeout: number | null = null;
+  /** Her background photos (Settings, Background): ids only, the mock keeps no bytes. */
+  let backgroundPhotos: BackgroundPhoto[] = [];
+  /** How often the background changes between her photos (Settings, Background). */
+  let backgroundInterval: BackgroundInterval = "5m";
   let signedIn = false;
   let password = MOCK_PASSWORD;
   let failedLogins = 0;
@@ -201,6 +213,8 @@ export function createMockBackend(options: MockOptions = {}) {
       references = snapshot.references ?? [];
       tabOrder = snapshot.tabOrder ?? null;
       requests = snapshot.requests ?? [];
+      backgroundPhotos = snapshot.backgroundPhotos ?? [];
+      backgroundInterval = snapshot.backgroundInterval ?? "5m";
       signedIn = snapshot.signedIn;
       password = snapshot.password;
       user.id = nodes[0]?.userId ?? newId("user");
@@ -218,6 +232,8 @@ export function createMockBackend(options: MockOptions = {}) {
     references = [];
     tabOrder = null;
     requests = [];
+    backgroundPhotos = [];
+    backgroundInterval = "5m";
     signedIn = false;
     password = MOCK_PASSWORD;
     keys = [
@@ -1071,8 +1087,20 @@ export function createMockBackend(options: MockOptions = {}) {
       return noContent();
     }
     if (method === "GET" && path === "/me") return ok({ user });
-    // No background picture in the mock: the dotted grid.
-    if (method === "GET" && path === "/me/background/meta") return ok({ updatedAt: null });
+    // Her background photos: the list only. Adding one is handled in `handle` (its body is the picture).
+    if (method === "GET" && path === "/me/backgrounds") return ok({ photos: backgroundPhotos });
+    if (method === "DELETE" && path === "/me/backgrounds") {
+      backgroundPhotos = [];
+      return ok({ photos: backgroundPhotos });
+    }
+    const photo = /^\/me\/backgrounds\/([^/]+)$/.exec(path);
+    if (photo && method === "DELETE") {
+      if (!backgroundPhotos.some((p) => p.id === photo[1])) {
+        fail("not_found", "That background photo is not here.");
+      }
+      backgroundPhotos = backgroundPhotos.filter((p) => p.id !== photo[1]);
+      return ok({ photos: backgroundPhotos });
+    }
     // The calendar in the mock: no exams and no study days, so the page shows its empty month.
     if (method === "GET" && path.startsWith("/calendar")) {
       const today = new Date().toISOString().slice(0, 10);
@@ -1127,6 +1155,7 @@ export function createMockBackend(options: MockOptions = {}) {
           shortcutBadges,
           homePage,
           notificationTimeout,
+          backgroundInterval,
         },
       });
     }
@@ -1136,6 +1165,7 @@ export function createMockBackend(options: MockOptions = {}) {
       if (patch.shortcutBadges !== undefined) shortcutBadges = patch.shortcutBadges;
       if (patch.homePage !== undefined) homePage = patch.homePage;
       if (patch.notificationTimeout !== undefined) notificationTimeout = patch.notificationTimeout;
+      if (patch.backgroundInterval !== undefined) backgroundInterval = patch.backgroundInterval;
       if (patch.tabOrder !== undefined) {
         tabOrder = patch.tabOrder === null || patch.tabOrder.length === 0 ? null : patch.tabOrder;
       }
@@ -1147,6 +1177,7 @@ export function createMockBackend(options: MockOptions = {}) {
           shortcutBadges,
           homePage,
           notificationTimeout,
+          backgroundInterval,
         },
       });
     }
@@ -1533,6 +1564,35 @@ export function createMockBackend(options: MockOptions = {}) {
         throw error;
       }
     }
+    // A background photo: the body is the picture itself, not JSON. The mock keeps only its id.
+    if (request.method === "POST" && url.pathname === "/api/me/backgrounds") {
+      try {
+        if (!signedIn) fail("unauthenticated", "Sign in to continue.");
+        const size = (await request.arrayBuffer()).byteLength;
+        if (size === 0) fail("invalid_input", "A background must be a JPEG, PNG or WebP picture.");
+        if (size > BACKGROUND_MAX_BYTES) {
+          fail("too_large", "That photo is too large to keep as a background.");
+        }
+        if (backgroundPhotos.length >= BACKGROUND_MAX_PHOTOS) {
+          fail(
+            "conflict",
+            `You already have ${BACKGROUND_MAX_PHOTOS} background photos, the most you can keep.`,
+            "Remove one in Settings, under Background, to add another.",
+          );
+        }
+        const at = Date.now();
+        const added: BackgroundPhoto = { id: newId("backgroundPhoto", at), createdAt: at };
+        backgroundPhotos = [...backgroundPhotos, added];
+        options.onChange?.(snapshot());
+        return new Response(JSON.stringify({ photo: added, photos: backgroundPhotos }), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        });
+      } catch (error) {
+        if (error instanceof Fail) return errorResponse(error.error);
+        throw error;
+      }
+    }
     if (request.method !== "GET" && request.method !== "DELETE") {
       const text = await request.text();
       if (text) {
@@ -1578,6 +1638,8 @@ export function createMockBackend(options: MockOptions = {}) {
       references,
       tabOrder,
       requests,
+      backgroundPhotos,
+      backgroundInterval,
     });
   }
 

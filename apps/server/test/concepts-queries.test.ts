@@ -56,6 +56,18 @@ describe("search", () => {
     expect(t.service.search(t.she, "QT")[0]?.name).toBe("QT prolongation");
   });
 
+  it("says which brand, generic or alias matched when the name did not", () => {
+    const found = t.service.searchWithMatch(t.she, "toprol");
+    expect(found.map((c) => [c.name, c.matched])).toEqual([
+      ["metoprolol", { field: "brand", text: expect.stringMatching(/^Toprol/) }],
+    ]);
+    // the plain search is the same list, without the reason
+    expect(t.service.search(t.she, "toprol")).toEqual(found.map(({ matched: _, ...c }) => c));
+    expect(t.service.searchWithMatch(t.she, "metop")[0]?.matched).toBeNull();
+    const lopressor = t.service.searchWithMatch(t.she, "lopressor");
+    expect(lopressor.map((c) => c.matched?.field ?? null)).toEqual([null, "brand"]);
+  });
+
   it("filters by type, caps the count and survives odd input", () => {
     expect(
       t.service.search(t.she, "beta", { type: "drug_class" }).every((c) => c.type === "drug_class"),

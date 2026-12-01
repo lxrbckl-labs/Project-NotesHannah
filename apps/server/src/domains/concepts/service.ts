@@ -1384,7 +1384,7 @@ export function createConceptsService(
     ...hooks,
     ...bindQueries(queries),
     /** The same search for a user ID instead of a caller, with `offset` (the unified search pages with it). */
-    searchConcepts: queries.search,
+    searchConcepts: queries.searchWithMatch,
     suggestionsFor: (auth: AuthContext, id: string) =>
       suggestionsFor(auth.userId, need(auth.userId, id)),
     relationTypesBetween,
@@ -1400,6 +1400,12 @@ function bindQueries(q: Queries) {
     list: (auth: AuthContext, query: Parameters<Queries["list"]>[1]) => q.list(auth.userId, query),
     search: (auth: AuthContext, text: string, options?: Parameters<Queries["search"]>[2]) =>
       q.search(auth.userId, text, options),
+    /** The app's search: each concept says which brand, generic or alias matched. */
+    searchWithMatch: (
+      auth: AuthContext,
+      text: string,
+      options?: Parameters<Queries["searchWithMatch"]>[2],
+    ) => q.searchWithMatch(auth.userId, text, options),
     page: (auth: AuthContext, id: string) => q.page(auth.userId, id),
     neighbourhood: (
       auth: AuthContext,

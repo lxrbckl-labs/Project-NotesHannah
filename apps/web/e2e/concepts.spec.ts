@@ -36,6 +36,31 @@ test.describe("concept page", () => {
     await expect(link).toContainText("opens in a new tab");
   });
 
+  test("a drug page also looks the drug up on Lexicomp by its own name; a class or condition does not", async ({
+    page,
+  }) => {
+    await page.route(/lexi\.com|pharmguides\.com/, (route) => route.abort());
+    await openDemo(page, { concept: "metoprolol" });
+    const link = page.getByTestId("lexicomp-lookup");
+    await expect(link).toHaveAttribute(
+      "href",
+      "https://online.lexi.com/lco/action/search?q=Metoprolol&t=name",
+    );
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(link).toContainText("Look up Metoprolol on Lexicomp (needs your sign-in)");
+    await expect(page.getByTestId("pharmguides-lookup")).toBeVisible();
+    await expectNoSideScroll(page);
+
+    // Lexicomp's search goes by drug name: a class or a condition has only the PharmGuides link.
+    await openDemo(page, { concept: "bb" });
+    await expect(page.getByTestId("concept-name")).toBeVisible();
+    await expect(page.getByTestId("lexicomp-lookup")).toHaveCount(0);
+    await openDemo(page, { concept: "afib" });
+    await expect(page.getByTestId("pharmguides-lookup")).toBeVisible();
+    await expect(page.getByTestId("lexicomp-lookup")).toHaveCount(0);
+  });
+
   test("a citation chip reports the source it opens", async ({ page }) => {
     await openDemo(page, { concept: "acei" });
     const row = page.getByTestId("relation-item").filter({ hasText: "Dry cough" });
@@ -107,6 +132,65 @@ test.describe("concept page", () => {
     await expect(page.getByRole("status", { name: "Loading concept" })).toBeVisible();
     await page.goto("/concepts-demo.html?bar=0&concept=bb&fail=1");
     await expect(page.getByRole("alert")).toContainText("pretending to be down");
+  });
+});
+
+test.describe("searching concepts, as the header search does", () => {
+  test("a brand finds its drug and says why", async ({ page }) => {
+    await openDemo(page);
+    await page.getByTestId("concept-search").fill("LOPRÉSS");
+    const row = page.getByTestId("concept-row");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Metoprolol");
+    await expect(row.getByTestId("match-reason")).toHaveText("Brand name: Lopressor");
+    await expect(row.getByTestId("match-reason").locator("mark")).toHaveText("Lopressor");
+  });
+
+  test("a word only in her notes shows them under Also in your notes", async ({ page }) => {
+    await openDemo(page);
+    await page.getByTestId("concept-search").fill("titrate");
+    const notes = page.getByTestId("also-in-notes");
+    await expect(notes.getByRole("heading", { name: "Also in your notes" })).toBeVisible();
+    await expect(notes.getByRole("link").first()).toContainText("Hypertension case notes");
+    await expect(page.getByText("No matches")).toHaveCount(0);
+    await expect(notes.getByTestId("search-pharmguides")).toBeVisible();
+    await expect(notes.getByTestId("search-lexicomp")).toHaveAttribute(
+      "href",
+      "https://online.lexi.com/lco/action/search?q=titrate&t=name",
+    );
+    await notes.getByRole("link").first().click();
+    expect((await opened(page)).at(-1)).toEqual({
+      kind: "path",
+      detail: expect.stringMatching(/^\/doc\/nod_\w+\?block=blk_\w+$/),
+    });
+  });
+
+  test("arrow keys move through the results and Enter opens the first", async ({ page }) => {
+    await openDemo(page);
+    const field = page.getByTestId("concept-search");
+    await field.fill("beta");
+    const links = page.getByTestId("concept-row").getByRole("link");
+    await expect(links.first()).toHaveText("Beta blockers");
+    await field.press("ArrowDown");
+    await expect(links.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(links.nth(1)).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await expect(field).toBeFocused();
+    await field.press("Enter");
+    await expect(page.getByTestId("concept-name")).toHaveText("Beta blockers");
+  });
+
+  test("a picker finds a drug by brand and picks the first with Enter", async ({ page }) => {
+    await openDemo(page, { tab: "compare" });
+    const field = page.getByRole("combobox", { name: "Add a drug" });
+    await field.fill("tenormin");
+    await expect(page.getByTestId("picker-option")).toHaveCount(1);
+    await expect(page.getByTestId("picker-option")).toContainText("Brand name: Tenormin");
+    await field.press("Enter");
+    await expect(page.getByTestId("compare-drugs").getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByTestId("compare-drugs")).toContainText("Atenolol");
   });
 });
 

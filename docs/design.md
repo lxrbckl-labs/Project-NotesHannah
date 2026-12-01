@@ -519,13 +519,15 @@ colours.
 
 Not shared components, but the pattern for any text-editing surface:
 
-- **Ribbon** (`Ribbon.tsx`): from tablet width up, a full-width bar under the document's own bar
-  while editing, on the surface colour with a bottom hairline. Groups left to right, split by thin
-  dividers: undo and redo; the block style dropdown (an outlined text button with the kind's icon);
-  bold, italic, underline, strikethrough, code; highlight, block colour, link; list toggles and
-  indent; an outlined "Insert" button with one-tap table, callout and divider; the shortcuts
-  cheat sheet. With no text being edited it rests greyed out. When it does not fit, the least used
-  groups fold into a "More" menu (inserts, then indent, then lists, then colour) instead of wrapping.
+- **Formatting tools in the document bar** (`Ribbon.tsx`, inside `TopBar` in `DocumentView.tsx`): from
+  tablet width up, while editing, the tools fill the document's one bar from the left, inside the same
+  bordered surface as the document's controls and at the bar's size (32px on a computer, 44px on touch;
+  `InBarContext` sets it). Groups left to right, split by thin lines: undo and redo; the block style
+  dropdown (a filled field with the kind's icon); bold, italic, underline, strikethrough, code; highlight,
+  block colour, link; list toggles and indent; "Insert" with one-tap table, callout and divider; the
+  shortcuts cheat sheet. With no text being edited they rest greyed out. `useBarFold` measures the bar
+  and moves the least used groups into "More" (`FOLD` gives the order) instead of wrapping or scrolling;
+  the document's controls stay right-aligned, so Read / Edit never moves between modes.
 - **Selection bubble** (`FormatToolbar.tsx`): on a computer only, the inline marks, highlight and link
   over selected words.
 - **Keyboard dock** (`FormatToolbar.tsx`): on a phone, the same controls in one row above the

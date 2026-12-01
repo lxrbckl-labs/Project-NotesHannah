@@ -4,26 +4,21 @@ import {
   type ReferenceKind,
   type SavedReference,
 } from "@notes/schema";
-import {
-  BookMarked,
-  ExternalLink as ExternalIcon,
-  Globe,
-  Plus,
-  Search,
-  SearchX,
-} from "lucide-react";
+import { BookMarked, ExternalLink as ExternalIcon, Globe, Lock, Plus, SearchX } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import { HeaderArt } from "../../components/art/pills";
 import { Page } from "../../components/Page";
 import { Chip } from "../../components/ui/badge";
 import { Button, buttonClass } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
-import { inputClass } from "../../components/ui/field";
 import { PageHeader } from "../../components/ui/page-header";
 import { EmptyState, ErrorState, LoadingList } from "../../components/ui/states";
-import { cn } from "../../lib/cn";
 import { useHotkey } from "../hotkeys";
+import { OutsideSearch } from "../search/rows";
+import { SearchField } from "../search/SearchField";
+import { useResultKeys } from "../search/useResultKeys";
 import { ExternalLink } from "./ExternalLink";
+import { filterReferences } from "./filter";
 import { useReferences } from "./queries";
 import { type FormSubject, ReferenceForm } from "./ReferenceForm";
 import { ReferenceItem } from "./ReferenceItem";
@@ -64,7 +59,10 @@ export function ReferencesPage() {
   );
 }
 
-/** A built-in reference site: what it is, a search box that opens its search, its parts and topics. */
+/**
+ * A built-in reference site: what it is, whether it needs her sign-in, a search box that opens its
+ * search, its parts and topics (or a plain link to it when it has no parts).
+ */
 function ResourceCard({ resource: r }: { resource: BuiltInResource }) {
   const [words, setWords] = useState("");
   const id = `resource-${r.id}`;
@@ -94,6 +92,13 @@ function ResourceCard({ resource: r }: { resource: BuiltInResource }) {
             </ExternalLink>
           </h2>
           <p className="mt-1 text-ui text-text-muted">{r.blurb}</p>
+          {r.needsSignIn ? (
+            <p className="mt-1.5 flex items-center gap-1.5 text-ui" data-testid="needs-sign-in">
+              <Lock size={14} aria-hidden className="shrink-0 text-text-muted" />
+              Needs your school sign-in: until you sign in, its links open the {r.name} sign-in
+              page.
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -103,22 +108,13 @@ function ResourceCard({ resource: r }: { resource: BuiltInResource }) {
             Search {r.name}
           </label>
           <div className="flex flex-wrap gap-2">
-            <div className="relative min-w-0 flex-1 basis-56">
-              <Search
-                size={18}
-                aria-hidden
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
-              />
-              <input
-                id={`${id}-q`}
-                type="search"
-                enterKeyHint="search"
-                placeholder={r.searchHint ?? `Search ${r.name}`}
-                value={words}
-                onChange={(e) => setWords(e.target.value)}
-                className={cn(inputClass, "pl-10")}
-              />
-            </div>
+            <SearchField
+              id={`${id}-q`}
+              className="min-w-0 flex-1 basis-56"
+              placeholder={r.searchHint ?? `Search ${r.name}`}
+              value={words}
+              onValueChange={setWords}
+            />
             <Button type="submit" variant="primary" disabled={!words.trim()}>
               Search
               <span className="sr-only"> (opens in a new tab)</span>
@@ -127,23 +123,34 @@ function ResourceCard({ resource: r }: { resource: BuiltInResource }) {
         </form>
       ) : null}
 
-      <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label={`Parts of ${r.name}`}>
-        {r.parts.map((part) => (
-          <li key={part.href} className="min-w-0">
-            <ExternalLink
-              href={part.href}
-              icon={false}
-              className="flex h-full min-h-16 flex-col rounded-card border border-border bg-bg px-3.5 py-3 transition-colors duration-(--duration-instant) hover:border-border-strong hover:bg-surface-muted"
-            >
-              <span className="flex items-center gap-1.5 font-medium">
-                {part.label}
-                <ExternalIcon size={12} aria-hidden className="shrink-0 text-text-muted" />
-              </span>
-              <span className="mt-0.5 text-ui text-text-muted">{part.blurb}</span>
-            </ExternalLink>
-          </li>
-        ))}
-      </ul>
+      {r.parts.length === 0 ? (
+        <ExternalLink href={r.home} className={buttonClass({ size: "sm" })}>
+          Open {r.name}
+        </ExternalLink>
+      ) : null}
+
+      {r.parts.length > 0 ? (
+        <ul
+          className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
+          aria-label={`Parts of ${r.name}`}
+        >
+          {r.parts.map((part) => (
+            <li key={part.href} className="min-w-0">
+              <ExternalLink
+                href={part.href}
+                icon={false}
+                className="flex h-full min-h-16 flex-col rounded-card border border-border bg-bg px-3.5 py-3 transition-colors duration-(--duration-instant) hover:border-border-strong hover:bg-surface-muted"
+              >
+                <span className="flex items-center gap-1.5 font-medium">
+                  {part.label}
+                  <ExternalIcon size={12} aria-hidden className="shrink-0 text-text-muted" />
+                </span>
+                <span className="mt-0.5 text-ui text-text-muted">{part.blurb}</span>
+              </ExternalLink>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {search && r.topics.length > 0 ? (
         <div className="mt-5">
@@ -194,15 +201,19 @@ function SavedReferences({
     return [...found].sort((a, b) => a[1].localeCompare(b[1]));
   }, [query.data]);
 
-  const shown = useMemo(() => {
-    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-    return (query.data ?? []).filter(
-      (r) =>
-        (!kind || r.kind === kind) &&
-        (!course || r.places.some((p) => p.courseId === course && !p.trashed)) &&
-        words.every((w) => `${r.title} ${r.note} ${r.url}`.toLowerCase().includes(w)),
-    );
-  }, [query.data, text, kind, course]);
+  const shown = useMemo(
+    () =>
+      filterReferences(
+        (query.data ?? []).filter(
+          (r) =>
+            (!kind || r.kind === kind) &&
+            (!course || r.places.some((p) => p.courseId === course && !p.trashed)),
+        ),
+        text,
+      ),
+    [query.data, text, kind, course],
+  );
+  const keys = useResultKeys();
 
   const filtered = !!text.trim() || !!kind || !!course;
 
@@ -238,21 +249,18 @@ function SavedReferences({
       ) : (
         <>
           <div className="mb-4 grid gap-3">
-            <div className="relative">
-              <Search
-                size={18}
-                aria-hidden
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
-              />
-              <input
-                type="search"
-                aria-label="Filter your references"
-                placeholder="Filter by title, note or address"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                className={cn(inputClass, "pl-10")}
-              />
-            </div>
+            <SearchField
+              ref={keys.field}
+              label="Filter your references"
+              placeholder="Filter by title, note or address"
+              value={text}
+              onValueChange={setText}
+              onKeyDown={(e) => {
+                // With no words typed, Enter has nothing to open; Down still goes into the list.
+                if (e.key === "Enter" && !text.trim()) return;
+                keys.onFieldKeyDown(e);
+              }}
+            />
             <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
               <legend className="sr-only">Kind</legend>
               <Chip pressed={kind === null} onClick={() => setKind(null)}>
@@ -282,29 +290,35 @@ function SavedReferences({
               </fieldset>
             ) : null}
           </div>
-          {shown.length === 0 ? (
-            <EmptyState icon={<SearchX size={26} />} title="Nothing matches" compact>
-              {filtered ? (
-                <button
-                  type="button"
-                  className={buttonClass({ size: "sm", className: "mt-2" })}
-                  onClick={() => {
-                    setText("");
-                    setKind(null);
-                    setCourse(null);
-                  }}
-                >
-                  Clear the filters
-                </button>
-              ) : null}
-            </EmptyState>
-          ) : (
-            <ul className="grid gap-2.5" aria-label="Your saved references">
-              {shown.map((r) => (
-                <ReferenceItem key={r.id} reference={r} onEdit={onEdit} />
-              ))}
-            </ul>
-          )}
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the references */}
+          <div ref={keys.list} onKeyDown={keys.onListKeyDown}>
+            {shown.length === 0 ? (
+              <>
+                <EmptyState icon={<SearchX size={26} />} title="Nothing matches" compact>
+                  {filtered ? (
+                    <button
+                      type="button"
+                      className={buttonClass({ size: "sm", className: "mt-2" })}
+                      onClick={() => {
+                        setText("");
+                        setKind(null);
+                        setCourse(null);
+                      }}
+                    >
+                      Clear the filters
+                    </button>
+                  ) : null}
+                </EmptyState>
+                {text.trim() ? <OutsideSearch q={text.trim()} /> : null}
+              </>
+            ) : (
+              <ul className="grid gap-2.5" aria-label="Your saved references">
+                {shown.map((r) => (
+                  <ReferenceItem key={r.id} reference={r} onEdit={onEdit} q={text} />
+                ))}
+              </ul>
+            )}
+          </div>
         </>
       )}
     </section>

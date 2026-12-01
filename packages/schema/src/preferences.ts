@@ -119,6 +119,30 @@ export function resolveNotificationTimeout(saved: unknown): NotificationTimeout 
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * How often the background changes when she has two or more photos (Settings, "Background"). "open" is
+ * each time she opens the app; the others are a time on screen. Five minutes until she picks another.
+ */
+export const BACKGROUND_INTERVALS = ["open", "30s", "1m", "5m", "15m", "1h"] as const;
+export const BackgroundInterval = z.enum(BACKGROUND_INTERVALS);
+export type BackgroundInterval = z.infer<typeof BackgroundInterval>;
+export const DEFAULT_BACKGROUND_INTERVAL: BackgroundInterval = "5m";
+/** Seconds on screen for each choice; null for "open" (it changes only when the app is opened). */
+export const BACKGROUND_INTERVAL_SECONDS: Record<BackgroundInterval, number | null> = {
+  open: null,
+  "30s": 30,
+  "1m": 60,
+  "5m": 300,
+  "15m": 900,
+  "1h": 3600,
+};
+
+/** Read whatever was stored tolerantly: a choice that still exists, or the default. */
+export function resolveBackgroundInterval(saved: unknown): BackgroundInterval {
+  const parsed = BackgroundInterval.safeParse(saved);
+  return parsed.success ? parsed.data : DEFAULT_BACKGROUND_INTERVAL;
+}
+
 /** What the server returns: every field resolved, so a client never has to fill in a default. */
 export const Preferences = z.object({
   tabOrder: TabOrder,
@@ -132,6 +156,8 @@ export const Preferences = z.object({
   homePage: HomePage.default(DEFAULT_HOME_PAGE),
   /** Seconds before a notification's corner card closes by itself; null (the default) is never. */
   notificationTimeout: NotificationTimeout.default(null),
+  /** How often the background changes between her photos; five minutes until she picks another. */
+  backgroundInterval: BackgroundInterval.default(DEFAULT_BACKGROUND_INTERVAL),
 });
 export type Preferences = z.infer<typeof Preferences>;
 
@@ -152,6 +178,8 @@ export const PreferencesPatch = z
     homePage: HomePage.optional(),
     /** Seconds before a notification's corner card closes by itself, or null for never. */
     notificationTimeout: NotificationTimeout.optional(),
+    /** How often the background changes between her photos. */
+    backgroundInterval: BackgroundInterval.optional(),
   })
   .strict();
 export type PreferencesPatch = z.infer<typeof PreferencesPatch>;
@@ -160,15 +188,22 @@ export const PreferencesResponse = z.object({ preferences: Preferences });
 export type PreferencesResponse = z.infer<typeof PreferencesResponse>;
 
 /**
- * Her own background picture (Settings, "Background"). Kept apart from the preferences document:
- * it is bytes, not a setting. The app shrinks any picture she picks to at most
- * BACKGROUND_MAX_EDGE pixels on its longer side before sending, so the original may be any size.
+ * Her own background photos (Settings, "Background"): up to BACKGROUND_MAX_PHOTOS per account, shown behind
+ * the pages in a shuffled order. Kept apart from the preferences document: they are bytes, not a setting
+ * (how often they change, `backgroundInterval`, is a preference). The app shrinks any picture she picks to
+ * at most BACKGROUND_MAX_EDGE pixels on its longer side before sending, so the original may be any size.
  */
 export const BACKGROUND_MIMES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type BackgroundMime = (typeof BACKGROUND_MIMES)[number];
-/** The most the server keeps. A shrunk picture is far below this. */
+/** The most the server keeps for one photo. A shrunk picture is far below this. */
 export const BACKGROUND_MAX_BYTES = 8 * 1024 * 1024;
 export const BACKGROUND_MAX_EDGE = 2560;
-/** `updatedAt` is when it was saved (milliseconds), or null when she has none. */
-export const BackgroundMeta = z.object({ updatedAt: z.number().nullable() });
-export type BackgroundMeta = z.infer<typeof BackgroundMeta>;
+/** The most photos one account keeps. The server refuses one more. */
+export const BACKGROUND_MAX_PHOTOS = 50;
+
+/** One photo: its id (part of its address, which never changes) and when it was added (milliseconds). */
+export const BackgroundPhoto = z.object({ id: z.string(), createdAt: z.number() });
+export type BackgroundPhoto = z.infer<typeof BackgroundPhoto>;
+/** All her photos, oldest first. Empty when she has none (the dotted grid). */
+export const BackgroundPhotos = z.object({ photos: z.array(BackgroundPhoto) });
+export type BackgroundPhotos = z.infer<typeof BackgroundPhotos>;

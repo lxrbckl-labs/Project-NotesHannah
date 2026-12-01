@@ -9,6 +9,8 @@ export interface ConceptsEnv {
   openNode: (nodeId: string) => void;
   openDocument: (target: { nodeId: string; blockId?: string | null }) => void;
   openQuestion: (target: { questionId: string; nodeId: string | null }) => void;
+  /** Open an app address, as the header search's links do. */
+  openPath: (path: string) => void;
 }
 
 const Env = createContext<ConceptsEnv | null>(null);
@@ -38,7 +40,7 @@ export function ConceptsProvider({
   children: ReactNode;
 }) {
   const { openSource, openNode } = context;
-  const { onOpenConcept, onOpenIndex, onOpenDocument, onOpenQuestion } = navigation;
+  const { onOpenConcept, onOpenIndex, onOpenDocument, onOpenQuestion, onOpenPath } = navigation;
   const env = useMemo<ConceptsEnv>(
     () => ({
       store,
@@ -51,8 +53,18 @@ export function ConceptsProvider({
         (({ nodeId, blockId }) =>
           blockId ? pushPath(`/doc/${nodeId}?block=${blockId}`) : openNode(nodeId)),
       openQuestion: onOpenQuestion ?? (({ nodeId }) => (nodeId ? openNode(nodeId) : undefined)),
+      openPath: onOpenPath ?? pushPath,
     }),
-    [store, openSource, openNode, onOpenConcept, onOpenIndex, onOpenDocument, onOpenQuestion],
+    [
+      store,
+      openSource,
+      openNode,
+      onOpenConcept,
+      onOpenIndex,
+      onOpenDocument,
+      onOpenQuestion,
+      onOpenPath,
+    ],
   );
   return <Env.Provider value={env}>{children}</Env.Provider>;
 }

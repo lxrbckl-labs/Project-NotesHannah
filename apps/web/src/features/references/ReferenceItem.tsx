@@ -9,6 +9,7 @@ import { ActionMenu } from "../../components/ui/menu";
 import { useToast } from "../../components/ui/toast";
 import { Tooltip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
+import { Marked } from "../search/rows";
 import { ExternalLink } from "./ExternalLink";
 import { useReferenceMutations, useReferenceUse } from "./queries";
 import { BUILT_IN_RESOURCES } from "./registry";
@@ -26,11 +27,14 @@ export function ReferenceItem({
   reference: r,
   onEdit,
   compact,
+  q = "",
 }: {
   reference: SavedReference;
   onEdit: (r: SavedReference) => void;
   /** In a lecture's strip: no places, no note. */
   compact?: boolean;
+  /** The words of a filter, marked where they match. */
+  q?: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const mutations = useReferenceMutations();
@@ -55,9 +59,10 @@ export function ReferenceItem({
       <div className="min-w-0 flex-1">
         <ExternalLink
           href={r.url}
+          data-result
           className="break-words font-medium text-text underline-offset-2 hover:text-accent hover:underline"
         >
-          {r.title}
+          <Marked text={r.title} q={q} />
         </ExternalLink>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-text-muted">
           <span className="min-w-0 truncate">{hostOf(r.url)}</span>
@@ -74,7 +79,9 @@ export function ReferenceItem({
           ) : null}
         </div>
         {!compact && r.note ? (
-          <p className="mt-1.5 whitespace-pre-line break-words text-ui">{r.note}</p>
+          <p className="mt-1.5 whitespace-pre-line break-words text-ui">
+            <Marked text={r.note} q={q} />
+          </p>
         ) : null}
         {!compact && places.length > 0 ? (
           <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={`Where ${r.title} belongs`}>

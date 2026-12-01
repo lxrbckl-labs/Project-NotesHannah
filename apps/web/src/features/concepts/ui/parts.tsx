@@ -1,13 +1,22 @@
-import type { Citation, CitationStatus, ConceptSummary, ConceptType, Inline } from "@notes/schema";
-import { CONCEPT_TYPE_INFO, citationKey } from "@notes/schema";
-import { Search, X } from "lucide-react";
+import type {
+  Citation,
+  CitationStatus,
+  ConceptMatch,
+  ConceptSummary,
+  ConceptType,
+  Inline,
+} from "@notes/schema";
+import { CONCEPT_MATCH_LABEL, CONCEPT_TYPE_INFO, citationKey } from "@notes/schema";
+import { X } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useState } from "react";
 import { Badge } from "../../../components/ui/badge";
 import { IconButton } from "../../../components/ui/button";
 import { Card as SharedCard } from "../../../components/ui/card";
-import { inputClass } from "../../../components/ui/field";
 import { cn } from "../../../lib/cn";
 import { CONCEPT_TYPE_HUE } from "../../../lib/roles";
+import { Marked } from "../../search/rows";
+import { SearchField } from "../../search/SearchField";
+import { useResultKeys } from "../../search/useResultKeys";
 import { useConcepts } from "./context";
 import { useDebounced } from "./hooks";
 
@@ -85,15 +94,19 @@ export function ConceptLink({
   id,
   children,
   className,
+  result,
 }: {
   id: string;
   children: ReactNode;
   className?: string;
+  /** A row of a search's results: the arrow keys move to it. */
+  result?: boolean;
 }) {
   const { openConcept } = useConcepts();
   return (
     <a
       href={`/concepts/${id}`}
+      data-result={result || undefined}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
         event.preventDefault();
@@ -147,9 +160,33 @@ export function RichSummary({
   );
 }
 
+/** Why a term came up when its own name did not match: "Brand name: Lopressor", the match marked. */
+export function MatchReason({
+  matched,
+  q,
+  className,
+}: {
+  matched: ConceptMatch | null | undefined;
+  q: string;
+  className?: string;
+}) {
+  if (!matched) return null;
+  return (
+    <span
+      data-testid="match-reason"
+      className={cn("block truncate text-caption text-text-muted", className)}
+    >
+      {CONCEPT_MATCH_LABEL[matched.field]}: <Marked text={matched.text} q={q} />
+    </span>
+  );
+}
+
+type Found = ConceptSummary & { matched?: ConceptMatch | null };
+
 /**
  * Search-as-you-type picker for one concept. Shows suggestions of the wanted types before she
- * types, so she can pick without knowing a name.
+ * types, so she can pick without knowing a name. Matches and keys as every search does: Down into
+ * the suggestions, Enter picks the first, Escape closes them.
  */
 export function ConceptPicker({
   label,
@@ -166,9 +203,10 @@ export function ConceptPicker({
 }) {
   const { store } = useConcepts();
   const [q, setQ] = useState("");
-  const [items, setItems] = useState<ConceptSummary[] | null>(null);
+  const [items, setItems] = useState<Found[] | null>(null);
   const [open, setOpen] = useState(false);
-  const debounced = useDebounced(q, 150);
+  const debounced = useDebounced(q.trim());
+  const keys = useResultKeys();
   const listId = useId();
   const typeKey = (types ?? []).join(",");
   // biome-ignore lint/correctness/useExhaustiveDependencies: typeKey stands for types
@@ -178,10 +216,11 @@ export function ConceptPicker({
     const run = async () => {
       const wanted = types && types.length > 0 ? types : [undefined];
       const lists = await Promise.all(
-        wanted.map((type) =>
-          debounced.trim()
-            ? store.search(debounced.trim(), { type, limit: 12 })
-            : store.list({ type, limit: 12 }).then((r) => r.items),
+        wanted.map(
+          (type): Promise<Found[]> =>
+            debounced
+              ? store.search(debounced, { type, limit: 12 })
+              : store.list({ type, limit: 12 }).then((r) => r.items),
         ),
       );
       if (live) setItems(lists.flat());
@@ -193,36 +232,47 @@ export function ConceptPicker({
   }, [debounced, open, store, typeKey]);
 
   const shown = (items ?? []).filter((c) => !exclude.includes(c.id)).slice(0, 12);
+  const pick = (c: ConceptSummary) => {
+    onPick(c);
+    setQ("");
+    setOpen(false);
+  };
   return (
-    <div className="relative">
+    // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the suggestions
+    <div
+      className="relative"
+      ref={keys.list}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          keys.field.current?.focus();
+          setOpen(false);
+        } else keys.onListKeyDown(e);
+      }}
+    >
       <label className="mb-1.5 block text-ui font-medium" htmlFor={`${listId}-in`}>
         {label}
       </label>
-      <div className="relative">
-        <Search
-          size={16}
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
-        />
-        <input
-          id={`${listId}-in`}
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          className={cn(inputClass, "pl-10")}
-          value={q}
-          placeholder={placeholder ?? "Type a name"}
-          autoComplete="off"
-          onFocus={() => setOpen(true)}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setOpen(true);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setOpen(false);
-          }}
-        />
-      </div>
+      <SearchField
+        ref={keys.field}
+        id={`${listId}-in`}
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        value={q}
+        placeholder={placeholder ?? "Type a name"}
+        autoComplete="off"
+        onFocus={() => setOpen(true)}
+        onValueChange={(value) => {
+          setQ(value);
+          setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") return;
+          if (e.key === "ArrowDown" && !open) setOpen(true);
+          keys.onFieldKeyDown(e);
+        }}
+      />
       {open ? (
         <ul
           id={listId}
@@ -239,14 +289,14 @@ export function ConceptPicker({
                 <button
                   type="button"
                   data-testid="picker-option"
-                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 text-left text-ui hover:bg-surface-muted"
-                  onClick={() => {
-                    onPick(c);
-                    setQ("");
-                    setOpen(false);
-                  }}
+                  data-result
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-3 py-1 text-left text-ui hover:bg-surface-muted focus-visible:bg-surface-muted"
+                  onClick={() => pick(c)}
                 >
-                  <span className="truncate font-medium">{c.name}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{c.name}</span>
+                    <MatchReason matched={c.matched} q={debounced} />
+                  </span>
                   <TypeBadge type={c.type} />
                 </button>
               </li>

@@ -6,6 +6,7 @@ import type {
   Concept,
   ConceptFilter,
   ConceptPage,
+  ConceptSearchResult,
   ConceptSummary,
   ConceptType,
   CreateRequestInput,
@@ -15,6 +16,7 @@ import type {
   ReviewStatus,
   StudyRequest,
 } from "@notes/schema";
+import type { PassageHit } from "../search/rows";
 
 export type {
   BrandGenericPair,
@@ -24,12 +26,17 @@ export type {
   Concept,
   ConceptFilter,
   ConceptPage,
+  ConceptSearchResult,
   ConceptSummary,
   ConceptType,
   FilterResult,
   GraphResult,
+  PassageHit,
   RelationType,
 };
+
+/** The kinds `searchNotes` asks the app's search for: hits in her own words ("Also in your notes"). */
+export const PASSAGE_KINDS = ["block", "margin_note", "question", "page"] as const;
 
 export interface ListQuery {
   type?: ConceptType;
@@ -47,7 +54,16 @@ export interface GraphOptions {
 /** What the concept screens need from the server. Plain object: tests and the demo fake it. */
 export interface ConceptsStore {
   list(query?: ListQuery): Promise<{ items: ConceptSummary[]; nextCursor: string | null }>;
-  search(q: string, options?: { type?: ConceptType; limit?: number }): Promise<ConceptSummary[]>;
+  /** Name search, best match first; each result says which brand, generic or alias matched. */
+  search(
+    q: string,
+    options?: { type?: ConceptType; limit?: number },
+  ): Promise<ConceptSearchResult[]>;
+  /**
+   * The same words in her study material, side notes, practice questions and transcripts (the
+   * app's search, those kinds only). Optional: without it the index shows terms only.
+   */
+  searchNotes?(q: string, options?: { limit?: number }): Promise<PassageHit[]>;
   page(id: string): Promise<ConceptPage>;
   graph(id: string, options: GraphOptions): Promise<GraphResult>;
   query(filter: ConceptFilter): Promise<FilterResult>;
@@ -79,6 +95,8 @@ export interface ConceptsNavigation {
   onOpenIndex?: () => void;
   onOpenDocument?: (target: { nodeId: string; blockId?: string | null }) => void;
   onOpenQuestion?: (target: { questionId: string; nodeId: string | null }) => void;
+  /** Open an app address (a search hit under "Also in your notes"). */
+  onOpenPath?: (path: string) => void;
 }
 
 export type ConceptsViewProps = { store: ConceptsStore } & ConceptsMountContext &

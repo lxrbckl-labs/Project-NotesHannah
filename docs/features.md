@@ -36,7 +36,18 @@ proposed for after the first release. See [architecture.md](architecture.md) for
 - **C1** Tree of courses, folders and documents: create, rename, move, duplicate, trash.
 - **C2** Trash with restore. Permanent delete only by her, only from the trash.
 - **C3** Touch-friendly move (long-press menu, move-to sheet); drag and drop on a laptop.
-- **C4** Full-text search across transcripts and study material.
+- **C4** Full-text search across transcripts and study material. Since 2026-11-30 every search
+  field finds and feels like the header search: words with case and accents ignored, each word
+  the start of a word; Down goes into the results, Up from the first (or Escape) back to the
+  field, Enter opens the first; the words that matched are marked. The Concepts page ranks terms
+  by relevance, says which brand, generic or alias matched ("Brand name: Lopressor"), and lists
+  the same words in her study material, side notes, questions and transcripts under "Also in
+  your notes", with the PharmGuides link below. The concept pickers (Ask a question, Compare)
+  match and use the keys the same way. The References filter matches title, note and address as
+  the header's "Your saved references" group does, title matches first, and offers PharmGuides
+  when nothing of hers matches. "Find a block" in the editor matches every word, accents ignored.
+  The shared pieces live in `apps/web/src/features/search` (`SearchField`, `useResultKeys`,
+  `useDebounced`, `rows.tsx`, `match.ts`).
 - **C5** Recents and favourites.
 - **C6** Source viewer: the original page beside its transcript.
 - **C7** *Later:* tags.
@@ -49,7 +60,8 @@ proposed for after the first release. See [architecture.md](architecture.md) for
 
 - **D1** Page view with a block editor. Typing shortcuts at the start of a paragraph: `# `, `## `, `### ` headings; `- ` or `* ` bullets; `1. ` numbers; `[] ` checklist; `> ` quote; `!! ` warning callout; `?? ` tip callout; `---` then Enter (or `--- `) a divider. An empty document can start with the caret ready in one paragraph (`startWriting`).
   - Typing marks inside text: `**bold**`, `*italic*` or `_italic_`, `` `code` ``, `~~strike~~` and `==highlight==` turn into the mark when the closing characters are typed.
-  - From tablet width up, editing shows a formatting ribbon under the document's bar, as in a word processor: undo and redo, a block style dropdown (Text, Heading 1 to 3, Quote, the three lists, Callout), bold, italic, underline, strikethrough, code, highlight, block colour, link, list toggles, indent and outdent, Insert (the full block menu) with one-tap table, callout and divider, and a cheat sheet of every shortcut. It follows the block and the marks where the caret is. On a computer a small bubble over selected words keeps the inline marks; on a phone the same controls sit in a bar above the keyboard.
+  - From tablet width up, editing puts the formatting tools inside the document's bar, as in a word processor (2026-12-01: one bar, no second row): undo and redo, a block style dropdown (Text, Heading 1 to 3, Quote, the three lists, Callout), bold, italic, underline, strikethrough, code, highlight, block colour, link, list toggles, indent and outdent, Insert (the full block menu) with one-tap table, callout and divider, and a cheat sheet of every shortcut. They fill the bar from the left, in the same rounded surface and at the same control size as the document's controls, which stay on the right where they are in Read mode (the Read / Edit switch never moves). They follow the block and the marks where the caret is. Short of room, the bar measures itself and moves tools into a "More" menu (with their keys), in this order: the shortcuts cheat sheet and the full-screen button, the one-tap inserts, indent, lists, the colours and link, strikethrough and code; then "9 to review" shortens to the count, Insert to its plus and then into More, undo and redo and the style dropdown follow, and bold, italic and underline go last. Below 640px of bar Read and Edit show their icons only, in both modes. It never wraps or scrolls. On a computer a small bubble over selected words keeps the inline marks; on a phone the bar keeps the document's controls only and the formatting tools sit in a bar above the keyboard.
+  - The save state ("Saving…", "Saved", or a red "Not saved" / "Changed elsewhere" with Retry or Reload) sits on the line under the document's title, not in the bar; the two quiet words take the same room so the line never moves. When a save has failed and that line has scrolled out of sight, a red cloud at the start of the bar says so and does the fix.
   - From tablet width up the document reads as a sheet of paper on the desk; wide tables scroll sideways inside their own box.
 - **D2** Basic blocks: heading, paragraph, lists, quote, divider, table, image.
 - **D3** Callouts and colour highlights.
@@ -79,7 +91,9 @@ proposed for after the first release. See [architecture.md](architecture.md) for
     content area with its usual margins (no Wide on a phone, where the page already is the full width).
     Full screen hides the app's top bar (and its tabs), the left sidebar, the right panel, the phone's tab bar
     and the document's own sidebars; the document's header and bar stay, with "Exit full screen" in the bar
-    (on a phone in the View button's place). Asking for a panel (Outline, Side notes, the Panels menu)
+    (on a phone in the View button's place). From tablet width up the bar also has a full-screen button beside
+    View (2026-12-01): one press in and out, pressed while full screen is on, the same state as the View menu;
+    while editing short of room it waits in "More". Asking for a panel (Outline, Side notes, the Panels menu)
     brings the sidebars back as they were. Escape, `F` or the button leave it, and so does leaving the page.
     Full screen is never remembered: a reload comes back to Normal or Wide. The browser's own full-screen
     mode is not used.
@@ -251,15 +265,20 @@ Added 2026-11-16. Details: [references.md](references.md).
   the library home and Settings (the tab bar is full). Built-in sites come from a registry
   (`REFERENCE_SITES` in `packages/schema`), PharmGuides first: what it is in our words, a search box
   that opens its search in a new tab, tiles for its sections, its therapeutic areas as search chips,
-  and the line about checking primary sources.
+  and the line about checking primary sources. Lexicomp second (UpToDate Lexidrug, added
+  2026-11-30): what it is, a note that it needs her school sign-in, a search box ("Search Lexicomp
+  by drug name") and an "Open Lexicomp" link.
 - **O2** Her saved references: title, address (http or https), note, kind (guideline, calculator,
   chart, article, other), places in her library, pinned. Add, edit, delete (with a confirm), pin,
-  filter by kind, course and words. A pasted address fills the title and kind; a PharmGuides
-  address is tagged as from PharmGuides. "Where it is used" lists the notes that draw on it.
+  filter by kind, course and words. A pasted address fills the title and kind; a PharmGuides or
+  Lexicomp address is tagged as from that site. "Where it is used" lists the notes that draw on it.
 - **O3** Where she studies: a course, folder, lecture or document page shows the references tied to
   it (a course also those of everything inside it) with "Add a reference here"; a document's bar
-  has a References button; a concept page has "Look up on PharmGuides"; search and quick find show
-  her references and offer "Search PharmGuides for ..." under the results.
+  has a References button; a concept page has "Guidelines for ... on PharmGuides", and a drug page
+  also "Look up <drug> on Lexicomp (needs your sign-in)" by its generic name; search, quick find,
+  the Concepts page and the references filter offer each searchable site under the results
+  ("Guidelines on PharmGuides for “...”", "Look up “...” on Lexicomp (drug names; needs your
+  sign-in)").
 - **O4** Attribution: a block can name the outside references it draws on. They show as their own
   chip ("PharmGuides · DoseDex", opening the page in a new tab), apart from her numbered sources,
   and in their own group in the document's references list. She adds one from the block menu
@@ -311,8 +330,7 @@ Added 2026-11-16. Details: [side-notes.md](side-notes.md).
 - **P8** Agents read her side notes (the `side_notes` tool: one document, or her open notes
   everywhere) as her remarks on where she is confused or what she wants; they cannot write them.
   Search finds them. The guide has a section on them, and the pharmacy demo set has eleven
-  (`pnpm local:seed:pharm:sidenotes`). The formatting ribbon wraps to a second line when even its
-  folded form does not fit (an upright iPad beside the app's sidebar).
+  (`pnpm local:seed:pharm:sidenotes`).
 
 ## Q. Calendar
 
@@ -339,8 +357,18 @@ Added 2026-11-17 at Alex's request. `/calendar`, in the sidebar and the phone's 
   sidebar's header while open and in the top bar while closed; sidebars slide; every sidebar's inner
   edge drags to resize (remembered per browser, double-click to reset). Pages slide forward when
   something is opened and back on a back arrow or the browser's Back.
-- **Background:** her own picture behind the pages (Settings, Background), one per account,
-  `user_backgrounds` table, `/api/me/background`. Shrunk in the browser to 2560px before sending.
+- **Background:** her own photos behind the pages (Settings, Background), up to 50 per account
+  (`BACKGROUND_MAX_PHOTOS`), `background_photos` table (migration `0920`, which carried the one
+  picture from `user_backgrounds` over as her first photo), `/api/me/backgrounds`. She picks several
+  at once; each is shrunk in the browser to 2560px and sent on its own, with a progress bar, so one
+  failure does not lose the rest. Thumbnails with a remove button each, a count ("12 of 50") and
+  "Remove all" (asks first). With two or more they take turns in a shuffled order
+  (`features/preferences/shuffle.ts`: every photo once before any comes back, never the same one twice
+  in a row, also across a reshuffle; where she is in the pass is kept per browser). "Change every":
+  each time she opens the app, 30 s, 1 min, 5 min (the default), 15 min or 1 hour, saved on her
+  account as the preference `backgroundInterval`. The next photo is loaded first, then fades in over
+  about a second (at once with reduced motion); the timer stops while the tab is hidden; only the
+  photo on screen and the next one are held.
 - **Practice:** every control on the question screen is one size; the bar, the question and the foot
   share one column. Focus aids (text size, extra spacing, reading ruler, just the question, read
   aloud), remembered per device. "How many" and Start are one solid bar.

@@ -393,5 +393,10 @@ describe("MCP references tool", () => {
     expect(desc).toMatch(/never paste long passages/);
     expect(listed.text).toContain("DoseDex <https://www.pharmguides.com/dosedex/>");
     expect((listed.structured.builtIn as Array<{ trusted: boolean }>)[0]?.trusted).toBe(true);
+    // Lexicomp: searched by drug name, behind her school sign-in.
+    expect(listed.text).toContain(
+      "Search: https://online.lexi.com/lco/action/search?q={words}&t=name (words URL-encoded, spaces as +; it goes by drug name).",
+    );
+    expect(listed.text).toContain("Needs her school sign-in");
   });
 });

@@ -1,4 +1,4 @@
-import { type ReferenceSource, referenceSourceOf } from "./references.js";
+import { type ReferenceKind, type ReferenceSource, referenceSourceOf } from "./references.js";
 
 /** One section of a built-in site: its own name, what it is for in our words, its address. */
 export interface ReferenceSitePart {
@@ -25,6 +25,15 @@ export interface ReferenceSite {
   searchPattern: string | null;
   /** What their search finds, shown in the search box (their search may match titles only). */
   searchHint?: string;
+  /**
+   * What their search goes by: a condition (guideline titles) or a drug name (monographs). It picks
+   * the words a concept page searches with and how a search result offers the site. Null without a search.
+   */
+  searchBy: "condition" | "drug" | null;
+  /** Her links land on the site's sign-in page until she signs in (a school subscription). */
+  needsSignIn: boolean;
+  /** What a page saved from the site usually is, when no section says otherwise. */
+  pageKind?: ReferenceKind;
   parts: readonly ReferenceSitePart[];
   /** Topic names to search for, when the topics have no address of their own. */
   topics: readonly string[];
@@ -32,6 +41,7 @@ export interface ReferenceSite {
 }
 
 const PG = "https://www.pharmguides.com";
+const LEXI = "https://online.lexi.com";
 
 export const REFERENCE_SITES: readonly ReferenceSite[] = [
   {
@@ -44,6 +54,9 @@ export const REFERENCE_SITES: readonly ReferenceSite[] = [
     searchPattern: `${PG}/search/?query={words}`,
     // Their search matches guideline titles: a condition finds guidelines, a drug name finds nothing.
     searchHint: "Search guidelines by condition, e.g. hypertension",
+    searchBy: "condition",
+    needsSignIn: false,
+    pageKind: "guideline",
     parts: [
       {
         label: "Guidelines by category",
@@ -104,6 +117,24 @@ export const REFERENCE_SITES: readonly ReferenceSite[] = [
     ],
     notice:
       "Opens pharmguides.com. An independent, pharmacist-curated reference. Check primary sources before relying on any reference.",
+  },
+  {
+    id: "lexicomp",
+    // Officially "UpToDate Lexidrug" now; she knows it as Lexicomp.
+    name: "Lexicomp",
+    hosts: ["online.lexi.com"],
+    blurb:
+      "A drug reference with a monograph for each drug: dosing, adverse reactions, interactions and monitoring. Now called UpToDate Lexidrug; you reach it through your school.",
+    home: `${LEXI}/lco/action/home`,
+    searchPattern: `${LEXI}/lco/action/search?q={words}&t=name`,
+    // Their search goes by drug name and lists the matching monographs.
+    searchHint: "Search Lexicomp by drug name",
+    searchBy: "drug",
+    needsSignIn: true,
+    parts: [],
+    topics: [],
+    notice:
+      "Opens online.lexi.com. A subscription drug reference. Check primary sources before relying on any reference.",
   },
 ];
 

@@ -33,10 +33,13 @@ export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = {
 };
 
 /** Built-in sites the app knows by name. A saved address on one of them is tagged with it. */
-export const ReferenceSource = z.enum(["pharmguides"]);
+export const ReferenceSource = z.enum(["pharmguides", "lexicomp"]);
 export type ReferenceSource = z.infer<typeof ReferenceSource>;
 
-const SOURCE_HOSTS: Record<ReferenceSource, string> = { pharmguides: "pharmguides.com" };
+const SOURCE_HOSTS: Record<ReferenceSource, string> = {
+  pharmguides: "pharmguides.com",
+  lexicomp: "lexi.com",
+};
 
 interface ParsedUrl {
   protocol: string;
@@ -168,7 +171,7 @@ export const SavedReference = z.object({
   url: z.string(),
   note: z.string(),
   kind: ReferenceKind.nullable(),
-  /** The built-in site the address is on, from its host ("pharmguides"), or null. */
+  /** The built-in site the address is on, from its host ("pharmguides", "lexicomp"), or null. */
   source: ReferenceSource.nullable(),
   favourite: z.boolean(),
   /** Every tied place, in the order set, trashed ones included (marked). */

@@ -23,8 +23,20 @@ function port(ctx: ToolContext): ReferencesToolPort {
 }
 
 function siteLines(site: ReferenceSite): string[] {
+  const by =
+    site.searchBy === "drug"
+      ? "; it goes by drug name"
+      : site.searchBy === "condition"
+        ? "; it goes by condition"
+        : "";
+  const search = site.searchPattern
+    ? ` Search: ${site.searchPattern} (words URL-encoded, spaces as +${by}).`
+    : "";
+  const signIn = site.needsSignIn
+    ? " Needs her school sign-in: you may not be able to open it; give her the link instead."
+    : "";
   return [
-    `- ${site.name} <${site.home}>: ${site.blurb}${site.searchPattern ? ` Search: ${site.searchPattern} (words URL-encoded, spaces as +).` : ""}`,
+    `- ${site.name} <${site.home}>: ${site.blurb}${search}${signIn}`,
     ...site.parts.map((p) => `  - ${p.label} <${p.href}>: for ${p.useFor}.`),
   ];
 }

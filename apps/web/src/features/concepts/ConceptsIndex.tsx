@@ -1,25 +1,26 @@
-import type { ConceptSummary, ConceptType } from "@notes/schema";
+import type { ConceptSearchResult, ConceptSummary, ConceptType } from "@notes/schema";
 import { CONCEPT_TYPE_INFO, CONCEPT_TYPES } from "@notes/schema";
 import { Lightbulb, Search } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { HeaderArt } from "../../components/art/pills";
 import { Chip } from "../../components/ui/badge";
 import { Card } from "../../components/ui/card";
-import { inputClass } from "../../components/ui/field";
 import { PageHeader } from "../../components/ui/page-header";
 import { Tab, TabList, TabPanel, Tabs } from "../../components/ui/segmented";
 import { EmptyState, ErrorState, LoadingList } from "../../components/ui/states";
-import { cn } from "../../lib/cn";
 import { CONCEPT_TYPE_HUE } from "../../lib/roles";
+import { OutsideSearch, PassageHitLink, passageKey, ResultGroup } from "../search/rows";
+import { SearchField } from "../search/SearchField";
+import { useResultKeys } from "../search/useResultKeys";
 import { Compare } from "./Compare";
 import { Drill } from "./Drill";
 import { Finder } from "./Finder";
 import type { Rng } from "./model/drill";
 import { letterOf, pluralise } from "./model/text";
-import type { ConceptsStore, ConceptsViewProps } from "./types";
+import type { ConceptsStore, ConceptsViewProps, PassageHit } from "./types";
 import { ConceptsProvider, useConcepts } from "./ui/context";
 import { useAsync, useDebounced } from "./ui/hooks";
-import { ConceptLink, TypeBadge } from "./ui/parts";
+import { ConceptLink, MatchReason, TypeBadge } from "./ui/parts";
 import "./concepts.css";
 
 type TabId = "browse" | "find" | "compare" | "drill";
@@ -98,10 +99,11 @@ export function ConceptsIndex({
 }
 
 function Browse() {
-  const { store } = useConcepts();
+  const { store, openPath } = useConcepts();
   const [q, setQ] = useState("");
   const [type, setType] = useState<ConceptType | null>(null);
   const debounced = useDebounced(q.trim());
+  const keys = useResultKeys();
   const all = useAsync(
     useCallback(() => listAllConcepts(store), [store]),
     "all",
@@ -113,6 +115,14 @@ function Browse() {
         : Promise.resolve(null),
     `${debounced}:${type ?? ""}`,
   );
+  // The same words in her notes, questions and transcripts: shown under the terms.
+  const notes = useAsync(
+    () =>
+      debounced && store.searchNotes
+        ? store.searchNotes(debounced, { limit: 20 })
+        : Promise.resolve([] as PassageHit[]),
+    debounced,
+  );
 
   const counts = useMemo(() => {
     const m = new Map<ConceptType, number>();
@@ -120,39 +130,44 @@ function Browse() {
     return m;
   }, [all.data]);
 
-  const rows: ConceptSummary[] | null = useMemo(() => {
+  const rows: ConceptSearchResult[] | null = useMemo(() => {
     if (debounced) return found.data ?? null;
     if (!all.data) return null;
     const list = type ? all.data.filter((c) => c.type === type) : all.data;
-    return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    return [...list]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((c) => ({ ...c, matched: null }));
   }, [all.data, found.data, debounced, type]);
 
   const grouped = useMemo(() => {
     if (!rows || debounced) return null;
-    const groups = new Map<string, ConceptSummary[]>();
+    const groups = new Map<string, ConceptSearchResult[]>();
     for (const c of rows)
       groups.set(letterOf(c.name), [...(groups.get(letterOf(c.name)) ?? []), c]);
     return [...groups];
   }, [rows, debounced]);
 
+  // Like the terms, the last answer stays in place while the next one loads.
+  const passages = debounced && notes.status === "ready" ? notes.data : [];
+  const notesPending = !!debounced && notes.status === "loading";
+
   if (all.status === "error") return <ErrorState error={all.error} onRetry={all.reload} />;
   return (
     <div className="grid gap-4">
-      <div className="relative max-w-xl">
-        <Search
-          size={16}
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted"
-        />
-        <input
-          type="search"
-          aria-label="Search concepts by name, alias or brand"
-          placeholder="Search by name, alias or brand, like Lopressor"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className={cn(inputClass, "pl-10")}
-          data-testid="concept-search"
-        />
-      </div>
+      <SearchField
+        ref={keys.field}
+        className="max-w-xl"
+        label="Search concepts by name, alias or brand"
+        placeholder="Search by name, alias or brand, like Lopressor"
+        value={q}
+        onValueChange={setQ}
+        onKeyDown={(e) => {
+          // With no words typed, Enter has nothing to open; Down still goes into the list.
+          if (e.key === "Enter" && !q.trim()) return;
+          keys.onFieldKeyDown(e);
+        }}
+        data-testid="concept-search"
+      />
       <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
         <legend className="sr-only">Filter by type</legend>
         <TypeFilter
@@ -172,40 +187,84 @@ function Browse() {
           />
         ))}
       </fieldset>
-      {all.status === "loading" || (debounced && found.status === "loading" && !found.data) ? (
-        <LoadingList rows={6} label="Loading concepts" />
-      ) : found.status === "error" && debounced ? (
-        <ErrorState error={found.error} onRetry={found.reload} />
-      ) : !rows || rows.length === 0 ? (
-        debounced || type ? (
-          <EmptyState icon={<Search size={26} />} title="No matches">
-            Nothing matches that. Try a shorter name, a brand name, or clear the filter.
-          </EmptyState>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the results */}
+      <div ref={keys.list} onKeyDown={keys.onListKeyDown}>
+        {all.status === "loading" || (debounced && found.status === "loading" && !found.data) ? (
+          <LoadingList rows={6} label="Loading concepts" />
+        ) : found.status === "error" && debounced ? (
+          <ErrorState error={found.error} onRetry={found.reload} />
+        ) : !rows || rows.length === 0 ? (
+          debounced && notesPending ? (
+            <LoadingList rows={3} label="Searching your notes" />
+          ) : debounced && passages.length > 0 ? (
+            <div className="grid gap-4">
+              <p className="px-1 text-ui text-text-muted">
+                No term {type ? `of this type ` : ""}matches “{debounced}”.
+              </p>
+              <AlsoInNotes hits={passages} q={debounced} onOpen={openPath} />
+            </div>
+          ) : debounced || type ? (
+            <>
+              <EmptyState icon={<Search size={26} />} title="No matches">
+                Nothing matches that. Try a shorter name, a brand name, or clear the filter.
+              </EmptyState>
+              {debounced ? <OutsideSearch q={debounced} /> : null}
+            </>
+          ) : (
+            <EmptyState icon={<Lightbulb size={26} />} title="No concepts yet">
+              Agents file drugs, classes and mechanisms here as they read your notes. They will
+              appear after the next time an agent runs.
+            </EmptyState>
+          )
+        ) : grouped ? (
+          <div className="grid gap-5" data-testid="concept-list">
+            {grouped.map(([letter, items]) => (
+              <section key={letter} aria-label={`Names starting with ${letter}`}>
+                <h2 className="mb-1.5 px-1 font-display text-ui font-semibold text-text-muted">
+                  {letter}
+                </h2>
+                <ConceptRows items={items} q="" />
+              </section>
+            ))}
+          </div>
         ) : (
-          <EmptyState icon={<Lightbulb size={26} />} title="No concepts yet">
-            Agents file drugs, classes and mechanisms here as they read your notes. They will appear
-            after the next time an agent runs.
-          </EmptyState>
-        )
-      ) : grouped ? (
-        <div className="grid gap-5" data-testid="concept-list">
-          {grouped.map(([letter, items]) => (
-            <section key={letter} aria-label={`Names starting with ${letter}`}>
-              <h2 className="mb-1.5 px-1 font-display text-ui font-semibold text-text-muted">
-                {letter}
-              </h2>
-              <ConceptRows items={items} />
-            </section>
-          ))}
-        </div>
-      ) : (
-        <div data-testid="concept-list">
-          <p className="mb-2 px-1 text-ui text-text-muted">
-            {pluralise(rows.length, "match", "matches")}
-          </p>
-          <ConceptRows items={rows} />
-        </div>
-      )}
+          <div className="grid gap-6">
+            <div data-testid="concept-list">
+              <p className="mb-2 px-1 text-ui text-text-muted">
+                {pluralise(rows.length, "match", "matches")}
+              </p>
+              <ConceptRows items={rows} q={debounced} />
+            </div>
+            {passages.length > 0 ? (
+              <AlsoInNotes hits={passages} q={debounced} onOpen={openPath} />
+            ) : null}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Where the words also appear in her own notes, as the header search lists them. */
+function AlsoInNotes({
+  hits,
+  q,
+  onOpen,
+}: {
+  hits: PassageHit[];
+  q: string;
+  onOpen: (path: string) => void;
+}) {
+  return (
+    <div data-testid="also-in-notes">
+      <ResultGroup title="Also in your notes">
+        {hits.map((hit) => (
+          <li key={passageKey(hit)}>
+            <PassageHitLink hit={hit} q={q} onOpen={onOpen} />
+          </li>
+        ))}
+      </ResultGroup>
+      <OutsideSearch q={q} />
     </div>
   );
 }
@@ -236,7 +295,7 @@ function TypeFilter({
   );
 }
 
-function ConceptRows({ items }: { items: ConceptSummary[] }) {
+function ConceptRows({ items, q }: { items: ConceptSearchResult[]; q: string }) {
   return (
     <ul className="grid gap-1.5 xl:grid-cols-3">
       {items.map((c) => (
@@ -248,9 +307,10 @@ function ConceptRows({ items }: { items: ConceptSummary[] }) {
           className="flex min-h-14 items-center justify-between gap-3 px-4 py-2"
         >
           <span className="min-w-0">
-            <ConceptLink id={c.id} className="block truncate py-1.5">
+            <ConceptLink id={c.id} className="block truncate py-1.5" result>
               {c.name}
             </ConceptLink>
+            <MatchReason matched={c.matched} q={q} className="-mt-1 pb-1" />
             {c.reviewStatus === "unverified" ? <span className="sr-only">Unverified</span> : null}
           </span>
           <TypeBadge type={c.type} />

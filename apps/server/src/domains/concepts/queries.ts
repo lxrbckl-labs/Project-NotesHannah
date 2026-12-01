@@ -12,8 +12,10 @@ import {
   type ConceptListQuery,
   type ConceptPage,
   type ConceptRef,
+  type ConceptSearchResult,
   type ConceptSummary,
   type ConceptType,
+  conceptMatch,
   type DuplicateSuggestion,
   type FilterResult,
   type FilterRow,
@@ -235,17 +237,31 @@ export function createConceptQueries(deps: QueryDeps) {
     ).slice(0, limit);
   }
 
+  type SearchOptions = {
+    type?: ConceptType | undefined;
+    limit?: number | undefined;
+    /** Skip this many best matches (the unified search pages with it). */
+    offset?: number | undefined;
+  };
+
   /** Name, alias, generic and brand search, with prefix matching: "metop" finds metoprolol and Lopressor's generic. */
-  function search(
+  function search(userId: string, text: string, options: SearchOptions = {}): ConceptSummary[] {
+    return searchConcepts(userId, text, options).map(summaryOf);
+  }
+
+  /** The same search, saying for each concept which brand, generic or alias matched when its name did not. */
+  function searchWithMatch(
     userId: string,
     text: string,
-    options: {
-      type?: ConceptType | undefined;
-      limit?: number | undefined;
-      /** Skip this many best matches (the unified search pages with it). */
-      offset?: number | undefined;
-    } = {},
-  ): ConceptSummary[] {
+    options: SearchOptions = {},
+  ): ConceptSearchResult[] {
+    return searchConcepts(userId, text, options).map((c) => ({
+      ...summaryOf(c),
+      matched: conceptMatch(c, text),
+    }));
+  }
+
+  function searchConcepts(userId: string, text: string, options: SearchOptions): Concept[] {
     const key = normalizeName(text);
     const tokens = key.split(" ").filter(Boolean).slice(0, 8);
     if (tokens.length === 0) return [];
@@ -272,7 +288,7 @@ export function createConceptQueries(deps: QueryDeps) {
       .map((row, index) => ({ row, index, score: score(row) }))
       .sort((a, b) => a.score - b.score || a.index - b.index)
       .slice(offset, offset + limit)
-      .map(({ row }) => summaryOf(toConcept(row)));
+      .map(({ row }) => toConcept(row));
   }
 
   function list(
@@ -859,6 +875,7 @@ export function createConceptQueries(deps: QueryDeps) {
   return {
     list,
     search,
+    searchWithMatch,
     page,
     neighbourhood,
     path,

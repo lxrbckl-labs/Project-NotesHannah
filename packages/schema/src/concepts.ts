@@ -398,6 +398,74 @@ export const ConceptSummary = z.object({
 });
 export type ConceptSummary = z.infer<typeof ConceptSummary>;
 
+/** Which of a concept's other names a search matched, when its own name did not. */
+export const ConceptMatch = z.object({
+  field: z.enum(["brand", "generic", "alias"]),
+  text: z.string(),
+});
+export type ConceptMatch = z.infer<typeof ConceptMatch>;
+
+/** How a matched name is introduced to her: "Brand name: Lopressor". */
+export const CONCEPT_MATCH_LABEL: Record<ConceptMatch["field"], string> = {
+  brand: "Brand name",
+  generic: "Generic name",
+  alias: "Also called",
+};
+
+/** A concept found by name search: the summary and why it came up. */
+export const ConceptSearchResult = ConceptSummary.extend({
+  /** Null when the concept's own name matched (an older server leaves it out). */
+  matched: ConceptMatch.nullable().default(null),
+});
+export type ConceptSearchResult = z.infer<typeof ConceptSearchResult>;
+
+/** The search words of a query, flattened like names are: "Lopressor®  XL" gives ["lopressor", "xl"]. */
+export function searchWords(query: string): string[] {
+  return normalizeName(query).split(" ").filter(Boolean).slice(0, 8);
+}
+
+/** True when every search word starts some word of `text` (the name search's prefix match). */
+export function matchesWordPrefixes(text: string, words: readonly string[]): boolean {
+  const have = normalizeName(text).split(" ");
+  return words.length > 0 && words.every((w) => have.some((h) => h.startsWith(w)));
+}
+
+/**
+ * Why a concept matched a name search: null when its name holds every word, else the first brand,
+ * generic or alias that does (brands first: those are what she types instead of the name), else the
+ * one holding the most words. The words of one search may be spread over several names.
+ */
+export function conceptMatch(
+  concept: {
+    name: string;
+    aliases: readonly string[];
+    drug?: { genericName: string | null; brandNames: readonly string[] } | null | undefined;
+  },
+  query: string,
+): ConceptMatch | null {
+  const words = searchWords(query);
+  if (words.length === 0 || matchesWordPrefixes(concept.name, words)) return null;
+  const candidates: ConceptMatch[] = [
+    ...(concept.drug?.brandNames ?? []).map((text) => ({ field: "brand" as const, text })),
+    ...(concept.drug?.genericName
+      ? [{ field: "generic" as const, text: concept.drug.genericName }]
+      : []),
+    ...concept.aliases.map((text) => ({ field: "alias" as const, text })),
+  ];
+  const full = candidates.find((c) => matchesWordPrefixes(c.text, words));
+  if (full) return full;
+  let best: ConceptMatch | null = null;
+  let bestCount = 0;
+  for (const c of candidates) {
+    const count = words.filter((w) => matchesWordPrefixes(c.text, [w])).length;
+    if (count > bestCount) {
+      best = c;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
 /** Whether an agent may rewrite the concept's text: only its own, unreviewed work. */
 export function canAgentOverwriteConcept(
   concept: Pick<Concept, "origin" | "reviewStatus">,

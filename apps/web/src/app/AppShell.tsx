@@ -18,7 +18,7 @@ import {
   Settings,
   Trash2,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router";
 import { PillMark } from "../components/art/pills";
@@ -41,7 +41,8 @@ import { RightPanel } from "../features/library/RightPanel";
 import { TreeStateProvider } from "../features/library/treeState";
 import { AskProvider, useAsk } from "../features/mounts/ask";
 import { NotificationCards, NotificationsButton } from "../features/notifications";
-import { backgroundUrl, useBackground } from "../features/preferences/useBackground";
+import { BackgroundLayers } from "../features/preferences/BackgroundLayers";
+import { useBackgrounds } from "../features/preferences/useBackground";
 import {
   useHomePage,
   useInstructions,
@@ -144,7 +145,7 @@ function Shell() {
   const [panelOpen, setPanelOpen] = useState(() => readFlag(PANEL_KEY, true));
   const [findOpen, setFindOpen] = useState(false);
   usePageSlide();
-  const backgroundAt = useBackground().data?.updatedAt ?? null;
+  const backgroundPhotos = useBackgrounds().data ?? [];
   const [sidebarWidth, setSidebarWidth] = useSideWidth("notes-sidebar-width", SIDEBAR_WIDTH);
   const [panelWidth, setPanelWidth] = useSideWidth("notes-panel-width", PANEL_WIDTH);
   const match = useMatch("/library/:nodeId");
@@ -319,7 +320,9 @@ function Shell() {
           </div>
         </SideSlide>
 
-        <div className="flex min-w-0 flex-1 flex-col print:block">
+        <div className="relative flex min-w-0 flex-1 flex-col print:block">
+          {/* Her own photos when she has added some (Settings, Background), behind the page area. */}
+          {backgroundPhotos.length > 0 ? <BackgroundLayers photos={backgroundPhotos} /> : null}
           <main
             id="main"
             tabIndex={-1}
@@ -328,15 +331,10 @@ function Shell() {
               // measured and clipped by this scrolling area. Without it such an element escaped and made the whole
               // window scroll past the app.
               "relative min-h-0 flex-1 overflow-y-auto outline-none print:overflow-visible print:bg-none",
-              // Her own picture when she has set one (Settings, Background), the dotted grid otherwise.
-              backgroundAt === null ? "dot-grid" : "own-background",
+              // The dotted grid, unless her own photos show through from behind (BackgroundLayers above).
+              backgroundPhotos.length === 0 && "dot-grid",
               layout === "phone" && "px-safe clear-tabbar",
             )}
-            style={
-              backgroundAt === null
-                ? undefined
-                : ({ "--own-background": `url("${backgroundUrl(backgroundAt)}")` } as CSSProperties)
-            }
           >
             <Outlet />
           </main>

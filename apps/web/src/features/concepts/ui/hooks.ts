@@ -27,12 +27,5 @@ export function useAsync<T>(run: () => Promise<T>, key: string): Async<T> & { re
   return { ...state, reload };
 }
 
-/** A value that settles after the user stops typing. */
-export function useDebounced<T>(value: T, ms = 180): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return settled;
-}
+/** The debounce every search field shares. */
+export { useDebounced } from "../../search/useDebounced";

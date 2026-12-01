@@ -10,15 +10,19 @@ import {
   type ConceptSummary,
   type CreateRequestInput,
   citationKey,
+  conceptMatch,
   type FilterRow,
   type GraphResult,
+  matchesWordPrefixes,
+  normalizeName,
   type PageSource,
   RELATION_RULES,
   type Relation,
   type RelationGroup,
   type StudyRequest,
+  searchWords,
 } from "@notes/schema";
-import type { ConceptsStore } from "../types";
+import type { ConceptsStore, PassageHit } from "../types";
 import {
   brandPairs,
   CONCEPTS,
@@ -111,10 +115,59 @@ export function createMockConceptsStore(options: MockConceptsOptions = {}): Mock
     return structuredClone(run());
   };
 
+  /** As the server's index matches: every word starts a word of the name, an alias, the generic or a brand. */
   function matches(c: Concept, q: string): boolean {
-    const needle = q.trim().toLowerCase();
+    const words = searchWords(q);
     const names = [c.name, ...c.aliases, c.drug?.genericName ?? "", ...(c.drug?.brandNames ?? [])];
-    return names.some((n) => n.toLowerCase().includes(needle));
+    return matchesWordPrefixes(names.join(" "), words);
+  }
+
+  /** The server's order: the exact name, then names starting with the words, then an exact alias, then the rest. */
+  function rank(c: Concept, q: string): number {
+    const key = normalizeName(q);
+    const name = normalizeName(c.name);
+    if (name === key) return 0;
+    if (name.startsWith(key)) return 1;
+    if (c.aliases.some((a) => normalizeName(a) === key)) return 2;
+    return 3;
+  }
+
+  /** Her notes and questions that hold every word, shaped as the app's search returns them. */
+  function searchNotes(q: string, limit: number): PassageHit[] {
+    const words = searchWords(q);
+    if (words.length === 0) return [];
+    const hits: PassageHit[] = [];
+    const seen = new Set<string>();
+    for (const list of Object.values(MENTIONS)) {
+      for (const m of list) {
+        if (!m.blockId || !m.nodeId || seen.has(m.blockId)) continue;
+        if (!matchesWordPrefixes(m.preview, words)) continue;
+        seen.add(m.blockId);
+        hits.push({
+          kind: "block",
+          documentId: m.documentId,
+          nodeId: m.nodeId,
+          documentTitle: m.title,
+          blockId: m.blockId,
+          blockType: "paragraph",
+          snippet: m.preview,
+        });
+      }
+    }
+    for (const list of Object.values(QUESTIONS)) {
+      for (const question of list) {
+        if (seen.has(question.questionId) || !matchesWordPrefixes(question.stem, words)) continue;
+        seen.add(question.questionId);
+        hits.push({
+          kind: "question",
+          questionId: question.questionId,
+          questionType: "multiple_choice",
+          nodeId: question.nodeId,
+          snippet: question.stem,
+        });
+      }
+    }
+    return hits.slice(0, limit);
   }
 
   function page(id: string): ConceptPage {
@@ -377,13 +430,11 @@ export function createMockConceptsStore(options: MockConceptsOptions = {}): Mock
       guard("search", [q, o], () =>
         [...concepts.values()]
           .filter((c) => (!o.type || c.type === o.type) && matches(c, q))
-          .sort((a, b) => {
-            const rank = (c: Concept) => (c.name.toLowerCase().startsWith(q.toLowerCase()) ? 0 : 1);
-            return rank(a) - rank(b) || a.name.localeCompare(b.name);
-          })
+          .sort((a, b) => rank(a, q) - rank(b, q) || a.name.localeCompare(b.name))
           .slice(0, o.limit ?? 20)
-          .map(summary),
+          .map((c) => ({ ...summary(c), matched: conceptMatch(c, q) })),
       ),
+    searchNotes: (q, o = {}) => guard("searchNotes", [q, o], () => searchNotes(q, o.limit ?? 20)),
     page: (id) => guard("page", [id], () => page(id)),
     graph: (id, o) => guard("graph", [id, o], () => graph(id, o)),
     query: (f) => guard("query", [f], () => query(f)),

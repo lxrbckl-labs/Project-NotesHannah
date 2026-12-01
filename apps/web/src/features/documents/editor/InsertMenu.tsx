@@ -21,6 +21,7 @@ import { createPortal } from "react-dom";
 import { floatingPanelClass } from "../../../components/ui/popover";
 import { Sheet } from "../../../components/ui/sheet";
 import { cn } from "../../../lib/cn";
+import { containsWords, queryWords } from "../../search/match";
 import { INSERTABLE_TYPES } from "../model/gestures";
 
 const META: Partial<Record<BlockType, { icon: ReactNode; hint: string; words: string }>> = {
@@ -49,13 +50,16 @@ const META: Partial<Record<BlockType, { icon: ReactNode; hint: string; words: st
   labelled_image: { icon: <MapPin />, hint: "Image with labels", words: "hotspot diagram label" },
 };
 
+/** The block types whose name or keywords hold every word typed, case and accents ignored, as every search matches. */
 export function filterTypes(query: string): BlockType[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return INSERTABLE_TYPES;
-  return INSERTABLE_TYPES.filter((type) => {
-    const label = BLOCK_REGISTRY[type].label.toLowerCase();
-    return label.includes(q) || type.includes(q) || (META[type]?.words ?? "").includes(q);
-  });
+  const words = queryWords(query);
+  if (words.length === 0) return INSERTABLE_TYPES;
+  return INSERTABLE_TYPES.filter((type) =>
+    containsWords(
+      `${BLOCK_REGISTRY[type].label} ${type.replaceAll("_", " ")} ${META[type]?.words ?? ""}`,
+      words,
+    ),
+  );
 }
 
 export interface InsertMenuState {

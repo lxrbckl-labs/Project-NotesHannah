@@ -12,13 +12,13 @@ import {
   Type,
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { menuContentClass, menuItemClass } from "../../../components/ui/menu";
 import { cn } from "../../../lib/cn";
 import { useActions } from "../context";
 import { BLOCK_STYLES, type BlockStyleId, blockLabel, styleOf } from "../model/blockStyle";
 import { type CaretTarget, restyle } from "./caret";
-import { keepCaret } from "./tools";
+import { InBarContext, keepCaret } from "./tools";
 
 export const STYLE_ICON: Record<BlockStyleId, ReactNode> = {
   paragraph: <Type />,
@@ -53,25 +53,22 @@ const PREVIEW: Record<BlockStyleId, string> = {
 export function BlockStyleMenu({
   target,
   compact = false,
+  narrow = false,
   side = "bottom",
   onOpenChange,
 }: {
   target: CaretTarget;
   /** The phone dock: icon and a short label. */
   compact?: boolean;
+  /** The document bar short of room: the kind's icon only (its name stays in the button's label). */
+  narrow?: boolean;
   side?: "top" | "bottom";
   /** The menu takes the focus: the phone dock stays up while it is open. */
   onOpenChange?: (open: boolean) => void;
 }) {
-  const actions = useActions();
-  const { editor, block } = target;
-  const current = block ? styleOf(block) : null;
-  const label = !block
-    ? "Style"
-    : current
-      ? (BLOCK_STYLES.find((s) => s.id === current)?.label ?? "Text")
-      : blockLabel(block);
-  const disabled = !editor || !block || current === null;
+  const inBar = useContext(InBarContext);
+  const { editor } = target;
+  const { current, label, disabled } = blockStyleOf(target);
   return (
     <DropdownMenu.Root modal={false} {...(onOpenChange ? { onOpenChange } : {})}>
       <DropdownMenu.Trigger asChild disabled={disabled}>
@@ -82,15 +79,19 @@ export function BlockStyleMenu({
           data-style={current ?? undefined}
           onMouseDown={keepCaret}
           className={cn(
-            "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control border border-border-strong bg-surface pr-2 pl-2.5 text-ui font-medium text-text transition-colors duration-(--duration-instant) hover:bg-surface-muted xl:min-h-9",
-            "disabled:pointer-events-none disabled:text-text-muted disabled:opacity-60 data-[state=open]:border-accent data-[state=open]:bg-surface-muted",
-            compact ? "max-w-36" : "w-40",
+            "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control border pr-2 pl-2.5 text-ui font-medium text-text transition-colors duration-(--duration-instant)",
+            "disabled:pointer-events-none disabled:text-text-muted disabled:opacity-60 data-[state=open]:border-accent",
+            // In the document bar the bar is the edge: a filled field, one height with the bar.
+            inBar
+              ? "border-transparent bg-surface-muted hover:bg-border xl:min-h-8"
+              : "border-border-strong bg-surface hover:bg-surface-muted data-[state=open]:bg-surface-muted xl:min-h-9",
+            narrow ? "gap-1 pr-1.5 pl-2" : compact ? "max-w-36" : inBar ? "w-36" : "w-40",
           )}
         >
           <span aria-hidden className="flex text-text-muted [&_svg]:size-4">
             {current ? STYLE_ICON[current] : <Type />}
           </span>
-          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+          {!narrow && <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
           <ChevronDown aria-hidden className="size-4 shrink-0 text-text-muted" />
         </button>
       </DropdownMenu.Trigger>
@@ -109,32 +110,51 @@ export function BlockStyleMenu({
             if (editor && !editor.isDestroyed && !editor.isFocused) editor.commands.focus();
           }}
         >
-          {BLOCK_STYLES.map((style) => (
-            <DropdownMenu.Item
-              key={style.id}
-              data-testid={`style-${style.id}`}
-              className={menuItemClass()}
-              onSelect={() => {
-                if (editor && block && !editor.isDestroyed)
-                  restyle(actions, editor, block.id, style.id);
-              }}
-            >
-              <span
-                aria-hidden
-                className="flex size-5 items-center justify-center text-text-muted [&_svg]:size-4"
-              >
-                {current === style.id ? <Check className="text-accent" /> : STYLE_ICON[style.id]}
-              </span>
-              <span className={cn("flex-1", PREVIEW[style.id])}>{style.label}</span>
-              {style.typed && (
-                <kbd className="rounded-inline border border-border bg-surface-muted px-1.5 font-mono text-caption text-text-muted">
-                  {style.typed}
-                </kbd>
-              )}
-            </DropdownMenu.Item>
-          ))}
+          <StyleItems target={target} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
+}
+
+/** The caret block's style: its id (null when it cannot change), its name, and whether it can change. */
+export function blockStyleOf(target: CaretTarget) {
+  const { editor, block } = target;
+  const current = block ? styleOf(block) : null;
+  const label = !block
+    ? "Style"
+    : current
+      ? (BLOCK_STYLES.find((s) => s.id === current)?.label ?? "Text")
+      : blockLabel(block);
+  return { current, label, disabled: !editor || !block || current === null };
+}
+
+/** The styles as menu rows, previewed, the current one ticked: the dropdown's, or a submenu's in "More". */
+export function StyleItems({ target }: { target: CaretTarget }) {
+  const actions = useActions();
+  const { editor, block } = target;
+  const { current } = blockStyleOf(target);
+  return BLOCK_STYLES.map((style) => (
+    <DropdownMenu.Item
+      key={style.id}
+      data-testid={`style-${style.id}`}
+      className={menuItemClass()}
+      onSelect={() => {
+        if (editor && block && !editor.isDestroyed) restyle(actions, editor, block.id, style.id);
+      }}
+    >
+      <span
+        aria-hidden
+        className="flex size-5 items-center justify-center text-text-muted [&_svg]:size-4"
+      >
+        {current === style.id ? <Check className="text-accent" /> : STYLE_ICON[style.id]}
+      </span>
+      <span className={cn("flex-1", PREVIEW[style.id])}>{style.label}</span>
+      {style.typed && (
+        <kbd className="rounded-inline border border-border bg-surface-muted px-1.5 font-mono text-caption text-text-muted">
+          {style.typed}
+        </kbd>
+      )}
+    </DropdownMenu.Item>
+  ));
 }

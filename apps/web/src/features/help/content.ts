@@ -826,6 +826,7 @@ export const SECTIONS: GuideSection[] = [
         items: [
           "Open References from the sidebar. On a phone, use the References row in Settings.",
           "PharmGuides sits at the top. Search it from here, or jump straight to its guideline index, AntibioticDex, DoseDex, TNKalc or Pharmacy Notes. It opens in a new tab.",
+          "Lexicomp is next, for drug monographs. Search it by drug name, or open it. It needs your school sign-in; until you sign in, its links open the sign-in page.",
           "Below it is your own list. Choose **Save a reference**, paste an address, give it a title and a note, and say what kind it is: a guideline, a calculator, a chart or an article.",
           "Tie a reference to the courses, folders or lectures it belongs with. It then shows on those pages, under References, with Add a reference here beside it.",
         ],
@@ -836,8 +837,8 @@ export const SECTIONS: GuideSection[] = [
         items: [
           "To mark a block yourself, open its menu and choose **Add a reference**. Pick one you saved or paste an address.",
           "A document’s list of sources has a separate group, Outside references, and each saved reference shows where it is used.",
-          "Every drug and concept page has a Look up on PharmGuides link.",
-          "Search finds your saved references, and offers to search PharmGuides for the same words.",
+          "Every drug and concept page has a link to its guidelines on PharmGuides, and a drug page also has a Look up on Lexicomp link, by the drug’s generic name.",
+          "Search finds your saved references, and offers to search PharmGuides and Lexicomp for the same words.",
         ],
       },
       {

@@ -63,7 +63,7 @@ export function suggestFromUrl(url: string): { title: string; kind: ReferenceKin
     const label = part?.label ?? (last ? humanise(last) : "");
     return {
       title: label ? `${site.name}: ${label}` : site.name,
-      kind: KIND_BY_PATH[parsed.pathname] ?? (part ? null : "guideline"),
+      kind: KIND_BY_PATH[parsed.pathname] ?? (part ? null : (site.pageKind ?? null)),
     };
   }
   const host = parsed.hostname.replace(/^www\./, "");

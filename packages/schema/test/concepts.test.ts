@@ -11,7 +11,9 @@ import {
   canAgentOverwriteConcept,
   conceptCitationIssue,
   conceptKey,
+  conceptMatch,
   editDistance,
+  matchesWordPrefixes,
   mergeCitations,
   NameCheck,
   normalizeName,
@@ -22,6 +24,7 @@ import {
   relationSentence,
   relationTypesBetween,
   saltlessName,
+  searchWords,
   suggestDuplicates,
   UpdateConceptInput,
   validateConceptInput,
@@ -46,6 +49,27 @@ describe("names", () => {
     expect(normalizeName("Toprol-XL")).toBe("toprol xl");
     expect(normalizeName("β1-blocker")).toBe("β1 blocker");
     expect(normalizeName("!!!")).toBe("");
+  });
+
+  it("says which other name a search matched when the name itself did not", () => {
+    const metoprolol = {
+      name: "Metoprolol",
+      aliases: ["beta-1 blocker"],
+      drug: { genericName: "metoprolol", brandNames: ["Lopressor", "Toprol-XL"] },
+    };
+    expect(conceptMatch(metoprolol, "meto")).toBeNull();
+    expect(conceptMatch(metoprolol, "  LOPRESS ")).toEqual({ field: "brand", text: "Lopressor" });
+    expect(conceptMatch(metoprolol, "toprol xl")).toEqual({ field: "brand", text: "Toprol-XL" });
+    expect(conceptMatch(metoprolol, "béta")).toEqual({ field: "alias", text: "beta-1 blocker" });
+    // the words are spread over two names: the one holding more of them is shown
+    expect(conceptMatch(metoprolol, "lopressor blocker")).toEqual({
+      field: "brand",
+      text: "Lopressor",
+    });
+    expect(conceptMatch(metoprolol, "zzz")).toBeNull();
+    expect(conceptMatch(metoprolol, "!!")).toBeNull();
+    expect(searchWords("Lopressor®  XL")).toEqual(["lopressor", "xl"]);
+    expect(matchesWordPrefixes("Toprol-XL", ["tor"])).toBe(false);
   });
 
   it("keys a concept by type and normalized name", () => {

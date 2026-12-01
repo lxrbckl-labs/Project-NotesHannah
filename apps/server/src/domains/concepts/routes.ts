@@ -132,7 +132,9 @@ export function conceptsRoutes(
 
   app.get("/concepts/search", requireAuth, (c) => {
     const q = parse(SearchQuery, c.req.query(), { q: "metop" });
-    return c.json({ items: service.search(getAuth(c), q.q, { type: q.type, limit: q.limit }) });
+    return c.json({
+      items: service.searchWithMatch(getAuth(c), q.q, { type: q.type, limit: q.limit }),
+    });
   });
 
   app.get("/concepts/types", requireAuth, (c) =>

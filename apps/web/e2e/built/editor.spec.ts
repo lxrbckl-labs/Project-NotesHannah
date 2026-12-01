@@ -38,14 +38,20 @@ test("she types a heading with the # shortcut, makes text bold from the ribbon, 
   await expect(headingBlock).toBeVisible();
   await page.keyboard.press("Enter");
 
-  // A line of text, selected, then the ribbon's bold button (the dock above the keyboard on a phone).
+  // A line of text, selected, then the bar's bold button (the dock above the keyboard on a phone). On
+  // a tablet beside the sidebar the bar may be short of room: then bold is in its "More" menu.
   await page.keyboard.type(bold);
   await page.keyboard.press("Shift+Home");
   const bar =
     info.project.name === "built-phone"
       ? page.getByTestId("format-toolbar")
       : page.getByTestId("format-ribbon");
-  await bar.getByRole("button", { name: "Bold", exact: true }).click();
+  const button = bar.getByRole("button", { name: "Bold", exact: true });
+  if (await button.count()) await button.click();
+  else {
+    await bar.getByTestId("ribbon-more").click();
+    await page.getByTestId("more-bold").click();
+  }
   await expect(page.locator("strong", { hasText: bold })).toBeVisible();
 
   // Typing is committed after a short pause. The status says "saved" before the last change is sent, so ask the

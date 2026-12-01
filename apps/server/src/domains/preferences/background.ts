@@ -1,4 +1,10 @@
-import { BACKGROUND_MAX_BYTES, type BackgroundMime } from "@notes/schema";
+import {
+  BACKGROUND_MAX_BYTES,
+  BACKGROUND_MAX_PHOTOS,
+  type BackgroundMime,
+  type BackgroundPhoto,
+  newId,
+} from "@notes/schema";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { type AppEnv, getAuth, requireSession } from "../../http/auth-context.js";
@@ -19,46 +25,50 @@ function sniff(bytes: Uint8Array): BackgroundMime | null {
 const limit = bodyLimit({
   maxSize: BACKGROUND_MAX_BYTES,
   onError: () => {
-    throw new AppError("too_large", "That picture is too large to keep as a background.", {
-      hint: `Send at most ${Math.round(BACKGROUND_MAX_BYTES / 1024 / 1024)} MB. The app shrinks a picture before sending it.`,
+    throw new AppError("too_large", "That photo is too large to keep as a background.", {
+      hint: `Send at most ${Math.round(BACKGROUND_MAX_BYTES / 1024 / 1024)} MB. The app shrinks a photo before sending it.`,
     });
   },
 });
 
+const notFound = () =>
+  new AppError("not_found", "That background photo is not here.", {
+    hint: "It may have been removed. Your photos are in Settings, under Background.",
+  });
+
 /**
- * Her background picture. Mount at "/api". A browser session only.
- * - GET /me/background/meta: { updatedAt } with a number when she has one, null when she has not.
- * - GET /me/background: the picture itself, or 404.
- * - PUT /me/background: the body is the picture (JPEG, PNG or WebP).
- * - DELETE /me/background: back to the dotted grid.
+ * Her background photos. Mount at "/api". A browser session only; each photo is served to its owner only.
+ * - GET /me/backgrounds: { photos: [{ id, createdAt }] }, oldest first.
+ * - POST /me/backgrounds: the body is one photo (JPEG, PNG or WebP). 201 { photo, photos }. At most
+ *   BACKGROUND_MAX_PHOTOS: one more is refused with `conflict`.
+ * - GET /me/backgrounds/:id: the photo itself, or 404. Its address never changes, so it may be kept for good.
+ * - DELETE /me/backgrounds/:id: remove one. { photos }
+ * - DELETE /me/backgrounds: remove them all, back to the dotted grid. { photos: [] }
+ * How often they change is a preference (`backgroundInterval`, PATCH /me/preferences).
  */
 export function backgroundRoutes(deps: Pick<ServerDeps, "db" | "now">): Hono<AppEnv> {
   const { db } = deps;
   const app = new Hono<AppEnv>();
-  app.use("/me/background", requireSession);
-  app.use("/me/background/*", requireSession);
+  app.use("/me/backgrounds", requireSession);
+  app.use("/me/backgrounds/*", requireSession);
 
-  const meta = (userId: string) => {
+  const list = (userId: string): BackgroundPhoto[] =>
+    (
+      db
+        .prepare(
+          "SELECT id, created_at FROM background_photos WHERE user_id = ? ORDER BY created_at, id",
+        )
+        .all(userId) as Array<{ id: string; created_at: number }>
+    ).map((row) => ({ id: row.id, createdAt: row.created_at }));
+
+  app.get("/me/backgrounds", (c) => c.json({ photos: list(getAuth(c).userId) }));
+
+  app.get("/me/backgrounds/:id", (c) => {
     const row = db
-      .prepare("SELECT updated_at FROM user_backgrounds WHERE user_id = ?")
-      .get(userId) as { updated_at: number } | undefined;
-    return { updatedAt: row ? row.updated_at : null };
-  };
-
-  app.get("/me/background/meta", (c) => c.json(meta(getAuth(c).userId)));
-
-  app.get("/me/background", (c) => {
-    const row = db
-      .prepare("SELECT mime, bytes, updated_at FROM user_backgrounds WHERE user_id = ?")
-      .get(getAuth(c).userId) as
-      | { mime: string; bytes: Uint8Array; updated_at: number }
-      | undefined;
-    if (!row) {
-      throw new AppError("not_found", "No background picture is set.", {
-        hint: "Set one in Settings, under Background.",
-      });
-    }
-    // The address carries the time it was saved (?v=...), so a saved picture never changes under it.
+      .prepare("SELECT mime, bytes FROM background_photos WHERE id = ? AND user_id = ?")
+      .get(c.req.param("id"), getAuth(c).userId) as { mime: string; bytes: Uint8Array } | undefined;
+    if (!row) throw notFound();
+    // A photo's id is new for every photo and its bytes never change, so a copy never goes stale.
     return new Response(new Uint8Array(row.bytes), {
       headers: {
         "Content-Type": row.mime,
@@ -68,25 +78,49 @@ export function backgroundRoutes(deps: Pick<ServerDeps, "db" | "now">): Hono<App
     });
   });
 
-  app.put("/me/background", limit, async (c) => {
+  app.post("/me/backgrounds", limit, async (c) => {
+    const userId = getAuth(c).userId;
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     const mime = sniff(bytes);
     if (!mime) {
-      throw new AppError("invalid_input", "The background must be a JPEG, PNG or WebP picture.", {
+      throw new AppError("invalid_input", "A background must be a JPEG, PNG or WebP picture.", {
         hint: "Send the picture's bytes as the request body.",
       });
     }
-    db.prepare(
-      `INSERT INTO user_backgrounds (user_id, mime, bytes, updated_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT (user_id) DO UPDATE SET mime = excluded.mime, bytes = excluded.bytes,
-         updated_at = excluded.updated_at`,
-    ).run(getAuth(c).userId, mime, bytes, deps.now());
-    return c.json(meta(getAuth(c).userId));
+    const now = deps.now();
+    const photo: BackgroundPhoto = { id: newId("backgroundPhoto", now), createdAt: now };
+    // Counted and added in one step, so two at once cannot pass the limit together.
+    db.transaction(() => {
+      const { n } = db
+        .prepare("SELECT count(*) AS n FROM background_photos WHERE user_id = ?")
+        .get(userId) as { n: number };
+      if (n >= BACKGROUND_MAX_PHOTOS) {
+        throw new AppError(
+          "conflict",
+          `You already have ${BACKGROUND_MAX_PHOTOS} background photos, the most you can keep.`,
+          { hint: "Remove one in Settings, under Background, to add another." },
+        );
+      }
+      db.prepare(
+        "INSERT INTO background_photos (id, user_id, mime, bytes, created_at) VALUES (?, ?, ?, ?, ?)",
+      ).run(photo.id, userId, mime, bytes, now);
+    })();
+    return c.json({ photo, photos: list(userId) }, 201);
   });
 
-  app.delete("/me/background", (c) => {
-    db.prepare("DELETE FROM user_backgrounds WHERE user_id = ?").run(getAuth(c).userId);
-    return c.json(meta(getAuth(c).userId));
+  app.delete("/me/backgrounds/:id", (c) => {
+    const userId = getAuth(c).userId;
+    const gone = db
+      .prepare("DELETE FROM background_photos WHERE id = ? AND user_id = ?")
+      .run(c.req.param("id"), userId);
+    if (gone.changes === 0) throw notFound();
+    return c.json({ photos: list(userId) });
+  });
+
+  app.delete("/me/backgrounds", (c) => {
+    const userId = getAuth(c).userId;
+    db.prepare("DELETE FROM background_photos WHERE user_id = ?").run(userId);
+    return c.json({ photos: list(userId) });
   });
 
   return app;

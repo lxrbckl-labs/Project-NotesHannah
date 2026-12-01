@@ -188,6 +188,23 @@ describe("ConceptsIndex", () => {
     await user.type(screen.getByTestId("concept-search"), "lopress");
     await waitFor(() => expect(screen.getAllByTestId("concept-row")).toHaveLength(1));
     expect(screen.getByTestId("concept-row")).toHaveTextContent("Metoprolol");
+    expect(screen.getByTestId("match-reason")).toHaveTextContent("Brand name: Lopressor");
+  });
+
+  it("shows where the words appear in her notes, and opens one with the keys", async () => {
+    const s = setup();
+    const onOpenPath = vi.fn();
+    render(
+      <ConceptsIndex {...s} onOpenPath={onOpenPath} params={{}} search={new URLSearchParams()} />,
+    );
+    const user = userEvent.setup();
+    await screen.findByTestId("concept-list");
+    await user.type(screen.getByTestId("concept-search"), "titrate");
+    const notes = await screen.findByTestId("also-in-notes");
+    expect(within(notes).getByText("Also in your notes")).toBeInTheDocument();
+    expect(screen.queryByText("No matches")).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(onOpenPath).toHaveBeenCalledWith(expect.stringMatching(/^\/doc\/nod_.*\?block=blk_/));
   });
 
   it("filters by type and says when nothing matches", async () => {

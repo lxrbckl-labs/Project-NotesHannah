@@ -27,7 +27,7 @@ const store = createMockConceptsStore({
 });
 
 interface Opened {
-  kind: "source" | "node" | "document" | "question" | "concept";
+  kind: "source" | "node" | "document" | "question" | "concept" | "path";
   detail: unknown;
 }
 declare global {
@@ -78,6 +78,7 @@ function Demo() {
       note("document", t, `Would open the document, block ${t.blockId ?? "none"}`),
     onOpenQuestion: (t: { questionId: string }) =>
       note("question", t, `Would open practice question ${t.questionId}`),
+    onOpenPath: (path: string) => note("path", path, `Would open ${path}`),
   };
 
   return (

@@ -21,7 +21,9 @@ import {
   History,
   ListTree,
   LoaderCircle,
+  Maximize2,
   MessageSquareText,
+  Minimize2,
   Pencil,
   Plus,
   Redo2,
@@ -57,7 +59,7 @@ import {
 } from "./context";
 import { KeyboardDock, SelectionBubble } from "./editor/FormatToolbar";
 import { InsertMenu, type InsertMenuState } from "./editor/InsertMenu";
-import { Ribbon } from "./editor/Ribbon";
+import { FOLD, Ribbon, useBarFold } from "./editor/Ribbon";
 import {
   insertBlock,
   isListType,
@@ -211,6 +213,19 @@ function DocumentScreen({
     beforeId: string | null;
   } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  // The save state sits under the title; once it has scrolled away, a failed save shows in the bar.
+  const statusRef = useRef<HTMLSpanElement>(null);
+  const [statusInView, setStatusInView] = useState(true);
+  const hasDoc = Boolean(doc);
+  useEffect(() => {
+    const el = statusRef.current;
+    if (!hasDoc || !el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setStatusInView(entry?.isIntersecting ?? true),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasDoc]);
   const docRef = useRef(doc);
   docRef.current = doc;
   const lastDragEnd = useRef(0);
@@ -873,6 +888,10 @@ function DocumentScreen({
               setEditing={setEditing}
               state={state}
               controller={controller}
+              saveAlert={state.saveStatus === "failed" && !statusInView}
+              blocks={doc.blocks}
+              formatting={editing && layout !== "phone"}
+              touch={isTouch}
               unverified={unverified}
               onNext={nextUnverified}
               reviewHidden={reviewHidden}
@@ -887,17 +906,9 @@ function DocumentScreen({
               onHistory={() => setHistoryOpen(true)}
               view={readerView}
               compact={layout === "phone"}
-              // The ribbon has undo and redo from tablet width; the phone dock has them on touch.
+              // The formatting tools have undo and redo from tablet width; the phone dock has them on touch.
               showUndo={editing && layout === "phone" && !isTouch}
             />
-            {editing && layout !== "phone" && (
-              <Ribbon
-                blocks={doc.blocks}
-                canUndo={state.canUndo}
-                canRedo={state.canRedo}
-                touch={isTouch}
-              />
-            )}
             <DocumentDock
               dock={dock}
               data={panelData}
@@ -936,9 +947,14 @@ function DocumentScreen({
                       >
                         {doc.title}
                       </h1>
-                      <p className="mt-2 mb-0 text-label text-text-muted">
-                        {doc.blocks.length} blocks · {refs.references.length} sources · edited{" "}
-                        {formatWhen(doc.updatedAt)}
+                      <p className="mt-2 mb-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-label text-text-muted">
+                        <span>
+                          {doc.blocks.length} blocks · {refs.references.length} sources · edited{" "}
+                          {formatWhen(doc.updatedAt)}
+                        </span>
+                        <span ref={statusRef} className="ml-1.5 inline-flex">
+                          <SaveStatus state={state} controller={controller} />
+                        </span>
                       </p>
                       <ReviewSummary
                         unverified={unverified}
@@ -1163,29 +1179,35 @@ function ReviewSummary({
   );
 }
 
+/** Reload after a conflict, or send the failed changes again. */
+const recover = (state: DocumentController["state"], controller: DocumentController) =>
+  state.conflict ? void controller.load() : controller.retry();
+
+/**
+ * Whether her changes are saved, quietly on the title's line under the heading. "Saving…" and
+ * "Saved" take the same room, so the line never moves; a failed save is a red pill with its fix.
+ */
 function SaveStatus({
   state,
   controller,
-  compact,
 }: {
   state: DocumentController["state"];
   controller: DocumentController;
-  compact: boolean;
 }) {
   if (state.saveStatus === "failed") {
     return (
       <span
         role="status"
-        className="inline-flex items-center gap-1.5 text-label text-danger"
+        className="inline-flex items-center gap-1 rounded-pill border border-danger-border bg-danger-soft pl-2 font-medium text-danger"
         data-testid="save-status"
         data-status="failed"
       >
         <CloudAlert aria-hidden className="size-4" />
-        {!compact && (state.conflict ? "Changed elsewhere" : "Not saved")}
+        {state.conflict ? "Changed elsewhere" : "Not saved"}
         <button
           type="button"
-          className="min-h-9 rounded-control px-2 font-semibold underline underline-offset-2 pointer-coarse:min-h-11"
-          onClick={() => (state.conflict ? void controller.load() : controller.retry())}
+          className="hit-area rounded-pill px-2 py-0.5 font-semibold underline underline-offset-2 hover:bg-danger-border/40"
+          onClick={() => recover(state, controller)}
         >
           {state.conflict ? "Reload" : "Retry"}
         </button>
@@ -1196,17 +1218,52 @@ function SaveStatus({
   return (
     <span
       role="status"
-      className="inline-flex items-center gap-1.5 text-label text-text-muted"
+      className="inline-flex items-center gap-1"
       data-testid="save-status"
       data-status={state.saveStatus}
     >
       {saving ? (
-        <LoaderCircle aria-hidden className="size-4 animate-spin" />
+        <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
       ) : (
-        <CloudCheck aria-hidden className="size-4" />
+        <CloudCheck aria-hidden className="size-3.5" />
       )}
-      <span className={cn(compact && "sr-only")}>{saving ? "Saving…" : "Saved"}</span>
+      {/* Both words in one cell, the hidden one keeping the width. */}
+      <span className="inline-grid">
+        <span aria-hidden className="invisible col-start-1 row-start-1">
+          {saving ? "Saved" : "Saving…"}
+        </span>
+        <span className="col-start-1 row-start-1">{saving ? "Saving…" : "Saved"}</span>
+      </span>
     </span>
+  );
+}
+
+/**
+ * A failed save when the title's line has scrolled out of sight: a red cloud at the bar's start that
+ * says what happened on hover and does the fix. The bar never shows the quiet states.
+ */
+function SaveAlert({
+  state,
+  controller,
+}: {
+  state: DocumentController["state"];
+  controller: DocumentController;
+}) {
+  const label = state.conflict
+    ? "Changed elsewhere: reload the document"
+    : "Not saved: retry saving";
+  return (
+    <Tooltip content={label} side="bottom">
+      <button
+        type="button"
+        aria-label={label}
+        data-testid="save-alert"
+        onClick={() => recover(state, controller)}
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-control border border-danger-border bg-danger-soft text-danger transition-colors duration-(--duration-instant) hover:brightness-95 xl:size-8"
+      >
+        <CloudAlert aria-hidden className="size-[18px]" />
+      </button>
+    </Tooltip>
   );
 }
 
@@ -1239,6 +1296,10 @@ function TopBar({
   setEditing,
   state,
   controller,
+  saveAlert,
+  blocks,
+  formatting,
+  touch,
   unverified,
   onNext,
   reviewHidden,
@@ -1257,6 +1318,12 @@ function TopBar({
   setEditing: (e: boolean) => void;
   state: DocumentController["state"];
   controller: DocumentController;
+  /** A save failed and the title's line, which says so, is out of sight. */
+  saveAlert: boolean;
+  blocks: readonly Block[];
+  /** The formatting tools share the bar: editing, from tablet width up. */
+  formatting: boolean;
+  touch: boolean;
   unverified: number;
   onNext: () => void;
   /** She chose to hide everything about review. */
@@ -1275,42 +1342,95 @@ function TopBar({
   showUndo: boolean;
 }) {
   const modeKeys = useHotkeyAria("doc.mode");
+  const row = useRef<HTMLDivElement>(null);
+  // Everything that changes what the bar holds, besides its width: the fit starts over with it.
+  const { fold, wordlessModes } = useBarFold(
+    row,
+    [
+      formatting,
+      saveAlert,
+      view.full,
+      unverified > 0,
+      reviewHidden,
+      String(unverified).length,
+      Boolean(dock),
+    ].join(),
+  );
+  // The words of "9 to review" go on a phone, and in the bar short of room.
+  const tight = compact || fold >= FOLD.reviewWords;
+  const modeWords = !compact && !wordlessModes;
+  // Full screen in one press; short of room while editing it waits in "More".
+  const fullScreenFolded = !compact && formatting && fold >= FOLD.fullScreen;
+  const fullScreenAction = {
+    id: "full-screen",
+    label: view.full ? "Leave full screen" : "Full screen",
+    icon: view.full ? <Minimize2 /> : <Maximize2 />,
+    shortcut: view.full ? "Esc" : "F",
+    pressed: view.full,
+    run: () => (view.full ? view.exitFull() : view.setPage("full")),
+  };
+  const exitFull = view.full && !compact;
+  // A narrow window on a computer: undo and redo go before anything else would run off the edge
+  // (the dock above the keyboard has them too).
+  const undo = showUndo && fold < FOLD.undo;
   return (
-    <div className="sticky top-0 z-(--z-sticky) flex shrink-0 items-center gap-2 border-b border-border bg-surface/85 px-2 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] backdrop-blur md:pl-3 md:pr-2">
-      <div className="flex min-w-0 flex-1 items-center gap-1">
-        <SaveStatus state={state} controller={controller} compact={compact} />
-        {view.full && !compact && <ExitFullScreen onExit={view.exitFull} compact={false} />}
-        {showUndo && (
-          <>
-            <span aria-hidden className="mx-1 h-5 w-px bg-border" />
-            <IconButton
-              label="Undo (⌘Z)"
-              size="sm"
-              disabled={!state.canUndo}
-              onClick={() => controller.undo()}
-            >
-              <Undo2 className="size-4" />
-            </IconButton>
-            <IconButton
-              label="Redo (⇧⌘Z)"
-              size="sm"
-              disabled={!state.canRedo}
-              onClick={() => controller.redo()}
-            >
-              <Redo2 className="size-4" />
-            </IconButton>
-          </>
-        )}
-      </div>
-      {/* One bar for everything on the right: every control the same height (44px on touch, 32px on a
-          computer) and the same corners, grouped by what it does with a thin line between the groups:
-          review, the side panels and the view, history, and Edit. */}
+    <div
+      ref={row}
+      data-testid="doc-bar"
+      className="sticky top-0 z-(--z-sticky) flex shrink-0 items-center gap-2 border-b border-border bg-surface/85 px-2 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] backdrop-blur md:pl-3 md:pr-2"
+    >
+      {(exitFull || saveAlert || undo) && (
+        <div className="flex shrink-0 items-center gap-1">
+          {saveAlert && <SaveAlert state={state} controller={controller} />}
+          {exitFull && <ExitFullScreen onExit={view.exitFull} compact={false} />}
+          {undo && (
+            <>
+              <IconButton
+                label="Undo (⌘Z)"
+                size="sm"
+                disabled={!state.canUndo}
+                onClick={() => controller.undo()}
+              >
+                <Undo2 className="size-4" />
+              </IconButton>
+              <IconButton
+                label="Redo (⇧⌘Z)"
+                size="sm"
+                disabled={!state.canRedo}
+                onClick={() => controller.redo()}
+              >
+                <Redo2 className="size-4" />
+              </IconButton>
+            </>
+          )}
+        </div>
+      )}
+      {/* One bar for everything: every control the same height (44px on touch, 32px on a computer)
+          and the same corners, grouped by what it does with a thin line between the groups. While
+          editing (from tablet width) the formatting tools fill it from the left; on the right, always
+          in the same place, review, the side panels and the view, history, and Read and Edit. */}
       <div
         role="toolbar"
         aria-label="Document"
         data-testid="doc-toolbar"
-        className="inline-flex shrink-0 items-center gap-0.5 rounded-card border border-border-strong bg-surface p-1 shadow-card"
+        className={cn(
+          "flex items-center gap-0.5 rounded-card border border-border-strong bg-surface p-1 shadow-card",
+          formatting ? "min-w-0 flex-1" : "ml-auto shrink-0",
+        )}
       >
+        {formatting && (
+          <>
+            <Ribbon
+              blocks={blocks}
+              canUndo={state.canUndo}
+              canRedo={state.canRedo}
+              touch={touch}
+              fold={fold}
+              away={fullScreenFolded ? [fullScreenAction] : []}
+            />
+            <BarLine />
+          </>
+        )}
         {unverified > 0 && (
           <>
             {reviewHidden ? (
@@ -1336,9 +1456,9 @@ function TopBar({
                 >
                   <TriangleAlert aria-hidden className="size-3.5" />
                   <span data-testid="unverified-number">{unverified}</span>
-                  <span className={cn(compact && "sr-only")}>to review</span>
+                  <span className={cn(tight && "sr-only")}>to review</span>
                   {/* On a phone the arrow goes: the bar holds six controls at 375 wide. */}
-                  <ArrowDown aria-hidden className={cn("size-3.5", compact && "hidden")} />
+                  <ArrowDown aria-hidden className={cn("size-3.5", tight && "hidden")} />
                 </button>
                 <Tooltip content="Hide review" side="bottom">
                   <button
@@ -1389,6 +1509,25 @@ function TopBar({
         ) : (
           <ViewMenu view={view} />
         )}
+        {/* Full screen in one press, the same state as the View menu's Page choice. Not on a phone,
+            whose bar has no room (the View menu has it there). */}
+        {!compact && !fullScreenFolded && (
+          <IconButton
+            variant="bare"
+            size="sm"
+            label={view.full ? "Leave full screen" : "Full screen"}
+            hotkey={view.full ? "doc.leaveFullScreen" : "doc.fullScreen"}
+            pressed={view.full}
+            onClick={fullScreenAction.run}
+            data-testid="full-screen-button"
+          >
+            {view.full ? (
+              <Minimize2 className="size-[18px]" />
+            ) : (
+              <Maximize2 className="size-[18px]" />
+            )}
+          </IconButton>
+        )}
         <BarLine tight={compact} />
         <IconButton
           variant="bare"
@@ -1416,7 +1555,7 @@ function TopBar({
             className={cn(MODE_ITEM, !editing ? MODE_ON : MODE_OFF)}
           >
             <BookOpen aria-hidden className="size-3.5" />
-            <span className={cn(compact && "sr-only")}>Read</span>
+            <span className={cn(!modeWords && "sr-only")}>Read</span>
           </button>
           {/* The bar is tight: the key for the two modes shows in a hint, not as a badge. */}
           <HotkeyTooltip hotkey="doc.mode" content="Switch between Read and Edit">
@@ -1429,7 +1568,7 @@ function TopBar({
               className={cn(MODE_ITEM, editing ? MODE_ON : MODE_OFF)}
             >
               <Pencil aria-hidden className="size-3.5" />
-              <span className={cn(compact && "sr-only")}>Edit</span>
+              <span className={cn(!modeWords && "sr-only")}>Edit</span>
             </button>
           </HotkeyTooltip>
         </fieldset>

@@ -26,7 +26,7 @@ import { describeError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { SEVERITY_HUE } from "../../lib/roles";
 import { ExternalLink } from "../references/ExternalLink";
-import { pharmGuidesSearch } from "../references/registry";
+import { lookupLabel, SEARCHABLE_RESOURCES, type SearchableResource } from "../references/registry";
 import { relationSections, SEVERITY_LABEL } from "./model/relations";
 import { pluralise } from "./model/text";
 import { Neighbourhood } from "./Neighbourhood";
@@ -157,6 +157,27 @@ function guidelineWords(data: ConceptPage): string | null {
   return treats?.items[0]?.concept.name ?? null;
 }
 
+/**
+ * The words to search a drug reference for (Lexicomp): its search goes by drug name, so a drug
+ * searches by its generic name (its own name when none is set apart). A class, a condition or
+ * anything else names no single drug, so it has no link.
+ */
+function drugWords(data: ConceptPage): string | null {
+  const c = data.concept;
+  if (c.type !== "drug" && !c.drug) return null;
+  return c.drug?.genericName ?? c.name;
+}
+
+/** The outside lookups a concept page offers: each site with a search, with the words that suit it. */
+function lookups(data: ConceptPage): Array<{ site: SearchableResource; words: string }> {
+  const out: Array<{ site: SearchableResource; words: string }> = [];
+  for (const site of SEARCHABLE_RESOURCES) {
+    const words = site.searchBy === "drug" ? drugWords(data) : guidelineWords(data);
+    if (words) out.push({ site, words });
+  }
+  return out;
+}
+
 function Header({
   data,
   statuses,
@@ -171,7 +192,7 @@ function Header({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const check = nameCheckLine(c.drug?.nameCheck);
-  const guideline = guidelineWords(data);
+  const outside = lookups(data);
   const review = async (status: Concept["reviewStatus"]) => {
     setBusy(true);
     setError(null);
@@ -284,15 +305,18 @@ function Header({
           label="Ask about this"
         />
       </div>
-      {guideline ? (
-        <p className="text-ui">
-          <ExternalLink
-            href={pharmGuidesSearch(guideline)}
-            data-testid="pharmguides-lookup"
-            className="text-text-muted underline underline-offset-2 hover:text-accent"
-          >
-            Guidelines for {guideline} on PharmGuides
-          </ExternalLink>
+      {outside.length > 0 ? (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-ui">
+          {outside.map(({ site, words }) => (
+            <ExternalLink
+              key={site.id}
+              href={site.searchUrl(words)}
+              data-testid={`${site.id}-lookup`}
+              className="text-text-muted underline underline-offset-2 hover:text-accent"
+            >
+              {lookupLabel(site, words)}
+            </ExternalLink>
+          ))}
         </p>
       ) : null}
     </Card>
