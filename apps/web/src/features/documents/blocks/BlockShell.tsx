@@ -15,7 +15,6 @@ import {
   BookMarked,
   Check,
   ChevronRight,
-  CircleCheck,
   Copy,
   GripVertical,
   MessageCircleQuestion,
@@ -24,10 +23,8 @@ import {
   PenLine,
   Plus,
   Repeat2,
-  RotateCcw,
   Sparkles,
   Trash2,
-  TriangleAlert,
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, type ReactNode, useState } from "react";
@@ -85,9 +82,7 @@ export function Provenance({ block }: { block: Block }) {
       <p className="m-0 text-text-muted">
         {block.origin === "user"
           ? "Your words: regenerating this document leaves this block alone."
-          : block.review.status === "reviewed"
-            ? "Reviewed by you, so agents leave it alone."
-            : "Written by an agent and not yet checked by you."}
+          : "Written by an agent."}
       </p>
     </div>
   );
@@ -219,9 +214,8 @@ function BlockMenu({
   onOpenChange?: (open: boolean) => void;
 }) {
   const actions = useActions();
-  const { documentId, perform, controller } = actions;
+  const { documentId, perform } = actions;
   const targets = isBlockType(block.type) ? turnIntoTargets(block) : [];
-  const reviewed = block.review.status === "reviewed";
   const colorable = COLOURABLE.includes(block.type);
   const order = actions.docRef.current?.blockIds ?? [];
   const { isTouch } = useView();
@@ -449,22 +443,6 @@ function BlockMenu({
               Move down
             </MenuItem>
             <MenuSeparator />
-            {block.type !== "divider" &&
-              (reviewed ? (
-                <MenuItem
-                  icon={<RotateCcw />}
-                  onSelect={() => controller.review("unverified", [block.id])}
-                >
-                  Mark as not reviewed
-                </MenuItem>
-              ) : (
-                <MenuItem
-                  icon={<CircleCheck />}
-                  onSelect={() => controller.review("reviewed", [block.id])}
-                >
-                  Mark as reviewed
-                </MenuItem>
-              ))}
             <MenuItem icon={<MessageCircleQuestion />} onSelect={() => actions.askAbout(block.id)}>
               Ask about this…
             </MenuItem>
@@ -541,7 +519,6 @@ export const BlockShell = memo(function BlockShell({
   const active = useSignal(actions.active, (id) => id === block.id);
   // A Resources entry under the pointer lights its block up, and the other way round.
   const linked = useSignal(actions.hovered, (id) => id === block.id);
-  const unverified = block.review.status === "unverified" && block.type !== "divider";
   const byAgent = block.provenance.lastEditedBy.type === "agent";
   const loose = looseFlags(block.flags ?? [], [
     isBlockType(block.type) ? blockPlainText(block) : "",
@@ -553,15 +530,7 @@ export const BlockShell = memo(function BlockShell({
     block.citations.length > 0 ||
     (block.references?.length ?? 0) > 0 ||
     block.generalKnowledge ||
-    loose.length > 0 ||
-    unverified;
-  /** The footer is there only for the "Unverified" mark: with review hidden it must leave no gap. */
-  const footerOnlyReview =
-    unverified &&
-    block.citations.length === 0 &&
-    (block.references?.length ?? 0) === 0 &&
-    !block.generalKnowledge &&
-    loose.length === 0;
+    loose.length > 0;
 
   const addAfter = (anchor: DOMRect | null) => actions.openInsertMenu(block.id, false, anchor);
 
@@ -570,7 +539,6 @@ export const BlockShell = memo(function BlockShell({
       data-block-id={block.id}
       data-testid="block"
       data-type={block.type}
-      data-review={block.review.status}
       data-active={active ? "true" : undefined}
       data-linked={linked ? "true" : undefined}
       className={cn(
@@ -603,14 +571,10 @@ export const BlockShell = memo(function BlockShell({
           <button
             type="button"
             data-testid="provenance"
-            aria-label={`${unverified ? "Not yet reviewed. " : ""}Last edited by ${actorName(block.provenance.lastEditedBy)}`}
+            aria-label={`Last edited by ${actorName(block.provenance.lastEditedBy)}`}
             className={cn(
               "absolute top-1 bottom-1 -left-3 w-1 rounded-pill after:absolute after:-inset-x-1.5 after:inset-y-0 after:content-[''] md:-left-4",
-              unverified
-                ? "review-bar bg-warning-solid"
-                : byAgent
-                  ? "bg-hue-purple-solid/25"
-                  : "bg-transparent hover:bg-hue-green-solid/30",
+              byAgent ? "bg-hue-purple-solid/25" : "bg-transparent hover:bg-hue-green-solid/30",
             )}
           />
         }
@@ -758,34 +722,11 @@ export const BlockShell = memo(function BlockShell({
       </div>
 
       {showFooter && (
-        <div
-          className={cn(
-            "mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-label",
-            footerOnlyReview && "review-mark",
-          )}
-        >
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-label">
           <SourcesRow block={block} />
           <OutsideRefsRow block={block} />
           {block.generalKnowledge && <GeneralKnowledgeTag />}
           {loose.length > 0 && <FlagIndicator flags={loose} />}
-          {unverified && (
-            <span
-              className="review-mark ml-auto inline-flex items-center gap-1 rounded-pill border border-warning-border bg-warning-soft py-0.5 pr-0.5 pl-2.5 text-caption font-medium text-warning"
-              data-testid="unverified-badge"
-            >
-              <TriangleAlert aria-hidden className="size-3.5" />
-              Unverified
-              <button
-                type="button"
-                data-testid="mark-reviewed"
-                onClick={() => actions.controller.review("reviewed", [block.id])}
-                className="relative ml-1 inline-flex h-6 items-center gap-1 rounded-pill bg-surface px-2 font-semibold text-text shadow-card transition-colors duration-(--duration-instant) hover:bg-success-soft hover:text-success after:absolute after:-inset-2.5 after:content-['']"
-              >
-                <Check aria-hidden className="size-3.5" />
-                Mark reviewed
-              </button>
-            </span>
-          )}
         </div>
       )}
     </div>

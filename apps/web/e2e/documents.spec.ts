@@ -77,8 +77,6 @@ test("reads the guide: every kind of block is there", async ({ page }) => {
   await expect(page.getByTestId("drug-dosingNotes")).toContainText("25–50 mg");
   await expect(page.getByText("Not from your notes").first()).toBeVisible();
   await expect(page.getByTestId("references")).toBeAttached();
-  const count = Number(await page.getByTestId("unverified-number").textContent());
-  expect(count).toBeGreaterThan(5);
   // The comparison table scrolls sideways on a phone, with the drug column pinned.
   const scroll = page.getByTestId("comparison-scroll");
   const overflow = await scroll.evaluate((el) => el.scrollWidth > el.clientWidth);
@@ -353,18 +351,6 @@ test("reorders blocks (drag on a computer, move down on touch)", async ({ page }
   expect(after).toContain(firstId);
 });
 
-test("marks a block reviewed and the count drops", async ({ page }) => {
-  await open(page);
-  const count = Number(await page.getByTestId("unverified-number").textContent());
-  await page.getByTestId("mark-reviewed").first().click();
-  await expect(page.getByTestId("unverified-number")).toHaveText(String(count - 1));
-  await saved(page);
-  await page.getByTestId("unverified-count").click();
-  await page.getByTestId("mark-all-reviewed").click();
-  await expect(page.getByTestId("all-reviewed")).toBeVisible();
-  await expect(page.getByTestId("unverified-count")).toHaveCount(0);
-});
-
 test("uses the outline to jump to a section", async ({ page }, info) => {
   await open(page);
   if (!isComputer(info.project.name)) await page.getByTestId("outline-button").click();
@@ -424,42 +410,16 @@ test("raises a request on a block", async ({ page }, info) => {
 test("rolls back a failed edit and offers retry", async ({ page }) => {
   await open(page, "&fail=1");
   await edit(page);
-  const count = Number(await page.getByTestId("unverified-number").textContent());
-  await page.getByTestId("mark-reviewed").first().click();
+  const para = block(page, "paragraph");
+  await para.getByTestId("field-main").click({ position: { x: 20, y: 10 } });
+  await expect(para.getByTestId("editor-main")).toBeFocused();
+  await toEnd(page);
+  await page.keyboard.type(" Remember this");
+  // Leaving the editor commits the typing; the save fails and the words come back out.
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "failed");
-  await expect(page.getByTestId("unverified-number")).toHaveText(String(count));
+  await expect(para).not.toContainText("Remember this");
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
-});
-
-test("hide review takes every review mark out of sight, and the eye brings them back", async ({
-  page,
-}) => {
-  await open(page);
-  const count = page.getByTestId("unverified-count");
-  const badges = page.getByTestId("unverified-badge");
-  await expect(count).toBeVisible();
-  await expect(page.getByTestId("review-summary")).toBeVisible();
-  await expect(badges.first()).toBeVisible();
-  const waiting = (await page.getByTestId("unverified-number").textContent()) ?? "";
-
-  await page.getByTestId("review-hide").click();
-  await expect(count).toHaveCount(0);
-  await expect(page.getByTestId("review-summary")).toBeHidden();
-  await expect(badges.first()).toBeHidden();
-  // Nothing was marked reviewed: the button that brings review back still says how many wait.
-  const show = page.getByTestId("review-show");
-  await expect(show).toHaveAccessibleName(`Show review (${waiting} to review)`);
-
-  // The choice is kept in this browser.
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Beta blockers", level: 1 })).toBeVisible();
-  await expect(page.getByTestId("review-show")).toBeVisible();
-  await expect(page.getByTestId("review-summary")).toBeHidden();
-
-  await page.getByTestId("review-show").click();
-  await expect(page.getByTestId("unverified-number")).toHaveText(waiting);
-  await expect(page.getByTestId("review-summary")).toBeVisible();
-  await expect(badges.first()).toBeVisible();
 });
 
 // ---- The View button: table density and page width ------------------------------------------------

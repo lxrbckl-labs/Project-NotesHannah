@@ -39,13 +39,12 @@ function renderConcept(key: string, s = setup()) {
 }
 
 describe("ConceptView", () => {
-  it("shows a drug's names, name check and review state discreetly", async () => {
+  it("shows a drug's names and name check discreetly", async () => {
     renderConcept("metoprolol");
     expect(await screen.findByTestId("concept-name")).toHaveTextContent("Metoprolol");
     expect(screen.getByText("Also called metoprolol tartrate")).toBeInTheDocument();
     expect(screen.getByTestId("brand-name")).toHaveTextContent("Lopressor");
     expect(screen.getByTestId("name-check")).toHaveAttribute("data-status", "matched");
-    expect(screen.getByText("Reviewed by you")).toBeInTheDocument();
   });
 
   it("offers a suggestion for a misspelt name and an unchecked drug quietly", async () => {
@@ -91,16 +90,13 @@ describe("ConceptView", () => {
     expect(s.onOpenConcept).toHaveBeenCalledWith(id("cough"));
   });
 
-  it("labels general knowledge and marks a concept reviewed", async () => {
-    const s = renderConcept("lisinopril");
-    const user = userEvent.setup();
+  it("labels general knowledge", async () => {
+    renderConcept("lisinopril");
     expect(
       await screen.findByText("Not from your notes", { selector: "span" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Unverified")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Mark reviewed/ }));
-    expect(await screen.findByText("Reviewed by you")).toBeInTheDocument();
-    expect(s.store).toBeDefined();
+    expect(screen.queryByText(/reviewed/i)).toBeNull();
+    expect(screen.queryByText(/unverified/i)).toBeNull();
   });
 
   it("opens where a concept appears: notes, questions and sources", async () => {

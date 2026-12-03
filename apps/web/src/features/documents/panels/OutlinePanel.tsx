@@ -4,8 +4,6 @@ export interface OutlineItem {
   id: string;
   level: 1 | 2 | 3;
   text: string;
-  /** Unverified blocks in this section. */
-  unverified: number;
 }
 
 /** The document's headings as a navigable outline (D13), the current section highlighted. */
@@ -53,15 +51,6 @@ export function OutlinePanel({
                   )}
                 />
                 <span className="min-w-0 flex-1 truncate">{item.text || "Untitled section"}</span>
-                {item.unverified > 0 && (
-                  <span
-                    className="review-mark rounded-pill border border-warning-border bg-warning-soft px-1.5 text-caption font-semibold text-warning tabular-nums"
-                    title={`${item.unverified} to review`}
-                  >
-                    <span className="sr-only">, to review: </span>
-                    {item.unverified}
-                  </span>
-                )}
               </button>
             </li>
           );

@@ -311,7 +311,6 @@ function ConceptRows({ items, q }: { items: ConceptSearchResult[]; q: string }) 
               {c.name}
             </ConceptLink>
             <MatchReason matched={c.matched} q={q} className="-mt-1 pb-1" />
-            {c.reviewStatus === "unverified" ? <span className="sr-only">Unverified</span> : null}
           </span>
           <TypeBadge type={c.type} />
         </Card>

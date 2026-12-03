@@ -181,12 +181,11 @@ describe("HTTP store", () => {
     });
   });
 
-  it("posts filters, comparisons, reviews, merges and requests to their routes", async () => {
+  it("posts filters, comparisons, merges and requests to their routes", async () => {
     const concept = CONCEPTS[0];
     const { http, calls } = fakeHttp((_m, path) => {
       if (path === "/concepts/query") return { items: [], truncated: false };
       if (path === "/concepts/compare") return { columns: [], rows: [] };
-      if (path.endsWith("/review")) return { concept };
       if (path.endsWith("/merge"))
         return { concept, mergedId: id("atenolol"), relationsMoved: 1, relationsDropped: 0 };
       return { request: { ...mock.requests[0] } };
@@ -204,17 +203,14 @@ describe("HTTP store", () => {
       attributes: ["brand_names"],
       includeClass: false,
     });
-    await store.review(id("bb"), "reviewed");
     await store.merge(id("metoprolol"), id("metoprololS"));
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
       "POST /concepts/query",
       "POST /concepts/compare",
-      `POST /concepts/${id("bb")}/review`,
       `POST /concepts/${id("metoprolol")}/merge`,
     ]);
     expect(calls[0]?.body).toEqual(filter);
-    expect(calls[2]?.body).toEqual({ status: "reviewed" });
-    expect(calls[3]?.body).toEqual({ mergeId: id("metoprololS") });
+    expect(calls[2]?.body).toEqual({ mergeId: id("metoprololS") });
   });
 
   it("creates a request with POST /requests and reads brand pairs", async () => {

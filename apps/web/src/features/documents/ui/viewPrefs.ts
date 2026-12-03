@@ -5,7 +5,7 @@
  * - Page: how wide the page is. Normal is the reading width; Wide uses the whole content area; Full
  *   screen also hides the app around the document. Full screen is never remembered: a reload comes
  *   back to Normal or Wide, whichever she chose last.
- * Like "hide review", each setting is a data attribute on <html> and documents.css does the work.
+ * Each setting is a data attribute on <html> and documents.css does the work.
  */
 
 export type TableDensity = "comfortable" | "compact" | "dense";

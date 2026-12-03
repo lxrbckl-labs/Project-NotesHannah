@@ -126,7 +126,7 @@ export const SHOWCASE: Showcase[] = [
   },
   {
     title: "Your work is protected",
-    what: "A block you wrote or edited, a block you marked as reviewed, and a canvas card you pinned are not overwritten by an assistant. The one exception is when you ask it, in a request, to change that exact thing.",
+    what: "A block you wrote or edited and a canvas card you pinned are not overwritten by an assistant. The one exception is when you ask it, in a request, to change that exact thing.",
     why: "You can let an assistant loose on a course and know your own notes will still be there afterward.",
   },
   {
@@ -271,7 +271,7 @@ export const SECTIONS: GuideSection[] = [
       },
       {
         kind: "p",
-        text: "You are never asked to trust it blindly. Everything it writes points to the exact page it came from, and stays marked **to review** until you check it and mark it reviewed.",
+        text: "You are never asked to trust it blindly. Everything it writes points to the exact page it came from, so you can check it against your own slides and notes.",
       },
       { kind: "h3", text: "An example: three finals in ten days" },
       {
@@ -282,7 +282,7 @@ export const SECTIONS: GuideSection[] = [
         kind: "list",
         items: [
           "**Divide.** Add each final as an exam, with its date and the lectures or folders it covers. The home screen now shows three countdowns and how many practice questions you have worked through for each.",
-          "**Delegate.** Leave requests where the need is. On the Pharmacology II course: “write a cumulative study guide for the final”. On a lecture: “make 20 questions on this”. On a single block: “explain this more simply” or “this is wrong”. Different assistants can work on different courses at the same time, and your reviewed blocks and pinned canvas cards stay as they are.",
+          "**Delegate.** Leave requests where the need is. On the Pharmacology II course: “write a cumulative study guide for the final”. On a lecture: “make 20 questions on this”. On a single block: “explain this more simply” or “this is wrong”. Different assistants can work on different courses at the same time, and your own blocks and pinned canvas cards stay as they are.",
           "**Conquer.** Practice one exam at a time. Work through the missed questions notebook, run the flashcards, drill brand and generic names, and use the canvas step-through the night before.",
         ],
       },
@@ -333,7 +333,7 @@ export const SECTIONS: GuideSection[] = [
         items: [
           "Two weeks out: upload anything missing, check the Inbox is empty, and add every exam with its date and coverage.",
           "Leave requests for what you need written, such as a cumulative guide for each course and questions on the lectures you find hardest. Run an assistant session so they are answered.",
-          "Read what came back. Tap the source chips on anything that seems odd, fix or flag what is wrong, and mark blocks reviewed as you go.",
+          "Read what came back. Tap the source chips on anything that seems odd, and fix or flag what is wrong.",
           "Each day, start a practice session limited to the next exam. Clear the missed questions notebook before you stop.",
           "Do the flashcards that are due, and a few minutes of the brand and generic drill.",
           "The night before, step through the canvas for that exam’s main lectures. Stop there and sleep.",
@@ -443,11 +443,6 @@ export const SECTIONS: GuideSection[] = [
       {
         kind: "p",
         text: "A block marked **Not from your notes** was written from general knowledge, not from your slides. Treat it as a suggestion and check it.",
-      },
-      { kind: "h3", text: "To review marks" },
-      {
-        kind: "p",
-        text: "Anything an assistant wrote is marked as not yet reviewed. When you have read a block and are happy with it, use Mark as reviewed from its menu. A reviewed block shows as reviewed by you, and assistants leave it alone from then on. Your own writing is reviewed from the start.",
       },
       {
         kind: "list",
@@ -693,10 +688,6 @@ export const SECTIONS: GuideSection[] = [
         ],
       },
       { kind: "figure", id: "concept" },
-      {
-        kind: "p",
-        text: "Concepts that an assistant added are marked unverified until you review them. The Concepts item in the sidebar shows how many are waiting.",
-      },
     ],
   },
   {
@@ -1005,7 +996,6 @@ export const SECTIONS: GuideSection[] = [
           "A block cannot be reused in another document.",
           "An exam covers one course.",
           "Concepts cannot be filtered by course yet.",
-          "The “to review” count in the sidebar counts concepts only, not blocks inside documents.",
           "A wide table can run past the edge of the page on a narrow screen. Scroll sideways on it if it does.",
           "On the canvas, a card dragged out of a frame stays pinned where you dropped it, and dragging a card into a frame can be unreliable on tablet and computer.",
           "On a tablet the row of Practice tabs can run off the right edge. Scroll it sideways.",

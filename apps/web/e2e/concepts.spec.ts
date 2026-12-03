@@ -73,11 +73,9 @@ test.describe("concept page", () => {
     });
   });
 
-  test("mark reviewed, and appears-in links open the right place", async ({ page }) => {
+  test("appears-in links open the right place", async ({ page }) => {
     await openDemo(page, { concept: "cough" });
-    await expect(page.getByText("Unverified")).toBeVisible();
-    await page.getByRole("button", { name: /Mark reviewed/ }).click();
-    await expect(page.getByText("Reviewed by you")).toBeVisible();
+    await expect(page.getByTestId("concept-name")).toBeVisible();
     await page.getByTestId("mention").first().click();
     await page.getByTestId("question-link").first().click();
     const kinds = (await opened(page)).map((o) => o.kind);

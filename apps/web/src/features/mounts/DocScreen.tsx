@@ -21,7 +21,6 @@ const CanvasScreen = lazy(() => import("./CanvasScreen"));
 interface LightDocument {
   document: { id: string; title: string; kind: DocumentKind };
   blocks: unknown[];
-  unverifiedCount?: number;
 }
 
 const kindFor = (nodeKind: string, section: string | null): DocumentKind =>

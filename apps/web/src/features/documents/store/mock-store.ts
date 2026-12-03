@@ -10,7 +10,7 @@ import {
   type RevisionSummary,
   restoreRevision as restoreSnapshot,
 } from "@notes/schema";
-import { applyCalls, applyReview, type OperationCall, OperationError } from "../model/ops";
+import { applyCalls, type OperationCall, OperationError } from "../model/ops";
 import { guideDocument, guideRevisions, HER, largeDocument } from "./fixture";
 import { MockNotes } from "./mock-notes";
 import { findPage, MOCK_FILES, pageImage, regionForQuote } from "./mock-pages";
@@ -161,23 +161,6 @@ export class MockDocumentStore implements DocumentStore {
       if (error instanceof OperationError) throw new StoreError(error.message, error.code, 400);
       throw error;
     }
-  }
-
-  async setReview(
-    documentId: string,
-    input: { status: "reviewed" | "unverified"; blockIds?: string[]; expectedRevision?: number },
-  ) {
-    await this.wait();
-    const doc = this.get(documentId);
-    this.checkWrite(doc, input.expectedRevision);
-    const { doc: next, changed } = applyReview(doc, input.status, input.blockIds);
-    if (changed.length === 0) return { revision: doc.revision, changed };
-    const verb = input.status === "reviewed" ? "Reviewed" : "Marked unverified:";
-    const saved = this.commit(
-      next,
-      `${verb} ${changed.length} block${changed.length === 1 ? "" : "s"}`,
-    );
-    return { revision: saved.revision, changed };
   }
 
   async listReferences(documentId: string): Promise<ReferenceWithStatus[]> {

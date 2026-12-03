@@ -384,16 +384,6 @@ img.ProseMirror-separator {
   -webkit-user-select: text;
 }
 
-/* "Hide review" (DocumentView): while it is on, nothing about review shows, anywhere a document draws: the
-   banner under the title, the "Unverified" marks on blocks, the counts in the outline, and the orange bar in
-   the margin of an unreviewed block (which keeps its "who wrote this" button, without the colour). */
-[data-review="off"] .review-mark {
-  display: none !important;
-}
-[data-review="off"] .review-bar {
-  background-color: transparent !important;
-}
-
 /* The View button (ui/ViewMenu.tsx, ui/viewPrefs.ts): table density and page width, as attributes on <html>
    while a document is open. Screen only: printing always uses the normal layout. */
 @media screen {

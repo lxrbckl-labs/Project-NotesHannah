@@ -501,12 +501,7 @@ function Sidebar() {
         >
           Inbox
         </NavItem>
-        <NavItem
-          to="/concepts"
-          icon={<Lightbulb size={18} aria-hidden />}
-          hotkey="go.concepts"
-          extra={<NavBadge count={badges.review} label="concepts to review" tone="warning" />}
-        >
+        <NavItem to="/concepts" icon={<Lightbulb size={18} aria-hidden />} hotkey="go.concepts">
           Concepts
         </NavItem>
         <NavItem

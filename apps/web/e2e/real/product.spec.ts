@@ -36,7 +36,8 @@ test("she opens the lecture and reads the agent's guide, with its trust signals"
   );
   await openLecture(page);
   await expect(block(page, "paragraph")).toContainText("Beta blockers reduce heart rate");
-  await expect(page.getByTestId("unverified-number")).toBeVisible();
+  await expect(block(page, "paragraph").getByTestId("cite-chip").first()).toBeVisible();
+  await expect(block(page, "paragraph").getByTestId("provenance")).toBeAttached();
   // the page and canvas switch lives in the header
   await expect(page.getByRole("tab", { name: "Page" })).toHaveAttribute("aria-selected", "true");
 });
@@ -74,27 +75,6 @@ test("she edits a block and the server keeps it", async ({ page }, info) => {
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
   await page.reload();
   await expect(block(page, "paragraph")).toContainText(`start low (${info.project.name})`);
-});
-
-test("she marks a block reviewed, and it is hers on the server", async ({ page }) => {
-  await signInReal(page);
-  test.skip(!(await converterOnline(page)), "Docker is not running: no study guide.");
-  await openLecture(page);
-  // The count other tests and the other two projects leave behind is not fixed (one database, run
-  // in turn), so read it here and compare against that.
-  const saved = page.getByTestId("save-status");
-  await expect(saved).toHaveAttribute("data-status", "saved");
-  const before = Number(await page.getByTestId("unverified-number").textContent());
-  await page.getByTestId("mark-reviewed").first().click();
-  // The page shows the new count at once, before the server has it. A reload at that moment would
-  // cancel the write and bring the old count back (the flake: 8 where 7 was expected), so wait
-  // for the save to land first.
-  await expect(page.getByTestId("unverified-number")).toHaveText(String(before - 1), {
-    timeout: 15_000,
-  });
-  await expect(saved).toHaveAttribute("data-status", "saved");
-  await page.reload();
-  await expect(page.getByTestId("unverified-number")).toHaveText(String(before - 1));
 });
 
 test("the canvas shows the same document, and switching back keeps it", async ({ page }) => {

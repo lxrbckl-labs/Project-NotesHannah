@@ -13,7 +13,6 @@ import type {
   FilterResult,
   GraphResult,
   RelationType,
-  ReviewStatus,
   StudyRequest,
 } from "@notes/schema";
 import type { PassageHit } from "../search/rows";
@@ -69,7 +68,6 @@ export interface ConceptsStore {
   query(filter: ConceptFilter): Promise<FilterResult>;
   compare(input: ComparisonInput): Promise<ComparisonResult>;
   brandGeneric(options?: { classId?: string; limit?: number }): Promise<BrandGenericPair[]>;
-  review(id: string, status: ReviewStatus): Promise<Concept>;
   merge(keepId: string, mergeId: string): Promise<{ concept: Concept; mergedId: string }>;
   /** Leaves a request (the composer's `submit`). */
   createRequest(input: CreateRequestInput): Promise<StudyRequest>;

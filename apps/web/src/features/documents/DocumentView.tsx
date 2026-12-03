@@ -3,21 +3,15 @@ import {
   type BlockType,
   type CitationStatus,
   citationKey,
-  countUnverified,
   isBlockType,
   newId,
   richTextToPlain,
 } from "@notes/schema";
 import type { Editor } from "@tiptap/core";
 import {
-  ArrowDown,
   BookOpen,
-  Check,
-  CircleCheckBig,
   CloudAlert,
   CloudCheck,
-  Eye,
-  EyeOff,
   History,
   ListTree,
   LoaderCircle,
@@ -27,7 +21,6 @@ import {
   Pencil,
   Plus,
   Redo2,
-  TriangleAlert,
   Undo2,
 } from "lucide-react";
 import {
@@ -44,7 +37,6 @@ import { Sheet } from "../../components/ui/sheet";
 import { useToast } from "../../components/ui/toast";
 import { HotkeyTooltip, Tooltip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
-import { readFlag, writeFlag } from "../../lib/storage";
 import { useHotkey, useHotkeyAria } from "../hotkeys";
 import { openOverlay } from "../hotkeys/dispatch";
 import { BlockShell } from "./blocks/BlockShell";
@@ -184,7 +176,7 @@ function DocumentScreen({
   >(() => new Map());
   const [citation, setCitation] = useState<number | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  // The View button: table density and page width (Normal, Wide, Full screen), kept like "hide review".
+  // The View button: table density and page width (Normal, Wide, Full screen), kept in this browser.
   const readerView = useReaderView({ phone: layout === "phone", documentId });
   // The sidebars (P5) and, on a phone, the sheet that stands in for them. Full screen puts them away
   // until she asks for a panel again (ui/ViewMenu.tsx, awayDock); her arrangement is left as it was.
@@ -583,10 +575,7 @@ function DocumentScreen({
           id: block.id,
           level: block.content.level,
           text: richTextToPlain(block.content.text),
-          unverified: block.review.status === "unverified" ? 1 : 0,
         });
-      else if (items.length > 0 && block.review.status === "unverified" && block.type !== "divider")
-        (items[items.length - 1] as OutlineItem).unverified += 1;
     }
     return items;
   }, [doc]);
@@ -641,46 +630,6 @@ function DocumentScreen({
     else dock.reveal(id);
   };
 
-  const unverified = doc ? countUnverified(doc.blocks) : 0;
-  // "Hide review": the count, the banner and every "Unverified" mark go out of sight, in every document, until
-  // she shows them again. Kept in this browser. Nothing about the blocks changes: they stay unreviewed.
-  const [reviewHidden, setReviewHidden] = useState(() => readFlag(REVIEW_HIDDEN_KEY, false));
-  const toggleReview = () =>
-    setReviewHidden((hidden) => {
-      writeFlag(REVIEW_HIDDEN_KEY, !hidden);
-      return !hidden;
-    });
-  // On the page's root, so the marks inside panels and sheets (drawn outside this tree) follow too; the
-  // rules are in documents.css.
-  useEffect(() => {
-    if (!reviewHidden) return;
-    document.documentElement.dataset.review = "off";
-    return () => {
-      delete document.documentElement.dataset.review;
-    };
-  }, [reviewHidden]);
-  const nextUnverified = () => {
-    if (!doc || !scroller.current) return;
-    const top = scroller.current.getBoundingClientRect().top + 90;
-    const ids = doc.blocks
-      .filter((b) => b.type !== "divider" && b.review.status === "unverified")
-      .map((b) => b.id);
-    const after = ids.find((id) => {
-      const el = scroller.current?.querySelector(`[data-block-id="${id}"]`);
-      return el ? el.getBoundingClientRect().top > top + 4 : false;
-    });
-    const target = after ?? ids[0];
-    if (target) scrollToBlock(target);
-  };
-
-  const markAll = () => {
-    controller.review("reviewed");
-    toast.success(`Marked ${unverified} block${unverified === 1 ? "" : "s"} as reviewed.`, {
-      label: "Undo",
-      run: () => controller.undo(),
-    });
-  };
-
   // Keyboard shortcuts on a computer.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -701,18 +650,9 @@ function DocumentScreen({
       } else if (mod && event.key.toLowerCase() === "y") {
         event.preventDefault();
         controller.redo();
-      } else if (event.altKey && event.code === "ArrowDown") {
-        event.preventDefault();
-        nextUnverified();
       } else if (event.altKey && event.code === "KeyO") {
         event.preventDefault();
         togglePanel("outline");
-      } else if (mod && event.shiftKey && event.key === "Enter") {
-        const id = signals.active.get();
-        if (id) {
-          event.preventDefault();
-          controller.review("reviewed", [id]);
-        }
       } else if (event.key === "Escape") {
         // Escape leaves full screen, unless it is closing a menu or a dialog (which takes it first).
         if (readerView.full && !event.defaultPrevented && !openOverlay()) readerView.exitFull();
@@ -892,10 +832,6 @@ function DocumentScreen({
               blocks={doc.blocks}
               formatting={editing && layout !== "phone"}
               touch={isTouch}
-              unverified={unverified}
-              onNext={nextUnverified}
-              reviewHidden={reviewHidden}
-              onToggleReview={toggleReview}
               onOutline={() => togglePanel("outline")}
               outlineOpen={
                 layout === "phone" ? sheet.open && sheet.tab === "outline" : dock.visible("outline")
@@ -956,11 +892,6 @@ function DocumentScreen({
                           <SaveStatus state={state} controller={controller} />
                         </span>
                       </p>
-                      <ReviewSummary
-                        unverified={unverified}
-                        onNext={nextUnverified}
-                        onMarkAll={markAll}
-                      />
                     </header>
                     <div data-testid="blocks">
                       {doc.blocks.map((block, index) => (
@@ -1131,54 +1062,6 @@ function ResizeHandle({ width, setWidth }: { width: number; setWidth: (w: number
   );
 }
 
-/** This browser's "hide review" choice (lib/storage). */
-const REVIEW_HIDDEN_KEY = "notes-review-hidden";
-
-function ReviewSummary({
-  unverified,
-  onNext,
-  onMarkAll,
-}: {
-  unverified: number;
-  onNext: () => void;
-  onMarkAll: () => void;
-}) {
-  if (unverified === 0) {
-    return (
-      <p
-        className="review-mark mt-4 mb-0 inline-flex items-center gap-2 rounded-pill border border-success-border bg-success-soft px-3 py-1 text-label font-medium text-success"
-        data-testid="all-reviewed"
-      >
-        <CircleCheckBig aria-hidden className="size-4" /> Everything here is reviewed
-      </p>
-    );
-  }
-  return (
-    <div className="review-mark @container mt-5">
-      <div
-        className="flex flex-col gap-3 rounded-card border border-warning-border bg-warning-soft px-4 py-3 @[34rem]:flex-row @[34rem]:items-center"
-        data-testid="review-summary"
-      >
-        <TriangleAlert aria-hidden className="hidden size-5 shrink-0 text-warning @[34rem]:block" />
-        <p className="m-0 flex-1 text-ui leading-snug text-warning">
-          <strong className="font-semibold">
-            {unverified} block{unverified === 1 ? "" : "s"} to review.
-          </strong>{" "}
-          An agent wrote {unverified === 1 ? "it" : "them"}; check against your sources.
-        </p>
-        <div className="flex gap-2">
-          <Button size="sm" variant="secondary" onClick={onNext}>
-            <ArrowDown aria-hidden className="size-3.5" /> Next
-          </Button>
-          <Button size="sm" variant="secondary" onClick={onMarkAll} data-testid="mark-all-reviewed">
-            <Check aria-hidden className="size-3.5" /> Mark all reviewed
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** Reload after a conflict, or send the failed changes again. */
 const recover = (state: DocumentController["state"], controller: DocumentController) =>
   state.conflict ? void controller.load() : controller.retry();
@@ -1300,10 +1183,6 @@ function TopBar({
   blocks,
   formatting,
   touch,
-  unverified,
-  onNext,
-  reviewHidden,
-  onToggleReview,
   onOutline,
   outlineOpen,
   onNotes,
@@ -1324,11 +1203,6 @@ function TopBar({
   /** The formatting tools share the bar: editing, from tablet width up. */
   formatting: boolean;
   touch: boolean;
-  unverified: number;
-  onNext: () => void;
-  /** She chose to hide everything about review. */
-  reviewHidden: boolean;
-  onToggleReview: () => void;
   onOutline: () => void;
   outlineOpen: boolean;
   onNotes: () => void;
@@ -1346,18 +1220,8 @@ function TopBar({
   // Everything that changes what the bar holds, besides its width: the fit starts over with it.
   const { fold, wordlessModes } = useBarFold(
     row,
-    [
-      formatting,
-      saveAlert,
-      view.full,
-      unverified > 0,
-      reviewHidden,
-      String(unverified).length,
-      Boolean(dock),
-    ].join(),
+    [formatting, saveAlert, view.full, Boolean(dock)].join(),
   );
-  // The words of "9 to review" go on a phone, and in the bar short of room.
-  const tight = compact || fold >= FOLD.reviewWords;
   const modeWords = !compact && !wordlessModes;
   // Full screen in one press; short of room while editing it waits in "More".
   const fullScreenFolded = !compact && formatting && fold >= FOLD.fullScreen;
@@ -1408,7 +1272,7 @@ function TopBar({
       {/* One bar for everything: every control the same height (44px on touch, 32px on a computer)
           and the same corners, grouped by what it does with a thin line between the groups. While
           editing (from tablet width) the formatting tools fill it from the left; on the right, always
-          in the same place, review, the side panels and the view, history, and Read and Edit. */}
+          in the same place, the side panels and the view, history, and Read and Edit. */}
       <div
         role="toolbar"
         aria-label="Document"
@@ -1429,51 +1293,6 @@ function TopBar({
               away={fullScreenFolded ? [fullScreenAction] : []}
             />
             <BarLine />
-          </>
-        )}
-        {unverified > 0 && (
-          <>
-            {reviewHidden ? (
-              // Hidden: one quiet button brings review back. It still says how many are waiting.
-              <IconButton
-                variant="bare"
-                size="sm"
-                label={`Show review (${unverified} to review)`}
-                onClick={onToggleReview}
-                data-testid="review-show"
-              >
-                <Eye className="size-[18px]" />
-              </IconButton>
-            ) : (
-              // Two segments in one pill: the count (jumps to the next one) and "hide".
-              <div className="inline-flex items-stretch overflow-hidden rounded-control bg-warning-soft text-warning">
-                <button
-                  type="button"
-                  onClick={onNext}
-                  data-testid="unverified-count"
-                  aria-label={`${unverified} unverified: jump to the next`}
-                  className="inline-flex min-h-11 items-center gap-1.5 px-2.5 text-label font-semibold tabular-nums transition-colors duration-(--duration-instant) hover:brightness-95 xl:min-h-8"
-                >
-                  <TriangleAlert aria-hidden className="size-3.5" />
-                  <span data-testid="unverified-number">{unverified}</span>
-                  <span className={cn(tight && "sr-only")}>to review</span>
-                  {/* On a phone the arrow goes: the bar holds six controls at 375 wide. */}
-                  <ArrowDown aria-hidden className={cn("size-3.5", tight && "hidden")} />
-                </button>
-                <Tooltip content="Hide review" side="bottom">
-                  <button
-                    type="button"
-                    onClick={onToggleReview}
-                    data-testid="review-hide"
-                    aria-label="Hide review"
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center border-l border-warning-border px-2 transition-colors duration-(--duration-instant) hover:brightness-95 xl:min-h-8 xl:min-w-8"
-                  >
-                    <EyeOff aria-hidden className="size-3.5" />
-                  </button>
-                </Tooltip>
-              </div>
-            )}
-            <BarLine tight={compact} />
           </>
         )}
         <IconButton

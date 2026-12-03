@@ -446,12 +446,6 @@ export function createMockConceptsStore(options: MockConceptsOptions = {}): Mock
         const members = new Set(membersOf(o.classId));
         return all.filter((p) => members.has(p.conceptId)).slice(0, o.limit ?? 200);
       }),
-    review: (id, status) =>
-      guard("review", [id, status], () => {
-        const c = get(id);
-        c.reviewStatus = status;
-        return c;
-      }),
     merge: (keepId, mergeId) =>
       guard("merge", [keepId, mergeId], () => {
         const keep = get(keepId);
