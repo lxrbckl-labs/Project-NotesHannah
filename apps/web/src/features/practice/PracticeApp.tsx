@@ -150,7 +150,7 @@ export function PracticeApp({
 
   return (
     <div
-      className={`pr-root mx-auto w-full max-w-5xl px-4 pb-16 pt-5 md:px-8 md:pt-8 ${className}`}
+      className={`pr-root mx-auto w-full max-w-6xl px-4 pb-16 pt-5 md:px-8 md:pt-8 ${className}`}
       data-testid="practice-app"
     >
       {!results && (
