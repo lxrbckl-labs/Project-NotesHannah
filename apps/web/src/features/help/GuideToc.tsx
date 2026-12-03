@@ -3,6 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import { QUICK_REFERENCE_ID, QUICK_REFERENCE_TITLE, SHOWCASE_TITLE } from "./content";
 import { ANCHORS, OUTLINE, SHOWCASE_ID } from "./outline";
+import { useActiveSection } from "./useActiveSection";
+
+const ANCHOR_IDS = ANCHORS.map((a) => a.id);
 
 function Item({
   id,
@@ -133,18 +136,121 @@ function List({ active, onPick }: { active?: string | undefined; onPick?: () => 
   );
 }
 
-/** Beside the guide on a computer: sticky, grouped by part, following the reader. */
-export function GuideTocWide({ active }: { active?: string | undefined }) {
+/** A row of the right sidebar's list, in the style of the Settings sidebar: a bar and bold for the current one. */
+function SideItem({
+  id,
+  title,
+  number,
+  active,
+}: {
+  id: string;
+  title: string;
+  number?: number | undefined;
+  active: boolean;
+}) {
   return (
-    <nav
-      aria-label="On this page, side list"
-      className="guide-toc-wide sticky top-6 hidden max-h-[calc(100dvh-3rem)] self-start overflow-y-auto rounded-card border border-border bg-surface p-3 shadow-card xl:block"
+    <li>
+      <a
+        href={`#${id}`}
+        aria-current={active ? "location" : undefined}
+        className={cn(
+          "flex min-h-9 items-center gap-2 rounded-control px-2 py-1.5 text-ui leading-snug transition-colors duration-(--duration-instant) hover:bg-surface-muted",
+          active ? "font-semibold text-text" : "text-text-muted",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "h-4 w-0.5 shrink-0 self-center rounded-pill",
+            active ? "bg-accent" : "bg-transparent",
+          )}
+        />
+        {number ? (
+          <span className="w-5 shrink-0 text-right text-label tabular-nums opacity-80">
+            {number}
+          </span>
+        ) : null}
+        <span className="min-w-0">{title}</span>
+      </a>
+    </li>
+  );
+}
+
+/**
+ * The right sidebar on the guide: "On this page", every section grouped by part, the one she is reading
+ * marked. It is the app's own right sidebar, as on Settings (settings/SettingsContents): the same button in
+ * the header and the same key open and close it, and its inner edge drags to resize it (app/AppShell).
+ * Computer layout only; smaller screens have the bar above the guide (GuideTocNarrow).
+ */
+export function GuideContents() {
+  const active = useActiveSection(ANCHOR_IDS);
+  const nav = useRef<HTMLElement>(null);
+
+  // The list scrolls itself (never the page) to keep the current section in view.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: look again when the current section changes
+  useEffect(() => {
+    const scroller = nav.current;
+    const item = scroller?.querySelector<HTMLElement>('a[aria-current="location"]');
+    if (!scroller || !item || scroller.scrollHeight <= scroller.clientHeight) return;
+    const frame = scroller.getBoundingClientRect();
+    const row = item.getBoundingClientRect();
+    const margin = 48;
+    const delta =
+      row.top < frame.top + margin
+        ? row.top - frame.top - margin
+        : row.bottom > frame.bottom - margin
+          ? row.bottom - frame.bottom + margin
+          : 0;
+    if (delta) scroller.scrollBy?.({ top: delta, behavior: "smooth" });
+  }, [active]);
+
+  return (
+    <aside
+      data-testid="guide-contents"
+      aria-label="On this page"
+      className="flex w-full min-w-0 flex-col border-l border-border bg-surface"
     >
-      <h2 className="mb-3 px-3 pt-1 font-sans text-caption font-semibold tracking-wide text-text-muted uppercase">
-        On this page
-      </h2>
-      <List active={active} />
-    </nav>
+      {/* Its button to close it is in the app header (app/AppShell), as for Details. */}
+      <div className="flex items-center gap-2 border-b border-border p-2">
+        <h2 className="min-w-0 flex-1 px-1 font-sans text-caption font-semibold uppercase tracking-wide text-text-muted">
+          On this page
+        </h2>
+      </div>
+      <nav
+        ref={nav}
+        aria-label="On this page, side list"
+        className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-3"
+      >
+        <ul className="grid gap-0.5">
+          <SideItem id={SHOWCASE_ID} title={SHOWCASE_TITLE} active={active === SHOWCASE_ID} />
+        </ul>
+        {OUTLINE.map(({ part, sections }) => (
+          <div key={part.id}>
+            <p className="mb-1 px-2 text-caption font-semibold tracking-wide text-text-muted uppercase">
+              {part.label} · {part.title}
+            </p>
+            <ol className="grid gap-0.5">
+              {sections.map(({ section, number }) => (
+                <SideItem
+                  key={section.id}
+                  id={section.id}
+                  title={section.title}
+                  number={number}
+                  active={active === section.id}
+                />
+              ))}
+            </ol>
+          </div>
+        ))}
+        <ul className="grid gap-0.5">
+          <SideItem
+            id={QUICK_REFERENCE_ID}
+            title={QUICK_REFERENCE_TITLE}
+            active={active === QUICK_REFERENCE_ID}
+          />
+        </ul>
+      </nav>
+    </aside>
   );
 }
 

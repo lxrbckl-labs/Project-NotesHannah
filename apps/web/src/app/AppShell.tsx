@@ -19,7 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router";
 import { PillMark } from "../components/art/pills";
 import { Badge } from "../components/ui/badge";
@@ -71,6 +71,11 @@ import { SideSlide } from "./SideSlide";
 import { tabDirection } from "./tabDirection";
 import { TAB_DEFS } from "./tabs";
 import { usePageSlide } from "./usePageSlide";
+
+// The guide's contents list, loaded with the guide: its text stays out of the first download.
+const GuideContents = lazy(() =>
+  import("../features/help/GuideToc").then((m) => ({ default: m.GuideContents })),
+);
 
 const SIDEBAR_KEY = "notes-sidebar";
 const PANEL_KEY = "notes-panel";
@@ -160,7 +165,10 @@ function Shell() {
   const inLibrary = !!inLibraryPage || !!inLibraryHome;
   // On Settings the same sidebar lists the page's cards ("On this page"), since that page has grown long.
   const inSettings = !!useMatch("/settings");
-  const hasPanel = inLibrary || inSettings;
+  // The guide's contents live there too, in the same style.
+  const inGuide = !!useMatch("/help");
+  const inSections = inSettings || inGuide;
+  const hasPanel = inLibrary || inSections;
   const showPanel = layout === "computer" && panelOpen && hasPanel;
 
   // The app's own shortcuts (features/hotkeys/registry.ts). The provider leaves them off on a phone.
@@ -282,7 +290,7 @@ function Shell() {
                   <BarLine />
                   <IconButton
                     aria-label={
-                      inSettings
+                      inSections
                         ? panelOpen
                           ? "Hide sections panel"
                           : "Show sections panel"
@@ -346,13 +354,21 @@ function Shell() {
 
         <SideSlide open={showPanel} side="right" className="app-chrome">
           <div className="relative flex" style={{ width: panelWidth }}>
-            {inSettings ? <SettingsContents /> : <RightPanel nodeId={match?.params.nodeId} />}
+            {inSettings ? (
+              <SettingsContents />
+            ) : inGuide ? (
+              <Suspense fallback={null}>
+                <GuideContents />
+              </Suspense>
+            ) : (
+              <RightPanel nodeId={match?.params.nodeId} />
+            )}
             <SideResize
               side="right"
               width={panelWidth}
               initial={PANEL_WIDTH}
               onWidth={setPanelWidth}
-              label={inSettings ? "Resize the sections panel" : "Resize the details panel"}
+              label={inSections ? "Resize the sections panel" : "Resize the details panel"}
             />
           </div>
         </SideSlide>

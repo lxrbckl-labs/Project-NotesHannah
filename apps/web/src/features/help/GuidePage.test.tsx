@@ -17,6 +17,7 @@ import {
 import FIGURE_SIZES from "./figures.json";
 import { GuidePage, GuidePrintPage } from "./GuidePage";
 import { edition, PAGE_RULES } from "./GuidePrint";
+import { GuideContents } from "./GuideToc";
 import { FIGURE_NUMBER, OUTLINE_SECTIONS, SHOWCASE_ID } from "./outline";
 
 function renderAt(path: string) {
@@ -87,7 +88,7 @@ test("figures show with their number and open larger when tapped", async () => {
 });
 
 test("the side contents list links to everything, grouped by part", () => {
-  renderAt("/help");
+  render(<GuideContents />);
   const nav = screen.getByRole("navigation", { name: "On this page, side list", hidden: true });
   const hrefs = within(nav)
     .getAllByRole("link", { hidden: true })

@@ -19,7 +19,7 @@ import {
 import { Blocks } from "./GuideBlocks";
 import { GuideFigure } from "./GuideFigure";
 import { AppMark, QuickReferenceCard, ShowcaseCard } from "./GuideParts";
-import { GuideTocNarrow, GuideTocWide } from "./GuideToc";
+import { GuideTocNarrow } from "./GuideToc";
 import {
   ANCHORS,
   OUTLINE,
@@ -99,7 +99,7 @@ function Showcase() {
       >
         {SHOWCASE_TITLE}
       </h2>
-      <p className="guide-lead mt-2 max-w-prose text-body text-text-muted">{SHOWCASE_LEAD}</p>
+      <p className="guide-lead mt-2 text-body text-text-muted">{SHOWCASE_LEAD}</p>
       <ul className="guide-showcase mt-6 grid gap-3 sm:grid-cols-2 md:gap-4">
         {SHOWCASE.map((item, i) => (
           <ShowcaseCard key={item.title} item={item} index={i} featured={i === 0} />
@@ -157,9 +157,9 @@ function Section({ section, number, part }: OutlineSection) {
             </h2>
           </div>
         </div>
-        <p className="guide-lead mt-3 max-w-prose text-body text-text-muted">{section.lead}</p>
+        <p className="guide-lead mt-3 text-body text-text-muted">{section.lead}</p>
       </header>
-      <div className="gb-body flex max-w-[68ch] flex-col gap-4 text-body leading-relaxed md:text-reading md:leading-[1.7]">
+      <div className="gb-body flex flex-col gap-4 text-body leading-relaxed md:text-reading md:leading-[1.7]">
         <Blocks blocks={section.blocks} figure={(id) => <GuideFigure id={id} />} />
       </div>
     </section>
@@ -180,9 +180,7 @@ function QuickReference() {
       >
         {QUICK_REFERENCE_TITLE}
       </h2>
-      <p className="guide-lead mt-2 mb-6 max-w-prose text-body text-text-muted">
-        {QUICK_REFERENCE_LEAD}
-      </p>
+      <p className="guide-lead mt-2 mb-6 text-body text-text-muted">{QUICK_REFERENCE_LEAD}</p>
       <QuickReferenceCard />
     </section>
   );
@@ -190,17 +188,19 @@ function QuickReference() {
 
 const anchorIds = ANCHORS.map((a) => a.id);
 
-/** The guide inside the app: a header, the contents beside or above, and the parts in order. */
+/**
+ * The guide inside the app: a header and the parts in order. The contents are the app's right sidebar on a
+ * computer (GuideContents, drawn by the shell) and a bar above the guide on smaller screens.
+ */
 export function GuidePage() {
   const active = useActiveSection(anchorIds);
   return (
     <div className="guide-doc guide-app mx-auto w-full max-w-6xl px-4 pt-4 pb-16 md:px-8 md:pt-8">
       <Hero />
       <GuideTocNarrow active={active} />
-      <div className="xl:grid xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-12">
-        <GuideTocWide active={active} />
-        <article className="grid min-w-0 max-w-3xl gap-14">
-          <div className="grid max-w-prose gap-3 text-body leading-relaxed md:text-reading">
+      <div>
+        <article className="grid min-w-0 gap-14">
+          <div className="grid gap-3 text-body leading-relaxed md:text-reading">
             {INTRO.map((p) => (
               <p key={p}>{p}</p>
             ))}

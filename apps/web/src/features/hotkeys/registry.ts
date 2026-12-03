@@ -154,7 +154,7 @@ export const HOTKEYS: readonly HotkeyDef[] = [
   {
     id: "app.details",
     keys: ["]"],
-    label: "Show or hide the right sidebar (library details, settings sections)",
+    label: "Show or hide the right sidebar (library details, settings and guide sections)",
     group: "App",
     where: "everywhere",
   },
