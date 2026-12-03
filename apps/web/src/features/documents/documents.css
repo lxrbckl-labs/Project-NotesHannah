@@ -459,6 +459,11 @@ img.ProseMirror-separator {
   :is([data-doc-page="wide"], [data-doc-page="full"]) .doc-page {
     max-width: none;
   }
+  /* The text follows the sheet: without this, paragraphs keep the 68ch reading measure (styles.css) and
+     break at the same width as Normal, leaving the right side of a wide page empty. */
+  :is([data-doc-page="wide"], [data-doc-page="full"]) .doc-page .prose-reading {
+    max-width: none;
+  }
   :is([data-doc-page="wide"], [data-doc-page="full"]) .doc-drop {
     max-width: calc(100% - 3rem);
   }
