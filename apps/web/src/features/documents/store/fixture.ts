@@ -756,7 +756,7 @@ export function guideRevisions(doc: DocumentWithBlocks): Revision[] {
       number: 3,
       author: HER,
       createdAt: minutes(610),
-      summary: "Reviewed 9 blocks",
+      summary: "Checked 9 blocks against the slides",
       restoredFrom: null,
       snapshot: snapshot(
         agentOnly.map((b) => {

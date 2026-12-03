@@ -8,7 +8,6 @@ import {
   type DocumentWithBlocks,
   documentReviewStatus,
   insertIds,
-  markReviewed,
   moveIds,
   newId,
   type Problem,
@@ -183,26 +182,6 @@ export function applyCalls(
     results.push(step.result);
   }
   return { doc: current, results };
-}
-
-/** Set review status on blocks (all when `blockIds` is left out). Returns the changed IDs. */
-export function applyReview(
-  doc: DocumentWithBlocks,
-  status: "reviewed" | "unverified",
-  blockIds: readonly string[] | undefined,
-  now: string = new Date().toISOString(),
-): { doc: DocumentWithBlocks; changed: string[] } {
-  const changed: string[] = [];
-  const blocks = doc.blocks.map((block) => {
-    if (blockIds && !blockIds.includes(block.id)) return block;
-    if (block.review.status === status) return block;
-    if (status === "reviewed" && block.type === "divider") return block;
-    changed.push(block.id);
-    return status === "reviewed"
-      ? markReviewed(block, now)
-      : { ...block, review: { status: "unverified" as const, reviewedAt: null } };
-  });
-  return { doc: withBlocks(doc, blocks), changed };
 }
 
 // ---------------------------------------------------------------------------

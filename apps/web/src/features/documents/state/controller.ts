@@ -1,7 +1,6 @@
 import type { DocumentWithBlocks } from "@notes/schema";
 import {
   applyCalls,
-  applyReview,
   inverseOfAll,
   mapCallIds,
   OperationError,
@@ -13,25 +12,15 @@ import { type DocumentStore, StoreError } from "../store/types";
  * The editing session for one document: optimistic writes with rollback,
  * a save queue, client block IDs mapped to the server's, and undo/redo.
  *
- * Every change is a transaction of writer operations (or a review). It is
- * applied to what she sees at once, sent to the store in order, and on
+ * Every change is a transaction of writer operations. It is applied to what
+ * she sees at once, sent to the store in order, and on
  * failure the change (and anything queued after it, which was built on it)
  * is taken back and kept for retry.
  */
 
-export type Txn =
-  | { id: number; kind: "write"; calls: PendingCall[]; label: string }
-  | {
-      id: number;
-      kind: "review";
-      status: "reviewed" | "unverified";
-      blockIds?: string[];
-      label: string;
-    };
+export type Txn = { id: number; kind: "write"; calls: PendingCall[]; label: string };
 
-type TxnSpec =
-  | Omit<Extract<Txn, { kind: "write" }>, "id">
-  | Omit<Extract<Txn, { kind: "review" }>, "id">;
+type TxnSpec = Omit<Txn, "id">;
 
 interface UndoEntry {
   forward: TxnSpec;
@@ -132,8 +121,7 @@ export class DocumentController {
   }
 
   private applyTxn(doc: DocumentWithBlocks, txn: TxnSpec): DocumentWithBlocks {
-    if (txn.kind === "write") return applyCalls(doc, txn.calls, this.context).doc;
-    return applyReview(doc, txn.status, txn.blockIds).doc;
+    return applyCalls(doc, txn.calls, this.context).doc;
   }
 
   private fold(confirmed: DocumentWithBlocks | null, pending: Txn[]): DocumentWithBlocks | null {
@@ -210,26 +198,6 @@ export class DocumentController {
     return true;
   }
 
-  /** Mark blocks reviewed or unverified (all blocks when `blockIds` is left out). */
-  review(status: "reviewed" | "unverified", blockIds?: string[]) {
-    const doc = this.state.doc;
-    if (!doc) return;
-    const { changed } = applyReview(doc, status, blockIds);
-    if (changed.length === 0) return;
-    const label = status === "reviewed" ? "Mark reviewed" : "Mark unverified";
-    this.undoStack.push({
-      forward: { kind: "review", status, blockIds: changed, label },
-      inverse: {
-        kind: "review",
-        status: status === "reviewed" ? "unverified" : "reviewed",
-        blockIds: changed,
-        label: `Undo ${label.toLowerCase()}`,
-      },
-    });
-    this.redoStack = [];
-    this.enqueue({ kind: "review", status, ...(blockIds ? { blockIds: changed } : {}), label });
-  }
-
   undo() {
     this.flushEditors();
     const entry = this.undoStack.pop();
@@ -280,36 +248,23 @@ export class DocumentController {
         const txn = this.state.pending[0] as Txn;
         const confirmed = this.state.confirmed as DocumentWithBlocks;
         try {
-          let next: DocumentWithBlocks;
-          if (txn.kind === "write") {
-            const result = await this.store.apply(
-              this.documentId,
-              txn.calls.map((c) => mapCallIds(c.call, this.toServer)),
-              { expectedRevision: confirmed.revision },
-            );
-            txn.calls.forEach((c, i) => {
-              const r = result.results[i];
-              if (c.clientIds && r && r.operation === "insert_blocks")
-                r.blockIds.forEach((serverId, j) => {
-                  const clientId = c.clientIds?.[j];
-                  if (clientId) this.idMap.set(clientId, serverId);
-                });
-            });
-            next = {
-              ...applyCalls(confirmed, txn.calls, this.context).doc,
-              revision: result.revision,
-            };
-          } else {
-            const result = await this.store.setReview(this.documentId, {
-              status: txn.status,
-              ...(txn.blockIds ? { blockIds: txn.blockIds.map(this.toServer) } : {}),
-              expectedRevision: confirmed.revision,
-            });
-            next = {
-              ...applyReview(confirmed, txn.status, txn.blockIds).doc,
-              revision: result.revision,
-            };
-          }
+          const result = await this.store.apply(
+            this.documentId,
+            txn.calls.map((c) => mapCallIds(c.call, this.toServer)),
+            { expectedRevision: confirmed.revision },
+          );
+          txn.calls.forEach((c, i) => {
+            const r = result.results[i];
+            if (c.clientIds && r && r.operation === "insert_blocks")
+              r.blockIds.forEach((serverId, j) => {
+                const clientId = c.clientIds?.[j];
+                if (clientId) this.idMap.set(clientId, serverId);
+              });
+          });
+          const next: DocumentWithBlocks = {
+            ...applyCalls(confirmed, txn.calls, this.context).doc,
+            revision: result.revision,
+          };
           this.set({ confirmed: next, pending: this.state.pending.slice(1), conflict: false });
         } catch (error) {
           const conflict = error instanceof StoreError && error.code === "conflict";

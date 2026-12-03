@@ -178,17 +178,6 @@ export class HttpDocumentStore implements DocumentStore {
     return { revision, results };
   }
 
-  setReview(
-    documentId: string,
-    input: { status: "reviewed" | "unverified"; blockIds?: string[]; expectedRevision?: number },
-  ) {
-    return this.request<{ revision: number; changed: string[] }>(
-      "POST",
-      `/documents/${documentId}/review`,
-      input,
-    );
-  }
-
   async listReferences(documentId: string): Promise<ReferenceWithStatus[]> {
     const r = await this.request<{ items: ReferenceWithStatus[] }>(
       "GET",

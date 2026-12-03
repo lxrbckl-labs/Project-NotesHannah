@@ -35,12 +35,6 @@ export interface DocumentStore {
     options?: { expectedRevision?: number },
   ): Promise<{ revision: number; results: OperationResult[] }>;
 
-  /** Mark blocks (or, without `blockIds`, the whole document) reviewed or unverified. */
-  setReview(
-    documentId: string,
-    input: { status: "reviewed" | "unverified"; blockIds?: string[]; expectedRevision?: number },
-  ): Promise<{ revision: number; changed: string[] }>;
-
   /** The references list (K7) with each source's current status. */
   listReferences(documentId: string): Promise<ReferenceWithStatus[]>;
 

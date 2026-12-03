@@ -377,22 +377,6 @@ export const HOTKEYS: readonly HotkeyDef[] = [
     where: "document",
     selfHandled: true,
   },
-  {
-    id: "doc.nextUnverified",
-    keys: ["alt+arrowdown"],
-    label: "Jump to the next block to review",
-    group: "Document",
-    where: "document",
-    selfHandled: true,
-  },
-  {
-    id: "doc.markReviewed",
-    keys: ["mod+shift+enter"],
-    label: "Mark this block as reviewed",
-    group: "Document",
-    where: "document",
-    selfHandled: true,
-  },
 
   // ---- Source file --------------------------------------------------------------------------
   {

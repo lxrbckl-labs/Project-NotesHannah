@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /**
  * The document's one bar: in Edit mode the formatting tools share the row with the document's own
- * controls (review, panels, view, history, Read and Edit). It is checked at the widths she uses, with
+ * controls (panels, view, history, Read and Edit). It is checked at the widths she uses, with
  * the app's library sidebar (264px, stood in for by a margin on the demo page) and the document's side
  * panels open and closed: one row, as tall as in Read mode, nothing running past its edge, the Read
  * and Edit switch in the same place in both modes, and what does not fit in "More", still working.
@@ -282,7 +282,10 @@ test("the save state sits under the title; a failed save shows in the bar once t
   await expect(page.getByTestId("doc-bar").getByTestId("save-status")).toHaveCount(0);
   const heading = await box(page.getByRole("heading", { name: "Beta blockers", level: 1 }));
   expect((await box(status)).y).toBeGreaterThan(heading.y);
-  await page.getByTestId("mark-reviewed").first().click();
+  await typeInParagraph(page);
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
+  await page.keyboard.type(" Remember this");
+  await page.keyboard.press("Escape");
   await expect(status).toHaveAttribute("data-status", "failed");
   await expect(status.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(page.getByTestId("save-alert")).toHaveCount(0);

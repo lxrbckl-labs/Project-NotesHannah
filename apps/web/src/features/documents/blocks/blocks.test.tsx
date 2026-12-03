@@ -91,11 +91,6 @@ describe("block renderers", () => {
   it("renders the beta-blocker guide: trust signals, chips, flags and references", async () => {
     const guide = guideDocument();
     await show(docOf(guide.blocks));
-    const unverified = guide.blocks.filter(
-      (b) => b.type !== "divider" && b.review.status === "unverified",
-    );
-    expect(screen.getAllByTestId("unverified-badge")).toHaveLength(unverified.length);
-    expect(screen.getByTestId("unverified-number")).toHaveTextContent(String(unverified.length));
     expect(screen.getAllByText("Not from your notes").length).toBeGreaterThanOrEqual(2);
     // Inline flag on the flagged word, and the drug card's dose flag.
     expect(screen.getAllByTestId("flag-mark").map((el) => el.textContent)).toContain("bisoprolol");

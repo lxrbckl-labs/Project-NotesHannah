@@ -19,7 +19,6 @@ import { type ConceptsStore, PASSAGE_KINDS, type PassageHit } from "../types";
 
 const ConceptList = pageOf(ConceptSummary);
 const Items = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item) });
-const ConceptBody = z.object({ concept: Concept });
 const MergeBody = z.object({ concept: Concept, mergedId: z.string() });
 const RequestBody = z.object({ request: StudyRequest });
 
@@ -92,9 +91,6 @@ export function createHttpConceptsStore(http: AppHttp): ConceptsStore {
         limit: options.limit,
       });
       return parse(Items(BrandGenericPair), body).items;
-    },
-    async review(id, status) {
-      return parse(ConceptBody, await http.post(`/concepts/${id}/review`, { status })).concept;
     },
     async merge(keepId, mergeId) {
       return parse(MergeBody, await http.post(`/concepts/${keepId}/merge`, { mergeId }));

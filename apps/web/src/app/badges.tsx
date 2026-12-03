@@ -5,7 +5,7 @@ import { api, appHttp } from "../lib/api";
 import { cn } from "../lib/cn";
 import type { StatusTone } from "../lib/roles";
 
-/** Quiet numbers on the navigation: cards due, requests waiting, files in the inbox, concepts to review. Any failure is just no badge. */
+/** Quiet numbers on the navigation: cards due, requests waiting, files in the inbox. Any failure is just no badge. */
 export function useBadges() {
   const due = useQuery({
     queryKey: ["badge", "due"],
@@ -29,20 +29,7 @@ export function useBadges() {
     refetchInterval: 20_000,
     retry: false,
   });
-  // Concepts an agent added that she has not checked yet. The list endpoint returns each concept's
-  // review status, so this needs nothing new on the server; it counts the first 200, which is
-  // the page size the Concepts screen itself loads.
-  const review = useQuery({
-    queryKey: ["badge", "review"],
-    queryFn: () =>
-      appHttp
-        .get<{ items: Array<{ reviewStatus: string }> }>("/concepts", { limit: 200 })
-        .then((r) => r.items.filter((c) => c.reviewStatus === "unverified").length),
-    refetchInterval: 60_000,
-    retry: false,
-  });
   return {
-    review: review.data ?? 0,
     practice: due.data ?? 0,
     requests: requests.data ?? 0,
     inbox: inbox.data?.length ?? 0,

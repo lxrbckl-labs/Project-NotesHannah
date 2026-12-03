@@ -80,15 +80,14 @@ export const FOLD = {
   lists: 4,
   colours: 5,
   rareMarks: 6,
-  reviewWords: 7,
-  insertWords: 8,
-  insert: 9,
-  styleName: 10,
-  undo: 11,
-  style: 12,
-  marks: 13,
+  insertWords: 7,
+  insert: 8,
+  styleName: 9,
+  undo: 10,
+  style: 11,
+  marks: 12,
 } as const;
-const MAX_FOLD = 13;
+const MAX_FOLD = 12;
 
 /** Below this width the bar's Read and Edit lose their words, in both modes alike (it never moves). */
 const WORDLESS_MODES = 640;

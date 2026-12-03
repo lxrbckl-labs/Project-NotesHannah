@@ -1,7 +1,6 @@
 import {
   type Citation,
   type CitationStatus,
-  type Concept,
   type ConceptPage,
   citationKey,
   type NameCheck,
@@ -92,7 +91,7 @@ function PageBody({ data, reload }: { data: ConceptPage; reload: () => void }) {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start xl:gap-6">
       <div className="grid min-w-0 gap-4">
-        <Header data={data} statuses={statuses} reload={reload} />
+        <Header data={data} statuses={statuses} />
         {data.suggestions.length > 0 ? <MergeSuggestions data={data} reload={reload} /> : null}
         {sections.length === 0 ? (
           <Card>
@@ -178,42 +177,15 @@ function lookups(data: ConceptPage): Array<{ site: SearchableResource; words: st
   return out;
 }
 
-function Header({
-  data,
-  statuses,
-  reload,
-}: {
-  data: ConceptPage;
-  statuses: Map<string, CitationStatus>;
-  reload: () => void;
-}) {
+function Header({ data, statuses }: { data: ConceptPage; statuses: Map<string, CitationStatus> }) {
   const { store } = useConcepts();
   const c = data.concept;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
   const check = nameCheckLine(c.drug?.nameCheck);
   const outside = lookups(data);
-  const review = async (status: Concept["reviewStatus"]) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await store.review(c.id, status);
-      reload();
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <Card className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <TypeBadge type={c.type} />
-        {c.reviewStatus === "reviewed" ? (
-          <Badge tone="accent">Reviewed by you</Badge>
-        ) : (
-          <Badge>Unverified</Badge>
-        )}
         {c.generalKnowledge ? <Badge>Not from your notes</Badge> : null}
       </div>
       <div>
@@ -282,21 +254,7 @@ function Header({
           This comes from general knowledge, not from your notes, so it has no source to open.
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="text-ui text-danger">
-          {describeError(error).message}
-        </p>
-      ) : null}
       <div className="flex flex-wrap gap-2 pt-1">
-        {c.reviewStatus === "unverified" ? (
-          <Button variant="primary" disabled={busy} onClick={() => review("reviewed")}>
-            <BadgeCheck size={16} aria-hidden /> Mark reviewed
-          </Button>
-        ) : (
-          <Button disabled={busy} onClick={() => review("unverified")}>
-            Mark as unverified
-          </Button>
-        )}
         <AskButton
           target={{ type: "library" }}
           targetLabel={c.name}

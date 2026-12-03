@@ -87,24 +87,6 @@ describe("DocumentController", () => {
     expect((await store.loadDocument(GUIDE_ID)).blocks).toHaveLength(count + 1);
   });
 
-  it("marks reviewed, counts down, and can undo it", async () => {
-    const { controller } = await setup();
-    const unverified = () =>
-      controller.state.doc?.blocks.filter(
-        (b) => b.type !== "divider" && b.review.status === "unverified",
-      ).length;
-    const before = unverified() as number;
-    const target = controller.state.doc?.blocks.find((b) => b.review.status === "unverified")
-      ?.id as string;
-    controller.review("reviewed", [target]);
-    expect(unverified()).toBe(before - 1);
-    await controller.idle();
-    controller.undo();
-    expect(unverified()).toBe(before);
-    controller.review("reviewed");
-    expect(unverified()).toBe(0);
-  });
-
   it("reports a conflict and asks for a reload instead of retrying", async () => {
     const { store, controller } = await setup();
     // Someone else writes first.
