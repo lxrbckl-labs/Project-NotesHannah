@@ -60,7 +60,7 @@ proposed for after the first release. See [architecture.md](architecture.md) for
 
 - **D1** Page view with a block editor. Typing shortcuts at the start of a paragraph: `# `, `## `, `### ` headings; `- ` or `* ` bullets; `1. ` numbers; `[] ` checklist; `> ` quote; `!! ` warning callout; `?? ` tip callout; `---` then Enter (or `--- `) a divider. An empty document can start with the caret ready in one paragraph (`startWriting`).
   - Typing marks inside text: `**bold**`, `*italic*` or `_italic_`, `` `code` ``, `~~strike~~` and `==highlight==` turn into the mark when the closing characters are typed.
-  - From tablet width up, editing puts the formatting tools inside the document's bar, as in a word processor (2026-12-01: one bar, no second row): undo and redo, a block style dropdown (Text, Heading 1 to 3, Quote, the three lists, Callout), bold, italic, underline, strikethrough, code, highlight, block colour, link, list toggles, indent and outdent, Insert (the full block menu) with one-tap table, callout and divider, and a cheat sheet of every shortcut. They fill the bar from the left, in the same rounded surface and at the same control size as the document's controls, which stay on the right where they are in Read mode (the Read / Edit switch never moves). They follow the block and the marks where the caret is. Short of room, the bar measures itself and moves tools into a "More" menu (with their keys), in this order: the shortcuts cheat sheet and the full-screen button, the one-tap inserts, indent, lists, the colours and link, strikethrough and code; then "9 to review" shortens to the count, Insert to its plus and then into More, undo and redo and the style dropdown follow, and bold, italic and underline go last. Below 640px of bar Read and Edit show their icons only, in both modes. It never wraps or scrolls. On a computer a small bubble over selected words keeps the inline marks; on a phone the bar keeps the document's controls only and the formatting tools sit in a bar above the keyboard.
+  - From tablet width up, editing puts the formatting tools inside the document's bar, as in a word processor (2026-12-01: one bar, no second row): undo and redo, a block style dropdown (Text, Heading 1 to 3, Quote, the three lists, Callout), bold, italic, underline, strikethrough, code, highlight, block colour, link, list toggles, indent and outdent, Insert (the full block menu) with one-tap table, callout and divider, and a cheat sheet of every shortcut. They fill the bar from the left, in the same rounded surface and at the same control size as the document's controls, which stay on the right where they are in Read mode (the Read / Edit switch never moves). They follow the block and the marks where the caret is. Short of room, the bar measures itself and moves tools into a "More" menu (with their keys), in this order: the shortcuts cheat sheet and the full-screen button, the one-tap inserts, indent, lists, the colours and link, strikethrough and code; then Insert shortens to its plus and then goes into More (the "9 to review" count that used to shorten here is gone, see D10), undo and redo and the style dropdown follow, and bold, italic and underline go last. Below 640px of bar Read and Edit show their icons only, in both modes. It never wraps or scrolls. On a computer a small bubble over selected words keeps the inline marks; on a phone the bar keeps the document's controls only and the formatting tools sit in a bar above the keyboard.
   - The save state ("Saving…", "Saved", or a red "Not saved" / "Changed elsewhere" with Retry or Reload) sits on the line under the document's title, not in the bar; the two quiet words take the same room so the line never moves. When a save has failed and that line has scrolled out of sight, a red cloud at the start of the bar says so and does the fix.
   - From tablet width up the document reads as a sheet of paper on the desk; wide tables scroll sideways inside their own box.
 - **D2** Basic blocks: heading, paragraph, lists, quote, divider, table, image.
@@ -71,13 +71,21 @@ proposed for after the first release. See [architecture.md](architecture.md) for
 - **D7** Labelled image with tappable hotspots.
 - **D8** Mind map block.
 - **D9** Source chip on any block, opening the page it came from.
-- **D10** "Unverified" marker and uncertainty flags; mark as reviewed.
+- **D10** Uncertainty flags on a block. The review marks were removed from the web app on 2026-12-03
+  (Alex's word, PR 1, `e8d1379`): nothing asks her to check an assistant's work. Gone: the "to review" count and
+  its hide segment in the document bar, the banner under the title, the "Unverified" pill and "Mark reviewed" on
+  each block, the orange margin bar, the block menu items, the outline counts, the two hotkeys, the concepts badge
+  in the sidebar, and the badges and buttons on a concept's page. Kept: the "Not from your notes" marker, the
+  who-wrote-this button, source chips and flags. The server, the schema and the database are unchanged: blocks
+  and concepts still carry `review`, agents may still send it, and her own or reviewed blocks stay protected from
+  agents ([blocks.md](blocks.md)); the app never shows it. Transcript review on a file's page (section V) is a
+  separate feature and stays.
 - **D11** Each block records who last edited it; agent regeneration leaves her edits alone.
 - **D12** Revision history and restore per document.
 - **D13** Outline panel.
 - **D14** *Later:* flowchart and diagram block.
 - **D15** View button in the document bar (2026-11-30, from her ask for smaller tables and a full-screen page): one
-  icon (sliders) opening a small popover with two rows of choices, both kept in this browser like "hide review"
+  icon (sliders) opening a small popover with two rows of choices, both kept in this browser
   (`ui/viewPrefs.ts`, `ui/ViewMenu.tsx`; attributes `data-doc-tables` and `data-doc-page` on `<html>`, rules in
   `documents.css`, screen only, so printing keeps the normal layout).
   - **Tables: Comfortable / Compact / Dense** for table and comparison-table blocks. Comfortable is the original

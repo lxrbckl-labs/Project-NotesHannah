@@ -10,6 +10,11 @@ deploy/.env.bak-local-images-20261124. The mini's Watchtower container has been 
 so a publish does not roll out by itself yet: Alex decides how it comes back (it watches all 28 containers
 on the mini). Until then: docker pull both :main tags and scripts/up.sh on the mini.
 
+Since 2026-12-01 a `publish:` commit builds the images and they roll out on the mini within a few minutes;
+`/healthz` reports the version. Live on 2026-12-03: 1.0.13 (text fills Wide and Full screen pages, the guide's
+contents in the right sidebar, long source chips stay inside the block, every page as wide as the guide).
+On main after 1.0.13, not yet published: the review marks are removed from the web app (features.md D10).
+
 On main after that build, not yet published: a folder's item count includes its source files
 (`fileCount` on a node), canvas frames and connector labels are solid.
 
@@ -204,7 +209,6 @@ On Beta blockers in the demo set, the "Which one" and "Safety" frames overlap ea
 - No way to build a cumulative study guide from several lectures: a block cannot be reused in another document, and nothing assembles one from an exam's coverage.
 - The guide's Figure 1 (library home) still shows the greeting card that was removed on 2026-11-16; retake the figures with `pnpm guide:figures` and regenerate the PDF.
 - Concepts cannot be filtered by course (the server does not record a concept's course).
-- The "to review" count in the navigation covers unverified concepts only, not unverified blocks in documents (the server has no listing for those).
 - Dragging a card out of a frame pins it outside the frame.
 - Side notes: canvas cards show no note markers, a duplicated document starts without its side notes, and on a phone tapping Undo after deleting a note also closes the panels sheet (the note does come back).
 - The local copy's sample canvas frames have no colour until it is reseeded (`pnpm local:reset`, then `pnpm local:seed`).
