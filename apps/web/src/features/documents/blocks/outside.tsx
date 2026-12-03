@@ -32,7 +32,9 @@ export function OutsideRefsRow({ block }: { block: Block }) {
   if (refs.length === 0) return null;
   return (
     <span
-      className="inline-flex flex-wrap items-center gap-x-1 gap-y-1"
+      // max-w-full: the row is an item of the block's footer, and without a cap it grows as wide as its longest
+      // chip, past the edge of the page. Capped, a long title is cut with an ellipsis (the chip truncates).
+      className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-1 gap-y-1"
       data-testid="block-outside-refs"
     >
       <span className="mr-0.5 text-caption font-medium text-text-muted">From</span>
