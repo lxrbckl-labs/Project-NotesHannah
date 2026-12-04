@@ -9,15 +9,11 @@ import { PageHeader } from "../../../components/ui/page-header";
 import { StatTile } from "../../../components/ui/stat";
 import { Spinner } from "../../../components/ui/states";
 import { useHotkey } from "../../hotkeys";
+import { FILTER_KEYS, starredFirst, useExamStars, useStarFilter } from "../lib/favourites";
 import { useAsync } from "../lib/hooks";
-import type {
-  PracticeOverview,
-  PracticeScopeOption,
-  PracticeStore,
-  QuestionType,
-  SessionState,
-} from "../types";
+import type { PracticeScopeOption, PracticeStore, QuestionType, SessionState } from "../types";
 import { PracticeApiError, QUESTION_TYPES, TYPE_LABELS } from "../types";
+import { FavoriteStar, FavoritesFilter, NoFavorites } from "../ui/Favorites";
 import { QUIET } from "../ui/quiet";
 import { StatNumber } from "../ui/StatNumber";
 
@@ -27,17 +23,20 @@ const STAT_BUTTON =
   "block min-w-0 rounded-card text-left transition-shadow duration-(--duration-fast) hover:shadow-raised";
 
 function defaultScope(
-  o: PracticeOverview,
+  scopes: readonly PracticeScopeOption[],
   currentNodeId?: string | null,
 ): PracticeScopeOption | null {
   return (
-    o.scopes.find((s) => currentNodeId && s.id === `node:${currentNodeId}`) ??
-    o.scopes.find((s) => s.kind === "exam") ??
-    o.scopes.find((s) => s.kind === "node") ??
-    o.scopes[0] ??
+    scopes.find((s) => currentNodeId && s.id === `node:${currentNodeId}`) ??
+    scopes.find((s) => s.kind === "exam") ??
+    scopes.find((s) => s.kind === "node") ??
+    scopes[0] ??
     null
   );
 }
+
+const nodeIdOf = (s: PracticeScopeOption) =>
+  s.kind === "node" && s.scope.kind === "nodes" ? (s.scope.nodeIds[0] ?? null) : null;
 
 /** A choice in the start bar: the same height and corners as the Start button beside it. */
 const BAR_ITEM = "min-h-11 justify-center rounded-control! px-3.5 text-ui xl:min-h-9";
@@ -66,13 +65,28 @@ export function Start({
   const [length, setLength] = useState<number | "all">(10);
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [filter, setFilter] = useStarFilter(FILTER_KEYS.start);
+  const examStars = useExamStars();
+  // Stars she changed here, shown at once while the library saves them (node id -> starred).
+  const [nodeStars, setNodeStars] = useState<Record<string, boolean>>({});
 
-  const scope = useMemo(
-    () =>
-      data?.scopes.find((s) => s.id === scopeId) ??
-      (data ? defaultScope(data, currentNodeId) : null),
-    [data, scopeId, currentNodeId],
-  );
+  const starred = (s: PracticeScopeOption): boolean => {
+    if (s.scope.kind === "exam") return examStars.stars.has(s.scope.examId);
+    const nodeId = nodeIdOf(s);
+    return nodeId ? (nodeStars[nodeId] ?? s.favourite ?? false) : false;
+  };
+  const canStar = (s: PracticeScopeOption) =>
+    s.scope.kind === "exam" || (nodeIdOf(s) !== null && !!store.setNodeFavourite);
+  // Starred rows lead; with Favorites chosen they are the only rows.
+  const visible = data
+    ? starredFirst(
+        data.scopes.filter((s) => filter === "all" || starred(s)),
+        starred,
+      )
+    : [];
+
+  // The chosen row, or the default among the rows on show (a hidden row is never started).
+  const scope = visible.find((s) => s.id === scopeId) ?? defaultScope(visible, currentNodeId);
 
   // Without a choice of her own, every type that has questions is on.
   const available = useMemo(
@@ -110,6 +124,25 @@ export function Start({
       </Notice>
     );
   if (!data) return null;
+
+  const toggleStar = async (s: PracticeScopeOption) => {
+    // Keep what is chosen chosen: a star moves rows, and the default would follow them.
+    if (scopeId === null && scope) setScopeId(scope.id);
+    const next = !starred(s);
+    if (s.scope.kind === "exam") {
+      examStars.set(s.scope.examId, next);
+      return;
+    }
+    const nodeId = nodeIdOf(s);
+    if (!nodeId || !store.setNodeFavourite) return;
+    setNodeStars((m) => ({ ...m, [nodeId]: next }));
+    try {
+      await store.setNodeFavourite(nodeId, next);
+    } catch {
+      setNodeStars((m) => ({ ...m, [nodeId]: !next }));
+      setProblem("The star could not be saved. Try again.");
+    }
+  };
 
   const toggle = (t: QuestionType) => {
     const next = new Set(chosen);
@@ -203,46 +236,74 @@ export function Start({
         </button>
       </div>
 
-      <fieldset className="space-y-3">
-        <legend className="mb-1 text-body font-semibold">What to practice</legend>
-        <div className="grid gap-2.5 md:grid-cols-2">
-          {data.scopes.map((s) => {
-            const on = scope?.id === s.id;
-            return (
-              <label
-                key={s.id}
-                className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-card border px-4 py-3 transition-colors duration-(--duration-instant) has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
-                  on
-                    ? "border-accent bg-accent-soft"
-                    : "border-border bg-surface hover:bg-surface-muted"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="scope"
-                  className="size-5 accent-[var(--color-accent)]"
-                  checked={on}
-                  onChange={() => {
-                    setScopeId(s.id);
-                    setFormats(null);
-                  }}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{s.label}</span>
-                  {s.detail && (
-                    <span className={`block text-ui ${on ? "" : "text-text-muted"}`}>
-                      {s.detail}
-                    </span>
-                  )}
-                </span>
-                <span className={`text-ui tabular-nums ${on ? "" : "text-text-muted"}`}>
-                  {s.total}
-                </span>
-              </label>
-            );
-          })}
+      <div className="space-y-3">
+        {/* The filter sits beside the heading, so the radio group's name stays "What to practice". */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div id="scope-title" className="text-body font-semibold">
+            What to practice
+          </div>
+          <FavoritesFilter value={filter} onChange={setFilter} />
         </div>
-      </fieldset>
+        {visible.length === 0 && filter === "favorites" ? (
+          <NoFavorites>
+            Nothing starred yet. Choose All, then tap the star on a lecture, course or exam to keep
+            it here.
+          </NoFavorites>
+        ) : (
+          <fieldset aria-labelledby="scope-title" className="grid gap-2.5 md:grid-cols-2">
+            {visible.map((s) => {
+              const on = scope?.id === s.id;
+              const star = canStar(s);
+              return (
+                // The row is a box holding the choice and, beside it, the star; a button cannot sit
+                // inside the label, or tapping the star would also choose the row.
+                <div
+                  key={s.id}
+                  data-testid="scope-row"
+                  className={`flex min-h-16 items-center rounded-card border transition-colors duration-(--duration-instant) has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-accent ${
+                    on
+                      ? "border-accent bg-accent-soft"
+                      : "border-border bg-surface hover:bg-surface-muted"
+                  } ${star ? "pr-2" : ""}`}
+                >
+                  <label
+                    className={`flex min-w-0 flex-1 cursor-pointer items-center gap-3 self-stretch py-3 pl-4 ${star ? "pr-2" : "pr-4"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="scope"
+                      className="size-5 accent-[var(--color-accent)]"
+                      checked={on}
+                      onChange={() => {
+                        setScopeId(s.id);
+                        setFormats(null);
+                      }}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{s.label}</span>
+                      {s.detail && (
+                        <span className={`block text-ui ${on ? "" : "text-text-muted"}`}>
+                          {s.detail}
+                        </span>
+                      )}
+                    </span>
+                    <span className={`text-ui tabular-nums ${on ? "" : "text-text-muted"}`}>
+                      {s.total}
+                    </span>
+                  </label>
+                  {star && (
+                    <FavoriteStar
+                      name={s.label}
+                      on={starred(s)}
+                      onToggle={() => void toggleStar(s)}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </fieldset>
+        )}
+      </div>
 
       {scope && !scope.dueOnly && (
         <fieldset className="space-y-3">

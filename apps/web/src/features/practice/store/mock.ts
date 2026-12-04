@@ -60,6 +60,8 @@ interface State {
   exams: Exam[];
   examSeq: number;
   sessionSeq: number;
+  /** Starred lectures and folders (the library's favorites, in the real app). */
+  favourites: string[];
 }
 
 export interface MockOptions {
@@ -89,7 +91,15 @@ const hasVariants = (q: Question) =>
   (q.type === "case" && q.questions.some((p) => p.type === "calculation"));
 
 function emptyState(): State {
-  return { attempts: [], sessions: [], cards: {}, exams: [], examSeq: 0, sessionSeq: 0 };
+  return {
+    attempts: [],
+    sessions: [],
+    cards: {},
+    exams: [],
+    examSeq: 0,
+    sessionSeq: 0,
+    favourites: [],
+  };
 }
 
 // ----------------------------------------------------------------- seeding
@@ -179,7 +189,11 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
   const load = (): State => {
     try {
       const text = storage?.getItem(key);
-      if (text) return JSON.parse(text) as State;
+      if (text) {
+        // State saved before stars existed has none.
+        const saved = JSON.parse(text) as Omit<State, "favourites"> & Partial<State>;
+        return { ...saved, favourites: saved.favourites ?? [] };
+      }
     } catch {
       // unreadable saved state: start fresh
     }
@@ -414,6 +428,7 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
           scope: { kind: "nodes", nodeIds: [id] },
           counts: countsOf(qs),
           total: qs.length,
+          favourite: state.favourites.includes(id),
         };
       };
       const here = opts.currentNodeId ? nodeOption(opts.currentNodeId) : null;
@@ -454,6 +469,13 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
         notebookSize: missedIds.size,
         unfinished: await store.getUnfinishedSession(),
       } satisfies PracticeOverview;
+    },
+
+    async setNodeFavourite(nodeId, favourite) {
+      await wait();
+      const others = state.favourites.filter((id) => id !== nodeId);
+      state.favourites = favourite ? [...others, nodeId] : others;
+      save();
     },
 
     async startSession(req: StartRequest) {

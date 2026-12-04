@@ -9,6 +9,8 @@ import { PageHeader } from "../../components/ui/page-header";
 import { ProgressBar } from "../../components/ui/progress";
 import { EmptyState, Spinner } from "../../components/ui/states";
 import { formatDay } from "../practice/lib/dates";
+import { FILTER_KEYS, starredFirst, useExamStars, useStarFilter } from "../practice/lib/favourites";
+import { FavoriteStar, FavoritesFilter, NoFavorites } from "../practice/ui/Favorites";
 import { QUIET } from "../practice/ui/quiet";
 import { ExamForm } from "./ExamForm";
 import type { ExamInput, ExamSummary, ExamsApi, PickNodes } from "./types";
@@ -139,6 +141,8 @@ export function ExamPlanner({
   const { exams, error, reload } = useExams(api, refreshKey);
   const [editing, setEditing] = useState<ExamSummary | "new" | null>(null);
   const [deleting, setDeleting] = useState<ExamSummary | null>(null);
+  const [filter, setFilter] = useStarFilter(FILTER_KEYS.exams);
+  const examStars = useExamStars();
 
   if (error && !exams)
     return (
@@ -156,6 +160,13 @@ export function ExamPlanner({
   if (!exams) return <Spinner label="Loading exams" />;
 
   const courses = [...new Set(exams.map((e) => e.course))];
+  const starred = (e: ExamSummary) => examStars.stars.has(e.id);
+  // Starred exams lead their course, and a course with a starred exam leads the page.
+  const shown = starredFirst(
+    exams.filter((e) => filter === "all" || starred(e)),
+    starred,
+  );
+  const shownCourses = [...new Set(shown.map((e) => e.course))];
   const save = async (input: ExamInput) => {
     if (editing && editing !== "new") await api.updateExam(editing.id, input);
     else await api.createExam(input);
@@ -188,7 +199,19 @@ export function ExamPlanner({
           Pick a date and the lectures it covers, and this page shows how much you have reviewed.
         </EmptyState>
       ) : (
-        courses.map((course) => (
+        <div className="flex sm:justify-end">
+          <FavoritesFilter value={filter} onChange={setFilter} />
+        </div>
+      )}
+
+      {exams.length > 0 && shown.length === 0 && (
+        <NoFavorites>
+          Nothing starred yet. Choose All, then tap the star on an exam to keep it here.
+        </NoFavorites>
+      )}
+
+      {exams.length > 0 &&
+        shownCourses.map((course) => (
           <section key={course} aria-labelledby={`course-${course}`} className="space-y-3">
             <h2
               id={`course-${course}`}
@@ -197,7 +220,7 @@ export function ExamPlanner({
               {course}
             </h2>
             <ul className="grid gap-4 lg:grid-cols-2">
-              {exams
+              {shown
                 .filter((e) => e.course === course)
                 .map((e) => (
                   <li key={e.id}>
@@ -214,7 +237,14 @@ export function ExamPlanner({
                             {formatDay(e.date, { year: "numeric" })}
                           </p>
                         </div>
-                        <DaysBadge days={e.daysRemaining} />
+                        <div className="flex shrink-0 items-center gap-2">
+                          <DaysBadge days={e.daysRemaining} />
+                          <FavoriteStar
+                            name={e.title}
+                            on={starred(e)}
+                            onToggle={() => examStars.set(e.id, !starred(e))}
+                          />
+                        </div>
                       </div>
                       <ul className="flex flex-wrap gap-2" aria-label="Covers">
                         {e.coverage.map((c) => (
@@ -257,8 +287,7 @@ export function ExamPlanner({
                 ))}
             </ul>
           </section>
-        ))
-      )}
+        ))}
 
       <ExamForm
         open={editing !== null}
@@ -277,7 +306,10 @@ export function ExamPlanner({
         cancelLabel="Keep it"
         danger
         onConfirm={async () => {
-          if (deleting) await api.deleteExam(deleting.id);
+          if (deleting) {
+            await api.deleteExam(deleting.id);
+            examStars.set(deleting.id, false);
+          }
           setDeleting(null);
           await reload();
         }}

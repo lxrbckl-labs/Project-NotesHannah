@@ -1,9 +1,12 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useBlocker, useNavigate, useSearchParams } from "react-router";
 import { ConfirmDialog } from "../../components/ui/dialog";
 import { usePickNodes } from "../library/pickNodes";
+import { nodeKeys } from "../library/queries";
 import {
   PracticeApp,
+  type PracticeStore,
   type PracticeView,
   type SessionScope,
   type SourceCitation,
@@ -20,6 +23,19 @@ function PracticeScreen({ route }: { route: "practice" | "exams" | "session" }) 
   const navigate = useNavigate();
   const pickNodes = usePickNodes();
   const ask = useAsk();
+  const client = useQueryClient();
+  // A star given in Practice is the library's favorite: refresh the library's lists after it, so the
+  // Favorites section and the star on the lecture show it at once, not after their cache runs out.
+  const store = useMemo<PracticeStore>(
+    () => ({
+      ...stores.practice,
+      setNodeFavourite: async (nodeId, favourite) => {
+        await stores.practice.setNodeFavourite?.(nodeId, favourite);
+        await client.invalidateQueries({ queryKey: nodeKeys.all });
+      },
+    }),
+    [stores.practice, client],
+  );
   const [active, setActive] = useState(false);
   const blocker = useBlocker(() => active);
   const sessionId = route === "session" ? location.pathname.split("/").pop() : undefined;
@@ -57,7 +73,7 @@ function PracticeScreen({ route }: { route: "practice" | "exams" | "session" }) 
   return (
     <>
       <PracticeApp
-        store={stores.practice}
+        store={store}
         currentNodeId={params.get("node")}
         pickNodes={pickNodes}
         view={view}

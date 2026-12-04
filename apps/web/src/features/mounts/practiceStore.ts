@@ -403,13 +403,21 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
   return {
     // ------------------------------------------------------------------------- start screen
     async getOverview(options) {
-      const [all, notebook, due, exams, active] = await Promise.all([
+      const [all, notebook, due, exams, active, favourites] = await Promise.all([
         listQuestions({}),
         http.get<{ counts: { total: number } }>("/practice/notebook"),
         http.get<{ counts: { due: number } }>("/practice/due", { limit: 1 }),
         http.get<{ items: ExamDetail[] }>("/exams", { limit: 20 }),
         http.get<{ items: SessionView[] }>("/practice/sessions", { status: "active", limit: 1 }),
+        // The library's favorites: their stars show here, and a starred lecture is offered even
+        // when it is not among the first few. Without them the page still works, just unstarred.
+        http
+          .get<{ items: Array<{ id: string; name: string }> }>("/favourites", { limit: 200 })
+          .catch(() => ({ items: [] })),
       ]);
+      const starred = new Set(favourites.items.map((n) => n.id));
+      for (const n of favourites.items)
+        if (!names.has(n.id)) names.set(n.id, Promise.resolve(n.name));
       const scopes: PracticeScopeOption[] = [];
       const nodeScope = async (nodeId: string): Promise<PracticeScopeOption | null> => {
         const qs = await listQuestions({ nodeId });
@@ -421,6 +429,7 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
           scope: { kind: "nodes", nodeIds: [nodeId] },
           counts: countsOf(qs),
           total: qs.length,
+          favourite: starred.has(nodeId),
         };
       };
       if (options?.currentNodeId) {
@@ -467,6 +476,12 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
           if (s) scopes.push(s);
         }
       }
+      for (const nodeId of starred) {
+        if (seenNodes.has(nodeId)) continue;
+        seenNodes.add(nodeId);
+        const s = await nodeScope(nodeId);
+        if (s) scopes.push(s);
+      }
       scopes.push({
         id: "all",
         kind: "all",
@@ -491,6 +506,11 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
         notebookSize: missedQuestions,
         unfinished,
       } satisfies PracticeOverview;
+    },
+
+    async setNodeFavourite(nodeId, favourite) {
+      // The library's own route, so the star is the same one the library shows.
+      await http.patch(`/nodes/${nodeId}`, { favourite });
     },
 
     async startSession(request: StartRequest) {

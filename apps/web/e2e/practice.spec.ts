@@ -185,6 +185,31 @@ test("create an exam and start an exam-scoped session", async ({ page }) => {
   // editing coverage afterwards
 });
 
+test("favorites: a starred lecture and exam lead, Favorites shows only them, and both stay", async ({
+  page,
+}) => {
+  await openDemo(page);
+  const rows = page.getByTestId("scope-row");
+  await page.getByRole("button", { name: "Add Lecture 8: ACE inhibitors to favorites" }).click();
+  await expect(rows.first()).toContainText("Lecture 8");
+  await page.getByRole("radio", { name: "Favorites" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByTestId("start-session")).toBeEnabled();
+
+  await goTo(page, "exams");
+  await page.getByRole("radio", { name: "Favorites" }).click();
+  await expect(page.getByTestId("no-favorites")).toBeVisible();
+  await page.getByRole("radio", { name: "All" }).click();
+  await page.getByRole("button", { name: "Add Midterm to favorites" }).click();
+  await expect(page.getByTestId("exam-card").first()).toContainText("Midterm");
+
+  // A reload keeps the stars and each page's choice (the demo forgets its state once per tab only).
+  await page.reload();
+  await expect(page.getByTestId("start")).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByRole("radio", { name: "Favorites" })).toBeChecked();
+});
+
 test("resume after reload", async ({ page }) => {
   await openDemo(page);
   await startSession(page, {

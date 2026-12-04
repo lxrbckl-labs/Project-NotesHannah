@@ -224,6 +224,8 @@ export interface PracticeScopeOption {
   dueOnly?: boolean;
   counts: Record<QuestionType, number>;
   total: number;
+  /** A lecture, folder or course she starred. The same star as the library's Favorites. */
+  favourite?: boolean;
 }
 
 export interface PracticeOverview {
@@ -309,6 +311,11 @@ export interface PracticeStore extends ExamsApi {
   listNotebook(): Promise<NotebookItem[]>;
   getWeakAreas(): Promise<WeakAreasView>;
   getDueByDay(days?: number): Promise<DueByDay>;
+  /**
+   * Star or unstar a lecture, folder or course. It is the library's own favorite, so a star given
+   * here shows in the library and the other way round. A store without it shows no star on those rows.
+   */
+  setNodeFavourite?(nodeId: string, favourite: boolean): Promise<void>;
 }
 
 /** Thrown by the HTTP store for a failed request. */

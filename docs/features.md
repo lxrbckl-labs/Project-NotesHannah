@@ -141,6 +141,11 @@ proposed for after the first release. See [architecture.md](architecture.md) for
   automatically, can be retried, and leaves the notebook once answered correctly.
 - **G12** Brand and generic drill: a matching mode over the drugs in her notes (brand
   name, generic name, class), built from the concepts with no extra authoring.
+- **G13** Favorites in Practice (2026-12-03, her ask): each lecture, folder, course and exam on the
+  Practice page has a star. Starred rows sit at the top, and an All / Favorites switch beside "What to
+  practice" shows only them. A lecture, folder or course star is the library's own favorite (the
+  `favourite` field), so starring it here or in the library is the same star. The switch is remembered
+  in this browser (`notes-practice-filter`).
 
 ## K. Citations
 
@@ -200,6 +205,10 @@ Added 2026-11-15.
   scoped to an exam.
 - **M4** Agents read exams over MCP, so they can build a review schedule backwards from
   the date and target the covered material.
+- **M5** Starred exams (2026-12-03): each exam card has a star; starred exams lead their course, a course
+  with a starred exam leads the page, and an All / Favorites switch shows only them. Exams have no star on
+  the server, so an exam's star is kept in this browser (`notes-starred-exams`), shared with the Practice
+  page, and does not follow her to another device. The switch is remembered too (`notes-exams-filter`).
 
 ## H. Agent layer (MCP)
 
