@@ -21,6 +21,11 @@ never lowered a question's chance, so for her exam 7 or 8 of every 10 questions 
 (599 multiple-choice questions shared the rest). Fix: features.md G14. First work done from the Mac mini,
 which has its own key for her account ("Mac mini" in her Settings).
 
+Since 2026-12-04 the Mac mini checks for her requests every 15 minutes (LaunchAgent
+`com.lxrbckl.notes-hannah-requests`, files in `skill/`, deploy.md "The requests routine"). On Alex's
+standing word it does what she asks, app changes and publishes included, and records each run in
+`routine-log.md` in the vault.
+
 On main after that build, not yet published: a folder's item count includes its source files
 (`fileCount` on a node), canvas frames and connector labels are solid.
 

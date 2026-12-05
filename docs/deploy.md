@@ -287,3 +287,33 @@ Notes:
   the earlier image. A full `scripts/backup.sh` before a risky publish is still the better habit: it also
   verifies the copy and keeps a second one.
 - To go back, point the two image names at an earlier `:<commit hash>` tag and run `scripts/up.sh`.
+
+## The requests routine (Mac mini, 2026-12-04)
+
+Hannah's requests are picked up without anyone asking. Every 15 minutes launchd runs
+`~/.notes-hannah/requests-run.py` (source: `skill/requests-run.py`), which asks the app on its local port
+(`http://127.0.0.1:8060/mcp`) for open requests. No model is involved in the check. Only when a request is
+open and not held does it start a headless Claude Code run in this repository with
+`skill/requests-routine.md` as its instructions and the `notes` MCP server from `~/.notes-hannah/mcp.json`.
+
+| Piece | Where |
+|---|---|
+| Schedule | `~/Library/LaunchAgents/com.lxrbckl.notes-hannah-requests.plist` (source in `skill/`), every 900 s and at login |
+| Key | `~/.notes-hannah/api-key`, mode 600, the "Mac mini" key in her Settings. Nowhere else. |
+| Log | `~/.notes-hannah/logs/requests.log` (one line per event; nothing when her list is empty), `run-*.txt` (a run's output, last 40 kept) |
+| Last check | `~/.notes-hannah/state.json` (`lastCheck`, `lastCounts`) |
+| Held requests | `~/.notes-hannah/held.json`: requests left for Alex, with the reason. Delete an entry to let the routine try again. |
+| Record for Alex | the vault, `Projects/Project-NotesHannah/routine-log.md` |
+
+Rules it runs under: `skill/requests-routine.md`. One run at a time (a lock directory); a run is stopped
+after three hours; a request that three runs could not finish is held. If the log says the Claude sign-in
+expired: on the mini run `claude`, `/login`, then `claude -p "reply OK"`.
+
+Manage it:
+
+    launchctl kickstart gui/$(id -u)/com.lxrbckl.notes-hannah-requests   # check now
+    launchctl bootout   gui/$(id -u)/com.lxrbckl.notes-hannah-requests   # stop (never during a run)
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.lxrbckl.notes-hannah-requests.plist
+
+After changing `skill/requests-run.py`, copy it to `~/.notes-hannah/requests-run.py`. The instructions
+file is read from the repository at each run.
