@@ -596,7 +596,9 @@ order.
 nodeIds? }` (the notebook), `{ kind: "due", examId?, nodeIds? }` (flashcards and scheduled
 questions due now, most overdue first, then new cards) or `{ kind: "all" }`. `formats` limits
 the question types (all by default). Questions are chosen by the shared `buildSession`:
-balanced across the types, weak questions more likely, shuffled. A small pool gives a shorter
+questions whose last three answers were correct are set aside while others remain, each type's
+share follows how many of its questions are left, weak questions more likely, shuffled (features.md
+G14). A small pool gives a shorter
 session (`shortfall` says by how much); an empty one is `invalid_input` with a hint saying why.
 
 - **No answer leaks.** `PresentedQuestion` is `{ position, total, questionId, type, view,

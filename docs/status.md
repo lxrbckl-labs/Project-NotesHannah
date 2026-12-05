@@ -15,6 +15,12 @@ Since 2026-12-01 a `publish:` commit builds the images and they roll out on the 
 contents in the right sidebar, long source chips stay inside the block, every page as wide as the guide).
 On main after 1.0.13, not yet published: the review marks are removed from the web app (features.md D10).
 
+Live on 2026-12-04: 1.0.16, from Hannah's request that practice stop repeating questions she keeps
+answering correctly. Cause: every question type got an equal share of a session, and a correct answer
+never lowered a question's chance, so for her exam 7 or 8 of every 10 questions came from the same 44
+(599 multiple-choice questions shared the rest). Fix: features.md G14. First work done from the Mac mini,
+which has its own key for her account ("Mac mini" in her Settings).
+
 On main after that build, not yet published: a folder's item count includes its source files
 (`fileCount` on a node), canvas frames and connector labels are solid.
 

@@ -101,6 +101,19 @@ export function questionWeight(questionId: string, history: History): number {
   return 1 + 3 * missRate + (lastMissed ? 2 : 0);
 }
 
+/** How many correct answers in a row set a question aside. */
+export const MASTERY_STREAK = 3;
+
+/**
+ * Whether she has a question down: her last `MASTERY_STREAK` answers to it were
+ * all correct. One miss brings it back. `attempts` are one question's attempts.
+ */
+export function isMastered(attempts: History): boolean {
+  if (attempts.length < MASTERY_STREAK) return false;
+  const sorted = attempts.slice().sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  return sorted.slice(-MASTERY_STREAK).every((a) => a.result.correct);
+}
+
 function inScope(p: PoolQuestion, scope: SessionScope, missed: ReadonlySet<string>): boolean {
   switch (scope.kind) {
     case "all":
@@ -120,11 +133,14 @@ function inScope(p: PoolQuestion, scope: SessionScope, missed: ReadonlySet<strin
  * Build a practice session from a pool of questions. Pure and reproducible:
  * the same input (including the seed) gives the same session.
  *
- * Questions are chosen so the types are as balanced as the pool allows (each
- * requested type gets an equal share; a type with too few questions gives its
- * share to the others). Within a type, questions she has missed are more
- * likely to be picked when `history` is supplied. The final order is shuffled.
- * If the pool is too small, the session simply has fewer than `length` items.
+ * Questions she has down (see `isMastered`) are set aside: a session is filled
+ * from the others first, and takes mastered ones (longest unseen first) only
+ * when the others run out. Each requested type gets a share in proportion to
+ * how many of its questions are not yet mastered, so equal piles give equal
+ * shares and a small pile is not asked over and over beside a large one.
+ * Within a type, questions she has missed are more likely to be picked when
+ * `history` is supplied. The final order is shuffled. If the pool is too
+ * small, the session simply has fewer than `length` items.
  */
 export function buildSession(input: BuildSessionInput): PracticeSession {
   const rng = makeRng(deriveSeed(input.seed, "build"));
@@ -132,39 +148,54 @@ export function buildSession(input: BuildSessionInput): PracticeSession {
   const missed = new Set(input.scope.kind === "missed" ? notebookQuestionIds(history) : []);
   const formats = [...new Set(input.formats)];
 
-  const byType = new Map<QuestionType, Question[]>();
-  const seen = new Set<string>();
-  for (const p of [...input.pool].sort((a, b) => (a.question.id < b.question.id ? -1 : 1))) {
-    const q = p.question;
-    if (seen.has(q.id) || !formats.includes(q.type) || !inScope(p, input.scope, missed)) continue;
-    seen.add(q.id);
-    const list = byType.get(q.type);
-    if (list) list.push(q);
-    else byType.set(q.type, [q]);
-  }
-
-  // Balanced quotas: hand out one question at a time to each type in turn.
-  const types = shuffled([...byType.keys()].sort(), rng);
-  const quota = new Map<QuestionType, number>(types.map((t) => [t, 0]));
-  const capacity = types.reduce((s, t) => s + (byType.get(t) as Question[]).length, 0);
-  const target = Math.min(input.length, capacity);
-  let given = 0;
-  while (given < target) {
-    for (const t of types) {
-      if (given >= target) break;
-      if ((quota.get(t) as number) < (byType.get(t) as Question[]).length) {
-        quota.set(t, (quota.get(t) as number) + 1);
-        given++;
-      }
-    }
-  }
-
   // Her attempts by question once, so weighing a question does not read the whole history.
   const attemptsOf = new Map<string, History[number][]>();
   for (const a of history) {
     const list = attemptsOf.get(a.questionId);
     if (list) list.push(a);
     else attemptsOf.set(a.questionId, [a]);
+  }
+
+  const byType = new Map<QuestionType, Question[]>();
+  const mastered: Question[] = [];
+  const seen = new Set<string>();
+  for (const p of [...input.pool].sort((a, b) => (a.question.id < b.question.id ? -1 : 1))) {
+    const q = p.question;
+    if (seen.has(q.id) || !formats.includes(q.type) || !inScope(p, input.scope, missed)) continue;
+    seen.add(q.id);
+    if (isMastered(attemptsOf.get(q.id) ?? [])) {
+      mastered.push(q);
+      continue;
+    }
+    const list = byType.get(q.type);
+    if (list) list.push(q);
+    else byType.set(q.type, [q]);
+  }
+
+  // Shares in proportion to each type's pile. The whole parts are handed out first; the
+  // slots left over are drawn by chance in proportion to the fractions, so over many
+  // sessions a type's share matches its pile and a small type still comes up sometimes.
+  const types = shuffled([...byType.keys()].sort(), rng);
+  const size = (t: QuestionType) => (byType.get(t) as Question[]).length;
+  const capacity = types.reduce((s, t) => s + size(t), 0);
+  const target = Math.min(input.length, capacity);
+  const quota = new Map<QuestionType, number>();
+  const leftovers: Array<{ t: QuestionType; key: number }> = [];
+  let given = 0;
+  for (const t of types) {
+    const exact = capacity === 0 ? 0 : (target * size(t)) / capacity;
+    const whole = Math.floor(exact);
+    quota.set(t, whole);
+    given += whole;
+    const fraction = exact - whole;
+    const draw = rng();
+    if (fraction > 1e-9) leftovers.push({ t, key: draw ** (1 / fraction) });
+  }
+  leftovers.sort((a, b) => b.key - a.key); // stable: equal keys keep the seeded order
+  for (const { t } of leftovers) {
+    if (given >= target) break;
+    quota.set(t, (quota.get(t) as number) + 1);
+    given++;
   }
 
   // Weighted sampling without replacement (Efraimidis-Spirakis): larger weight, larger key.
@@ -176,6 +207,19 @@ export function buildSession(input: BuildSessionInput): PracticeSession {
     }));
     keyed.sort((a, b) => b.key - a.key || (a.q.id < b.q.id ? -1 : 1));
     chosen.push(...keyed.slice(0, quota.get(t) as number).map((k) => k.q));
+  }
+
+  // Not enough left that she has not mastered: fill up with mastered ones, longest unseen first.
+  const short = Math.min(input.length - chosen.length, mastered.length);
+  if (short > 0) {
+    const lastSeen = (q: Question) => {
+      let latest = "";
+      for (const a of attemptsOf.get(q.id) ?? []) if (a.at > latest) latest = a.at;
+      return latest;
+    };
+    const keyed = mastered.map((q) => ({ q, at: lastSeen(q), key: rng() }));
+    keyed.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : b.key - a.key));
+    chosen.push(...keyed.slice(0, short).map((k) => k.q));
   }
 
   const items: SessionItem[] = shuffled(chosen, rng).map((q) => ({

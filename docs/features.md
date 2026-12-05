@@ -146,6 +146,13 @@ proposed for after the first release. See [architecture.md](architecture.md) for
   practice" shows only them. A lecture, folder or course star is the library's own favorite (the
   `favourite` field), so starring it here or in the library is the same star. The switch is remembered
   in this browser (`notes-practice-filter`).
+- **G14** Questions she has down are set aside (2026-12-04, her request): a question whose last three
+  answers were all correct is no longer picked for a session while other questions in the scope remain.
+  One wrong answer brings it back. When everything else is used up, mastered questions fill the session,
+  longest unseen first. Each question type's share of a session now follows how many of its questions
+  are not yet mastered (before, every type got an equal share, so a type with 10 questions was asked
+  again and again beside one with 600). The missed-questions notebook and the due deck are unchanged.
+  Code: `buildSession`, `isMastered` and `MASTERY_STREAK` in `packages/schema/src/practice/session.ts`.
 
 ## K. Citations
 

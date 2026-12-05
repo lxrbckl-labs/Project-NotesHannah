@@ -9,6 +9,7 @@ import {
   Attempt,
   buildSession,
   displayOrder,
+  isMastered,
   type PoolQuestion,
   PracticeSession,
   questionWeight,
@@ -166,11 +167,26 @@ describe("buildSession", () => {
       expect(values.reduce((a, b) => a + b, 0)).toBe(10);
     }
   });
-  it("hands the share of a short type to the others", () => {
+  it("shares follow the size of each type's pile", () => {
+    const uneven = pool({ multiple_choice: 30, flashcard: 10 });
+    let flash = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const s = buildSession(
+        base(uneven, { formats: ["multiple_choice", "flashcard"], length: 6, seed }),
+      );
+      expect(s.items).toHaveLength(6);
+      const n = s.items.filter((i) => i.type === "flashcard").length;
+      expect(n === 1 || n === 2).toBe(true); // 1.5 on average
+      flash += n;
+    }
+    expect(flash / 200).toBeGreaterThan(1.3);
+    expect(flash / 200).toBeLessThan(1.7);
+  });
+  it("takes everything when the session is as long as the pool", () => {
     const small = pool({ multiple_choice: 10, flashcard: 1 });
-    const s = buildSession(base(small, { formats: ["multiple_choice", "flashcard"], length: 6 }));
+    const s = buildSession(base(small, { formats: ["multiple_choice", "flashcard"], length: 11 }));
     expect(s.items.filter((i) => i.type === "flashcard")).toHaveLength(1);
-    expect(s.items.filter((i) => i.type === "multiple_choice")).toHaveLength(5);
+    expect(s.items.filter((i) => i.type === "multiple_choice")).toHaveLength(10);
   });
   it("is shorter than asked, not broken, when the pool is small", () => {
     const small = pool({ multiple_choice: 2, fill_blank: 1 });
@@ -338,6 +354,83 @@ describe("buildSession", () => {
       expect(buildSession(base(p, { length: 3, history }))).toEqual(
         buildSession(base(p, { length: 3, history })),
       );
+    });
+  });
+
+  describe("questions she has down are set aside", () => {
+    const right = (q: Question, from: number, n = 3) =>
+      Array.from({ length: n }, (_, i) => attempt(q, true, from + i));
+    const qs = (p: PoolQuestion[]) => p.map((x) => x.question);
+    const picked = (s: PracticeSession) => new Set(s.items.map((i) => i.questionId));
+
+    it("mastered: the last three answers correct; a miss brings it back", () => {
+      const [q] = qs(pool({ multiple_choice: 1 })) as [Question];
+      expect(isMastered([])).toBe(false);
+      expect(isMastered(right(q, 1, 2))).toBe(false);
+      expect(isMastered(right(q, 1))).toBe(true);
+      expect(isMastered([attempt(q, false, 1), ...right(q, 2)])).toBe(true);
+      expect(isMastered([...right(q, 1), attempt(q, false, 9)])).toBe(false);
+      // order of arrival does not matter, only the time
+      expect(isMastered([attempt(q, false, 9), ...right(q, 1)])).toBe(false);
+    });
+    it("never picks a mastered question while others remain, for every seed", () => {
+      const p = pool({ multiple_choice: 12 });
+      const done = qs(p).slice(0, 6);
+      const history = done.flatMap((q, i) => right(q, i * 10));
+      for (let seed = 0; seed < 100; seed++) {
+        const s = buildSession(base(p, { formats: ["multiple_choice"], length: 6, seed, history }));
+        expect(s.items).toHaveLength(6);
+        for (const q of done) expect(picked(s).has(q.id)).toBe(false);
+      }
+    });
+    it("a miss after mastering puts the question back in play", () => {
+      const p = pool({ multiple_choice: 4 });
+      const all = qs(p);
+      const history = [
+        ...all.flatMap((q, i) => right(q, i * 10)),
+        attempt(all[0] as Question, false, 99),
+      ];
+      const s = buildSession(base(p, { formats: ["multiple_choice"], length: 1, history }));
+      expect(picked(s)).toEqual(new Set([(all[0] as Question).id]));
+    });
+    it("fills up with mastered questions, longest unseen first, when the rest run out", () => {
+      const p = pool({ multiple_choice: 5 });
+      const all = qs(p);
+      // 0, 1, 2 mastered (0 longest ago), 3 and 4 not
+      const history = [0, 1, 2].flatMap((i) => right(all[i] as Question, i * 10));
+      const s = buildSession(base(p, { formats: ["multiple_choice"], length: 4, history }));
+      expect(picked(s)).toEqual(new Set([all[3], all[4], all[0], all[1]].map((q) => q?.id)));
+      const everything = buildSession(
+        base(p, { formats: ["multiple_choice"], length: 10, history }),
+      );
+      expect(everything.items).toHaveLength(5);
+    });
+    it("still gives a full session when every question is mastered", () => {
+      const p = pool({ multiple_choice: 6 });
+      const history = qs(p).flatMap((q, i) => right(q, i * 10));
+      const s = buildSession(base(p, { formats: ["multiple_choice"], length: 4, history }));
+      expect(s.items).toHaveLength(4);
+      expect(new Set(s.items.map((i) => i.questionId)).size).toBe(4);
+    });
+    it("a small type is not asked over and over beside a large one", () => {
+      const p = pool({ multiple_choice: 600, matching: 18, fill_blank: 16, select_all: 10 });
+      const formats = ["multiple_choice", "matching", "fill_blank", "select_all"];
+      let mc = 0;
+      for (let seed = 0; seed < 100; seed++) {
+        const s = buildSession(base(p, { formats, length: 10, seed }));
+        expect(s.items).toHaveLength(10);
+        mc += s.items.filter((i) => i.type === "multiple_choice").length;
+      }
+      expect(mc / 100).toBeGreaterThan(8.8);
+      expect(mc / 100).toBeLessThan(9.8); // the small types still appear
+    });
+    it("is reproducible with mastered questions in the pool", () => {
+      const p = pool({ multiple_choice: 6, matching: 6 });
+      const history = qs(p)
+        .slice(0, 9)
+        .flatMap((q, i) => right(q, i * 10));
+      const a = buildSession(base(p, { length: 8, history }));
+      expect(buildSession(base(p.slice().reverse(), { length: 8, history }))).toEqual(a);
     });
   });
 });
