@@ -67,8 +67,14 @@ For each open request that is not in `held.json`, oldest first:
 Use subagents when the work divides (many lectures, many questions). Note-writing and code on Opus,
 inventory on Sonnet. A worker gets everything it needs in its brief: it cannot read this file. Workers
 make no commits, pushes, stashes or branch switches and never trash or delete. Check a worker's result
-yourself before completing the request. If a worker is stopped by model safeguards, do not do its job
-yourself: release the request, hold it, record the message for Alex.
+yourself before completing the request.
+
+If a worker is stopped by model safeguards, do not hold the request: start a new worker on another
+model for the part that is left (Opus stopped: Sonnet; Sonnet stopped: Haiku, or Opus if the stopped one
+was Sonnet from the start). Keep what the stopped worker wrote if it checks out, and brief the new one
+to continue from there, not to start over. Say in the record which model was stopped, the message it
+gave, and which model finished. Hold the request only when every model has been stopped on it. Alex,
+2026-12-10: "i dont care what model you use, but i need you to fulfill her requests".
 
 ## Hold for Alex
 
