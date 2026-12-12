@@ -308,6 +308,47 @@ describe("inserting from the ribbon", () => {
   });
 });
 
+describe("the pickers that open from a ribbon button", () => {
+  // Each of these buttons opens a popover. A wrapper between the popover's trigger and the button
+  // once swallowed the click, so the highlighter, the block color and the link all did nothing.
+  it("highlights the selected words in the color she picks, and takes it off again", async () => {
+    await open([paragraph("beta blockers")]);
+    await startTyping();
+    act(() => void liveEditor().commands.setTextSelection({ from: 1, to: 5 }));
+    const { allowed } = press("Highlight color");
+    expect(allowed).toBe(false);
+    const yellow = await screen.findByRole("button", { name: "Yellow highlight" });
+    fireEvent.mouseDown(yellow);
+    fireEvent.click(yellow);
+    expect(liveEditor().getJSON().content?.[0]?.content?.[0]).toMatchObject({
+      text: "beta",
+      marks: [{ type: "highlight", attrs: { color: "yellow" } }],
+    });
+    // The selection is still hers, so a second color replaces the first.
+    expect(liveEditor().state.selection.to).toBe(5);
+    const green = await screen.findByRole("button", { name: "Green highlight" });
+    fireEvent.click(green);
+    expect(liveEditor().getAttributes("highlight").color).toBe("green");
+    fireEvent.click(await screen.findByRole("button", { name: "No highlight" }));
+    expect(liveEditor().isActive("highlight")).toBe(false);
+  });
+
+  it("opens the block colors", async () => {
+    await open([paragraph("beta blockers")]);
+    await startTyping();
+    press("Block color");
+    expect(await screen.findByRole("button", { name: "Blue block" })).toBeInTheDocument();
+  });
+
+  it("opens the link field", async () => {
+    await open([paragraph("beta blockers")]);
+    await startTyping();
+    act(() => void liveEditor().commands.setTextSelection({ from: 1, to: 5 }));
+    press("Link");
+    expect(await screen.findByRole("textbox", { name: "Link address" })).toBeInTheDocument();
+  });
+});
+
 describe("typing marks", () => {
   const cases: Array<[string, string, string]> = [
     ["**bold** ", "bold", "bold"],

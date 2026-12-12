@@ -21,6 +21,13 @@ never lowered a question's chance, so for her exam 7 or 8 of every 10 questions 
 (599 multiple-choice questions shared the rest). Fix: features.md G14. First work done from the Mac mini,
 which has its own key for her account ("Mac mini" in her Settings).
 
+Published 2026-12-11: 1.0.17, after Hannah said highlighting does not work. Cause: in the document bar and
+the selection bubble, the highlighter, Block color and Link buttons each open a popover, and a tooltip
+wrapper sat between the popover's trigger and the button. The wrapper dropped the click, so the three
+buttons opened nothing (the `==words==` shortcut, the keyboard shortcut and the bar's "More" menu still
+worked). Fix: the tooltip goes around the trigger (`editor/tools.tsx`); three tests in `ribbon.test.tsx`
+fail on the old code. Not confirmed either way: highlighting from "More" inside a table cell.
+
 Since 2026-12-04 the Mac mini checks for her requests every 15 minutes (LaunchAgent
 `com.lxrbckl.notes-hannah-requests`, files in `skill/`, deploy.md "The requests routine"). On Alex's
 standing word it does what she asks, app changes and publishes included, and records each run in

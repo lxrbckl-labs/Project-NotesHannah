@@ -307,6 +307,7 @@ export function MarkButtons({
 /** A swatch grid in a popover that never takes the focus, so the selection stays. */
 export function SwatchPopover({
   trigger,
+  name,
   tooltip,
   label,
   side,
@@ -314,7 +315,13 @@ export function SwatchPopover({
   open,
   onOpenChange,
 }: {
+  /**
+   * The button itself, with nothing around it: the popover hands it the click and its state, and
+   * a wrapper in between (a tooltip, say) would drop them and the button would open nothing.
+   */
   trigger: ReactNode;
+  /** The button's name, the hint where there is no longer one. */
+  name: string;
   /** Hover hint; null on touch. */
   tooltip: string | null;
   label: string;
@@ -323,13 +330,14 @@ export function SwatchPopover({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const button = <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>;
   return (
     <RadixPopover.Root
       {...(open !== undefined ? { open } : {})}
       {...(onOpenChange ? { onOpenChange } : {})}
     >
-      {tooltip ? <Tooltip content={tooltip}>{button}</Tooltip> : button}
+      <Tooltip content={tooltip ?? name}>
+        <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
+      </Tooltip>
       <RadixPopover.Portal>
         <RadixPopover.Content
           side={side}
@@ -404,32 +412,31 @@ export function HighlightPicker({
 }) {
   const square = useToolSquareClass();
   const trigger = (
-    <Tooltip content="Highlight color">
-      <button
-        type="button"
-        aria-label="Highlight color"
-        disabled={!editor}
-        onMouseDown={keepCaret}
-        data-hue={current ?? "yellow"}
-        className={cn(square, "relative text-text-muted hover:bg-surface-muted hover:text-text")}
-      >
-        <Highlighter />
-        {/* The current highlighter colour, as a bar under the pen. */}
-        <span
-          aria-hidden
-          className={cn(
-            "absolute right-2 bottom-1.5 left-2 h-1 rounded-pill xl:right-1.5 xl:bottom-1 xl:left-1.5",
-            current ? "bg-tone-solid" : "bg-hue-yellow-solid opacity-60",
-          )}
-        />
-      </button>
-    </Tooltip>
+    <button
+      type="button"
+      aria-label="Highlight color"
+      disabled={!editor}
+      onMouseDown={keepCaret}
+      data-hue={current ?? "yellow"}
+      className={cn(square, "relative text-text-muted hover:bg-surface-muted hover:text-text")}
+    >
+      <Highlighter />
+      {/* The current highlighter colour, as a bar under the pen. */}
+      <span
+        aria-hidden
+        className={cn(
+          "absolute right-2 bottom-1.5 left-2 h-1 rounded-pill xl:right-1.5 xl:bottom-1 xl:left-1.5",
+          current ? "bg-tone-solid" : "bg-hue-yellow-solid opacity-60",
+        )}
+      />
+    </button>
   );
   const pick = (fn: (e: Editor) => void) => {
     if (editor && !editor.isDestroyed) fn(editor);
   };
   return (
     <SwatchPopover
+      name="Highlight color"
       label="Highlight colors"
       side={side}
       trigger={trigger}
@@ -482,33 +489,32 @@ export function BlockColourPicker({
   const [open, setOpen] = useState(false);
   const square = useToolSquareClass();
   const trigger = (
-    <Tooltip content="Block color">
-      <button
-        type="button"
-        aria-label="Block color"
-        disabled={disabled}
-        onMouseDown={keepCaret}
-        data-hue={current ?? undefined}
-        className={cn(square, "relative text-text-muted hover:bg-surface-muted hover:text-text")}
+    <button
+      type="button"
+      aria-label="Block color"
+      disabled={disabled}
+      onMouseDown={keepCaret}
+      data-hue={current ?? undefined}
+      className={cn(square, "relative text-text-muted hover:bg-surface-muted hover:text-text")}
+    >
+      <span
+        aria-hidden
+        className={cn("text-[17px] leading-none font-semibold", current && "text-tone-text")}
       >
-        <span
-          aria-hidden
-          className={cn("text-[17px] leading-none font-semibold", current && "text-tone-text")}
-        >
-          A
-        </span>
-        <span
-          aria-hidden
-          className={cn(
-            "absolute right-2.5 bottom-1.5 left-2.5 h-1 rounded-pill xl:right-2 xl:bottom-1 xl:left-2",
-            current ? "bg-tone-solid" : "bg-text",
-          )}
-        />
-      </button>
-    </Tooltip>
+        A
+      </span>
+      <span
+        aria-hidden
+        className={cn(
+          "absolute right-2.5 bottom-1.5 left-2.5 h-1 rounded-pill xl:right-2 xl:bottom-1 xl:left-2",
+          current ? "bg-tone-solid" : "bg-text",
+        )}
+      />
+    </button>
   );
   return (
     <SwatchPopover
+      name="Block color"
       label="Block colors"
       side={side}
       open={open}
@@ -553,13 +559,13 @@ export function LinkPicker({
   editor,
   current,
   side = "bottom",
-  tooltips = true,
   onOpenChange,
   anchor,
 }: {
   editor: Editor | null;
   current: string | null;
   side?: "top" | "bottom";
+  /** Kept for the callers: the hint is the same "Link" with or without it. */
   tooltips?: boolean;
   /** The address field takes the focus: the phone dock stays up while it is open. */
   onOpenChange?: (open: boolean) => void;
@@ -586,34 +592,31 @@ export function LinkPicker({
   }
   const chain = () => (editor && !editor.isDestroyed ? chainOf(editor) : null);
   const trigger = (
-    <Tooltip content="Link">
-      <button
-        type="button"
-        aria-label="Link"
-        aria-pressed={Boolean(current)}
-        disabled={!editor}
-        onMouseDown={keepCaret}
-        className={cn(
-          square,
-          current
-            ? "bg-accent text-accent-contrast"
-            : "text-text-muted hover:bg-surface-muted hover:text-text",
-        )}
-      >
-        <Link2 />
-      </button>
-    </Tooltip>
+    <button
+      type="button"
+      aria-label="Link"
+      aria-pressed={Boolean(current)}
+      disabled={!editor}
+      onMouseDown={keepCaret}
+      className={cn(
+        square,
+        current
+          ? "bg-accent text-accent-contrast"
+          : "text-text-muted hover:bg-surface-muted hover:text-text",
+      )}
+    >
+      <Link2 />
+    </button>
   );
   return (
     <RadixPopover.Root open={open} onOpenChange={setOpen}>
       {anchor ? (
         <RadixPopover.Anchor virtualRef={anchor.ref} />
-      ) : tooltips ? (
+      ) : (
+        // The tooltip goes around the trigger: between the two it would drop the click.
         <Tooltip content="Link">
           <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
         </Tooltip>
-      ) : (
-        <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
       )}
       <RadixPopover.Portal>
         <RadixPopover.Content
