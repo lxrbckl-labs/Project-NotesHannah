@@ -28,10 +28,9 @@ const empty = (): CitedText => ({ text: [], citations: [], flags: [] });
 
 /** A drug card (D4): clinical fields kept apart, each with its own sources and flags. */
 export function DrugCardBlock({ block }: { block: Card }) {
-  const { editing, active, patch } = useBlockEdit(block);
+  const { editing, tools, patch } = useBlockEdit(block);
   const c = block.content;
   const tone = block.style?.color ?? CONCEPT_TYPE_HUE.drug;
-  const tools = editing && active;
 
   const setList = (key: ListKey, list: CitedText[], label: string) => patch({ [key]: list }, label);
   const editEntry = (key: ListKey, index: number, text: RichText) =>

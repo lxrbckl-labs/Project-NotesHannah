@@ -6,9 +6,8 @@ import { AddButton, Eyebrow, PlainInput, RemoveButton, useBlockEdit } from "./co
 
 /** A mnemonic (D6): the device large, then each letter with what it stands for. */
 export function MnemonicBlock({ block }: { block: BlockOf<"mnemonic"> }) {
-  const { editing, active, patch } = useBlockEdit(block);
+  const { editing, tools, patch } = useBlockEdit(block);
   const { device, topic, parts, note } = block.content;
-  const tools = editing && active;
   const base = block.style?.color;
   // Each letter gets its own lively hue, unless the block has a color of its own.
   const toneFor = (i: number) => base ?? seriesHue(i);

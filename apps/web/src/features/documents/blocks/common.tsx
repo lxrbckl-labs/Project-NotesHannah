@@ -4,12 +4,16 @@ import { type InputHTMLAttributes, type ReactNode, useEffect, useState } from "r
 import { cn } from "../../../lib/cn";
 import { useActions, useSignal, useView } from "../context";
 import { patchContent, replaceContent } from "../model/gestures";
+import { useSettled } from "../ui/gesture";
 
 /** What a block renderer needs to edit itself. */
 export function useBlockEdit(block: Block) {
   const actions = useActions();
   const { editing, isTouch, layout } = useView();
   const active = useSignal(actions.active, (id) => id === block.id);
+  // The block's editing tools (add and remove buttons, empty fields to fill) come and go only
+  // between presses, so the text under her pointer never moves while she taps or drags.
+  const tools = useSettled(editing && active);
   const patch = (content: Record<string, unknown>, label = "Edit") =>
     actions.perform(
       Object.values(content).some((value) => value === undefined)
@@ -17,7 +21,7 @@ export function useBlockEdit(block: Block) {
         : patchContent(actions.documentId, block.id, content),
       label,
     );
-  return { actions, editing, active, isTouch, layout, patch };
+  return { actions, editing, active, tools, isTouch, layout, patch };
 }
 
 /**

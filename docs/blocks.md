@@ -80,7 +80,7 @@ The examples are the registry's own minimal examples; `EXAMPLE_CITATION` is
 | `checklist` | Study tasks | `items` 1–100, each a string or `{ text, checked }` | no |
 | `quote` | A quoted passage | `text` (5,000), `attribution` | yes |
 | `divider` | Section break | none (`content` may be left out) | no |
-| `table` | Grid of rich text | `rows` 1–60 × 1–10 cells (2,000 each, equal length), `headerRow` (default true), `headerColumn`, `caption` | yes |
+| `table` | Grid of rich text | `rows` 1–60 × 1–10 cells (2,000 each, equal length), `headerRow` (default true), `headerColumn`, `caption`, optional `columnWidths` (px, 48–1,200 or null, one per column) and `rowHeights` (px, 24–800 or null, one per row; a row is never shorter than its text), set when she drags an edge; leave them out unless asked | yes |
 | `image` | An uploaded page or a region of one | `source { fileId, pageId?, region? }`, `alt` (required), `caption` | no |
 | `callout` | Boxed note | `kind` info, tip, warning, important, definition, exam_tip; `title`; `text` (5,000) | yes |
 | `drug_card` | One drug | `name`, `concept`, `brandNames` (10), `drugClass`, `mechanism`, and lists of up to 20: `indications`, `adverseEffects`, `contraindications`, `interactions`, `monitoring`, `counselling`, `dosingNotes` | yes |

@@ -28,6 +28,17 @@ buttons opened nothing (the `==words==` shortcut, the keyboard shortcut and the 
 worked). Fix: the tooltip goes around the trigger (`editor/tools.tsx`); three tests in `ribbon.test.tsx`
 fail on the old code. Not confirmed either way: highlighting from "More" inside a table cell.
 
+Published 2026-12-12: 1.0.18, after Hannah said highlighting is still broken and asked to resize table rows
+and columns. The highlighter itself worked (checked in Chrome and Safari's engine, at computer, iPad and
+iPhone sizes, from the bar, the bubble and "More", in every block type). What failed was getting words
+selected: (1) the first drag across a block not yet being typed in left only a caret (features.md D1b), and
+(2) a table showed its edit buttons on the press itself, pushing its rows down mid-press, so a drag selected
+page text no editor held and a tap on an iPad landed a row up (D1a). Her saves show it: highlights saved
+fine in the afternoon, then none across hundreds of evening edits in tables and lists. Also new: tables
+resize by dragging column and row edges (D2), and a press in a cell's padding types in that cell. Tests:
+`e2e/highlight-and-tables.spec.ts` (the drag and the table tap fail on the old code), `tableSize.test.ts`,
+schema tests for `columnWidths` and `rowHeights`.
+
 Since 2026-12-04 the Mac mini checks for her requests every 15 minutes (LaunchAgent
 `com.lxrbckl.notes-hannah-requests`, files in `skill/`, deploy.md "The requests routine"). On Alex's
 standing word it does what she asks, app changes and publishes included, and records each run in

@@ -548,6 +548,11 @@ export const SECTIONS: GuideSection[] = [
         kind: "p",
         text: "On a narrower screen the less used buttons fold into a More menu. On a phone the same tools sit in a bar just above the keyboard, and it scrolls sideways. On a computer, selecting text also shows a small bar right beside the selection.",
       },
+      { kind: "h3", text: "Tables" },
+      {
+        kind: "p",
+        text: "Tap a table in Edit mode to add or remove rows and columns. To make a column wider or narrower, drag its right edge; to make a row taller, drag its bottom edge. A thin blue line shows the edge you are on. Fit columns to text, under the table, undoes the column widths, and a double-click on a row's edge fits that row back to its text. The sizes stay in Read mode too.",
+      },
       { kind: "h3", text: "Formatting as you type" },
       {
         kind: "p",

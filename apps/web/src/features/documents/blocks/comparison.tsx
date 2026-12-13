@@ -12,10 +12,9 @@ const empty = (): CitedText => ({ text: [], citations: [], flags: [] });
  * it scrolls sideways with the drug column pinned.
  */
 export function ComparisonBlock({ block }: { block: Comparison }) {
-  const { editing, active, patch } = useBlockEdit(block);
+  const { editing, tools, patch } = useBlockEdit(block);
   const { openConcept } = useActions();
   const { title, attributes, rows } = block.content;
-  const tools = editing && active;
   const tone = block.style?.color ?? "blue";
 
   const setCell = (r: number, c: number, text: RichText) =>

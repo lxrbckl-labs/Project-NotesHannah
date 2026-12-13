@@ -777,3 +777,38 @@ describe("JSON Schema", () => {
     ).not.toThrow();
   });
 });
+
+describe("table sizes (her request of 2026-12-12)", () => {
+  const rows = [
+    ["Drug", "Start"],
+    ["Metoprolol", "25 mg"],
+  ];
+  it("keeps column widths and row heights set by dragging", () => {
+    const block = valid(
+      { type: "table", content: { rows, columnWidths: [180, 96], rowHeights: [null, 64] } },
+      "user",
+    );
+    const content = block.content as { columnWidths?: unknown; rowHeights?: unknown };
+    expect(content.columnWidths).toEqual([180, 96]);
+    expect(content.rowHeights).toEqual([null, 64]);
+  });
+  it("leaves them out when not set", () => {
+    const content = valid({ type: "table", content: { rows } }, "user").content as Record<
+      string,
+      unknown
+    >;
+    expect(content.columnWidths).toBeUndefined();
+    expect(content.rowHeights).toBeUndefined();
+  });
+  it("refuses a width or height outside the bounds", () => {
+    expect(
+      problems({
+        type: "table",
+        content: { rows, columnWidths: [BLOCK_LIMITS.tableColumnMinPx - 1] },
+      }),
+    ).not.toHaveLength(0);
+    expect(
+      problems({ type: "table", content: { rows, rowHeights: [BLOCK_LIMITS.tableRowMaxPx + 1] } }),
+    ).not.toHaveLength(0);
+  });
+});

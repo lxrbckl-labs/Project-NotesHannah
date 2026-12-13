@@ -469,3 +469,76 @@ img.ProseMirror-separator {
   }
   /* biome-ignore-end lint/complexity/noImportantStyles: over the shell's own display and padding */
 }
+
+/* A table whose columns she sized (blocks/table.tsx): each column wraps at its own width, at every
+   density, and long words break rather than spill. */
+.doc-table[data-sized="true"] .doc-cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.doc-table[data-sized="true"] .doc-cell-text {
+  max-width: none;
+}
+
+/* The edges to drag in a table being edited: a wide invisible strip on each column's right edge
+   and each row's bottom edge, with a thin accent line when pointed at, focused or dragged. */
+.doc-resize-col,
+.doc-resize-row {
+  z-index: var(--z-raised);
+  touch-action: none;
+  outline: none;
+}
+.doc-resize-col {
+  width: 12px;
+  margin-left: -6px;
+  cursor: col-resize;
+}
+.doc-resize-row {
+  height: 12px;
+  margin-top: -6px;
+  cursor: row-resize;
+}
+.doc-resize-col::after,
+.doc-resize-row::after {
+  content: "";
+  position: absolute;
+  background: var(--color-accent);
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.doc-resize-col::after {
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+}
+.doc-resize-row::after {
+  left: 0;
+  right: 0;
+  top: 5px;
+  height: 2px;
+}
+.doc-resize-col:is(:hover, :focus-visible, :active)::after,
+.doc-resize-row:is(:hover, :focus-visible, :active)::after {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  /* A finger needs a wider strip; the line shows faintly so she can find it. */
+  .doc-resize-col {
+    width: 24px;
+    margin-left: -12px;
+  }
+  .doc-resize-col::after {
+    left: 11px;
+    opacity: 0.35;
+  }
+  .doc-resize-row {
+    height: 24px;
+    margin-top: -12px;
+  }
+  .doc-resize-row::after {
+    top: 11px;
+    opacity: 0.35;
+  }
+}

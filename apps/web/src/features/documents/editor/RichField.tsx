@@ -4,6 +4,7 @@ import { cn } from "../../../lib/cn";
 import { RichTextView } from "../blocks/RichText";
 import { useActions, useSignal, useView } from "../context";
 import { type EditorLine, richTextSize } from "../model/richtext";
+import { noteDragStart } from "./dragSelect";
 import { type EditorKeys, InlineEditor } from "./InlineEditor";
 import type { LineKind } from "./lines";
 
@@ -157,6 +158,7 @@ export function RichField({
         if ((event.target as HTMLElement).closest(".doc-cite, .doc-concept, a, .doc-flag")) return;
         const offset = offsetFromPoint(event.currentTarget, event.clientX, event.clientY);
         event.preventDefault();
+        noteDragStart(event);
         actions.setActive(blockId);
         setMounted({ at: offset ?? "end" });
       }}
@@ -245,6 +247,7 @@ export function ListField({
         const target = event.target as HTMLElement;
         if (target.closest(".doc-cite, .doc-concept, a, .doc-check")) return;
         event.preventDefault();
+        noteDragStart(event);
         actions.setActive(blockId);
         const index = Number(
           target.closest<HTMLElement>("[data-line-index]")?.dataset.lineIndex ?? -1,

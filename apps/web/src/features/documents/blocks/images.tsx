@@ -104,7 +104,7 @@ function ImagePlaceholder({ failed, alt }: { failed: boolean; alt: string }) {
 }
 
 export function ImageBlock({ block }: { block: BlockOf<"image"> }) {
-  const { editing, active, patch } = useBlockEdit(block);
+  const { tools, patch } = useBlockEdit(block);
   const { image, failed } = usePageImage(block.content.source);
   const [zoom, setZoom] = useState(false);
   return (
@@ -125,7 +125,7 @@ export function ImageBlock({ block }: { block: BlockOf<"image"> }) {
       ) : (
         <ImagePlaceholder failed={failed} alt={block.content.alt} />
       )}
-      {editing && active && (
+      {tools && (
         <div className="mt-2 text-label">
           <PlainInput
             value={block.content.alt}
@@ -136,7 +136,7 @@ export function ImageBlock({ block }: { block: BlockOf<"image"> }) {
           />
         </div>
       )}
-      {(block.content.caption?.length || (editing && active)) && (
+      {(block.content.caption?.length || tools) && (
         <figcaption className="mt-2 text-center text-label text-text-muted">
           <RichField
             blockId={block.id}
@@ -177,13 +177,12 @@ export function ImageBlock({ block }: { block: BlockOf<"image"> }) {
 
 /** Labelled image (D7): numbered hotspots she can tap, with a legend underneath. */
 export function LabelledImageBlock({ block }: { block: BlockOf<"labelled_image"> }) {
-  const { editing, active, patch, actions } = useBlockEdit(block);
+  const { tools, patch, actions } = useBlockEdit(block);
   const { image, failed } = usePageImage(block.content.image);
   const [placing, setPlacing] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const hotspots = block.content.hotspots;
-  const tools = editing && active;
   useEffect(() => {
     if (!tools) setPlacing(false);
   }, [tools]);

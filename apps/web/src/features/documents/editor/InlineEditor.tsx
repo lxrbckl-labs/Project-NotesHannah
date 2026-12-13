@@ -16,6 +16,7 @@ import {
   type TiptapNode,
 } from "../model/richtext";
 import { SHORTCUT_PREFIX } from "../model/shortcuts";
+import { continueDrag } from "./dragSelect";
 import { inlineExtensions } from "./extensions";
 import { changeIndent, type LineKind, listLinesExtension } from "./lines";
 
@@ -375,6 +376,8 @@ export function InlineEditor(props: InlineEditorProps) {
     editor.commands.setTextSelection(pos);
     editor.view.focus();
     editor.commands.scrollIntoView();
+    // A drag that began on the static text goes on selecting in the editor.
+    return continueDrag(editor);
   }, [editor]);
 
   return <EditorContent editor={editor} className={props.className} />;

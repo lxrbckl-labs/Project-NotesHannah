@@ -101,7 +101,7 @@ export function layoutMindMap(root: MindMapNode, collapsed: ReadonlySet<string>)
 
 /** Mind map (D8): a tidy tree she can pan, zoom and fold, drawn with the colour tokens. */
 export function MindMapBlock({ block }: { block: BlockOf<"mind_map"> }) {
-  const { editing, active, patch, layout: screen } = useBlockEdit(block);
+  const { tools, patch, layout: screen } = useBlockEdit(block);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const laid = useMemo(
     () => layoutMindMap(block.content.root, collapsed),
@@ -333,7 +333,7 @@ export function MindMapBlock({ block }: { block: BlockOf<"mind_map"> }) {
           </IconButton>
         </div>
       </div>
-      {editing && active && (
+      {tools && (
         <MindMapOutline
           root={block.content.root}
           onChange={(root) => patch({ root }, "Edit mind map")}

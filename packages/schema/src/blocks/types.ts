@@ -21,6 +21,11 @@ export const BLOCK_LIMITS = {
   attributionChars: 200,
   tableRows: 60,
   tableColumns: 10,
+  /** Bounds for a column width and a row height set by dragging, in CSS pixels. */
+  tableColumnMinPx: 48,
+  tableColumnMaxPx: 1200,
+  tableRowMinPx: 24,
+  tableRowMaxPx: 800,
   tableCellChars: 2000,
   captionChars: 1000,
   altChars: 500,
@@ -156,6 +161,23 @@ export const TableContent = z
     /** The first column is a header. */
     headerColumn: z.boolean().default(false),
     caption: shortText(L.captionChars).optional(),
+    /**
+     * Column widths in CSS pixels, left to right, set by dragging a column's edge. Absent: the
+     * columns size to their text. A missing or null entry (or a list shorter than the row) falls
+     * back to the default width; extra entries are ignored.
+     */
+    columnWidths: z
+      .array(z.number().int().min(L.tableColumnMinPx).max(L.tableColumnMaxPx).nullable())
+      .max(L.tableColumns)
+      .optional(),
+    /**
+     * Row heights in CSS pixels, top to bottom, set by dragging a row's bottom edge. A row is never
+     * shorter than its text; null or missing means as tall as its text.
+     */
+    rowHeights: z
+      .array(z.number().int().min(L.tableRowMinPx).max(L.tableRowMaxPx).nullable())
+      .max(L.tableRows)
+      .optional(),
   })
   .refine((table) => table.rows.every((row) => row.length === table.rows[0]?.length), {
     error: "Every table row needs the same number of cells; use an empty string for a blank cell.",
