@@ -40,7 +40,7 @@ export function InstructionsCard() {
       />
 
       {list.length === 0 ? (
-        <p className="mt-4 rounded-control border border-dashed border-border-strong px-3.5 py-3 text-ui text-text-muted">
+        <p className="mt-4 rounded-control border border-dashed border-border-strong p-3 text-ui text-text-muted">
           None yet. A good first one: how you like lecture notes laid out, what to bold, and what to
           finish with.
         </p>
@@ -50,7 +50,7 @@ export function InstructionsCard() {
             <li
               key={item.id}
               data-testid="instruction-item"
-              className="flex items-start gap-3 rounded-control border border-border bg-bg px-3.5 py-2.5"
+              className="flex items-start gap-3 rounded-control border border-border bg-bg p-3"
             >
               <ScrollText size={18} aria-hidden className="mt-0.5 shrink-0 text-text-muted" />
               <div className="min-w-0 flex-1">
@@ -156,7 +156,9 @@ function InstructionForm({
       description="An agent reads this word for word, so write it the way you would explain it to a study partner."
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button data-cancel onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             variant="primary"
             data-testid="instruction-save"

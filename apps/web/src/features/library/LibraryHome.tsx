@@ -215,7 +215,7 @@ export function LibraryHome() {
             All files
           </span>
         </SectionTitle>
-        <Card padding="sm" className="p-2 md:p-3">
+        <Card padding="sm">
           {terms.isPending ? (
             <LoadingList rows={4} label="Loading library" />
           ) : terms.isError ? (
@@ -342,7 +342,7 @@ function ItemStrip({
   const items = query.data ?? [];
   if (items.length === 0) {
     return (
-      <p className="flex items-center gap-3 rounded-card border border-dashed border-border-strong bg-surface/55 px-4 py-4 backdrop-blur-md text-ui text-text-muted">
+      <p className="flex items-center gap-3 rounded-card border border-dashed border-border-strong bg-surface/55 p-4 backdrop-blur-md text-ui text-text-muted">
         {icon}
         {empty}
       </p>

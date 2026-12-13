@@ -55,13 +55,18 @@ export interface AnchoredOpen {
   onOpenChange: (open: boolean) => void;
 }
 
-/** A thin vertical rule between groups of controls. */
+/** A thin vertical rule between groups of controls: it runs the bar's full height, border to border. */
 export function Divider() {
   const inBar = useContext(InBarContext);
   return (
     <span
       aria-hidden
-      className={cn("w-px shrink-0 bg-border", inBar ? "mx-0.5 h-5" : "mx-1 h-6")}
+      // The rule is the bar's own border carried inside: the same color, so where they meet they read as
+      // one line. The document bar's border is the strong one; the floating selection toolbar's is not.
+      className={cn(
+        "-my-1 w-px shrink-0 self-stretch",
+        inBar ? "mx-0.5 bg-border-strong" : "mx-1 bg-border",
+      )}
     />
   );
 }

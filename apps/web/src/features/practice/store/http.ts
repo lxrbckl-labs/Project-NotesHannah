@@ -118,5 +118,10 @@ export function createHttpStore(options: HttpStoreOptions = {}): PracticeStore {
     updateExam: (id, patch) => call<ExamSummary>("PATCH", `/api/exams/${enc(id)}`, patch),
     deleteExam: (id) => call<void>("DELETE", `/api/exams/${enc(id)}`),
     examProgress: (id) => call<ExamProgress>("GET", `/api/exams/${enc(id)}/progress`),
+    examCounts: (id) => call("GET", `/api/exams/${enc(id)}/counts`),
+    listSetups: (examId) => call("GET", `/api/exams/${enc(examId)}/setups`),
+    saveSetup: (examId, name, mix) =>
+      call("PUT", `/api/exams/${enc(examId)}/setups`, { name, mix }),
+    deleteSetup: (setupId) => call<void>("DELETE", `/api/exams/setups/${enc(setupId)}`),
   };
 }

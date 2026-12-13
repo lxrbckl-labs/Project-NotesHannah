@@ -18,7 +18,6 @@ import { useModuleNavigation } from "./navigation";
 
 const BLURB: Record<FeatureKey, string> = {
   documents: "Study guides and notes you can read and edit will open here.",
-  canvas: "The canvas view of a document, with cards and connectors, will open here.",
   practice: "Practice questions, flashcards and your notebook of missed questions will live here.",
   practiceSession: "A practice session will run here.",
   exams: "Your exams, their dates and what each one covers will be listed here.",
@@ -82,7 +81,6 @@ function Loaded({ feature }: { feature: LoadedFeature }) {
 }
 
 export const DocumentsMount = () => <Mount feature="documents" />;
-export const CanvasMount = () => <Mount feature="canvas" />;
 export const PracticeMount = () => <Mount feature="practice" />;
 export const PracticeSessionMount = () => <Mount feature="practiceSession" />;
 export const ExamsMount = () => <Mount feature="exams" />;

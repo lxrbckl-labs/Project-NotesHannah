@@ -22,7 +22,6 @@ export interface MountContext {
 
 export type FeatureKey =
   | "documents"
-  | "canvas"
   | "practice"
   | "practiceSession"
   | "exams"
@@ -45,7 +44,6 @@ export const CONTRACT: Record<
     store: "createHttpDocumentStore",
     title: "Documents",
   },
-  canvas: { folder: "canvas", root: "CanvasView", store: "createHttpCanvasStore", title: "Canvas" },
   practice: {
     folder: "practice",
     root: "PracticeHome",
@@ -84,7 +82,7 @@ type Loader = () => Promise<Record<string, unknown>>;
 // The feature folders are built by other workers; a missing one is just "coming soon".
 // Vite resolves this glob at build time, so a module that appears later is picked up without edits here.
 const found = import.meta.glob<Record<string, unknown>>(
-  "../{documents,canvas,practice,exams,requests,concepts}/index.{ts,tsx}",
+  "../{documents,practice,exams,requests,concepts}/index.{ts,tsx}",
 );
 
 export interface LoadedFeature {

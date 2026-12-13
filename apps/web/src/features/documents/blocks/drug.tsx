@@ -107,7 +107,7 @@ export function DrugCardBlock({ block }: { block: Card }) {
       data-hue={tone}
       className="overflow-hidden rounded-panel border border-tone-border bg-surface shadow-raised"
     >
-      <header className="flex items-start gap-3.5 border-b border-tone-border bg-tone-soft px-5 py-4">
+      <header className="flex items-start gap-3.5 border-b border-tone-border bg-tone-soft p-4">
         <span
           aria-hidden
           className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-card bg-tone-text text-tone-soft shadow-card"

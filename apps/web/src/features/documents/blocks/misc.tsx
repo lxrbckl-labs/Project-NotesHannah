@@ -27,7 +27,7 @@ export function DividerBlock() {
 export function QuestionBlock({ block }: { block: BlockOf<"question"> }) {
   const { openQuestion } = useActions();
   return (
-    <div className="flex items-center gap-3.5 rounded-card border border-hue-green-border bg-hue-green-soft px-4 py-3.5">
+    <div className="flex items-center gap-3.5 rounded-card border border-hue-green-border bg-hue-green-soft p-4">
       <span
         aria-hidden
         className="flex size-10 shrink-0 items-center justify-center rounded-control bg-surface text-hue-green-text shadow-card"
@@ -50,7 +50,7 @@ export function UnknownBlock({ type, content }: { type: string; content: unknown
   const [open, setOpen] = useState(false);
   return (
     <div
-      className="rounded-card border border-dashed border-border bg-surface-muted/60 px-4 py-3 text-ui"
+      className="rounded-card border border-dashed border-border bg-surface-muted/60 p-4 text-ui"
       data-testid="unknown-block"
     >
       <div className="flex items-center gap-2.5">

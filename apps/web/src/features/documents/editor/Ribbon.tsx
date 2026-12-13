@@ -1,8 +1,8 @@
 import { type Block, COLOR_TOKENS, type ColorToken } from "@notes/schema";
 import {
   ChevronRight,
+  CircleHelp,
   Highlighter,
-  Keyboard,
   Link2,
   MoreHorizontal,
   Palette,
@@ -246,19 +246,16 @@ export function Ribbon({
         <Redo2 />
       </ToolButton>,
     );
-  const line = () => groups.length > 0 && groups.push(<Divider key={`line-${groups.length}`} />);
+  // No lines between the formatting groups: they are all ways to shape the text, and read as one run.
   if (!at(FOLD.style)) {
-    line();
     groups.push(<BlockStyleMenu key="style" target={target} narrow={at(FOLD.styleName)} />);
   }
   if (shown.length > 0) {
-    line();
     groups.push(
       <MarkButtons key="marks" editor={editor} marks={marks} tooltips={tips} only={shown} />,
     );
   }
   if (!at(FOLD.colours)) {
-    line();
     groups.push(
       <HighlightPicker key="highlight" editor={editor} current={marks.highlight} tooltips={tips} />,
       <BlockColourPicker
@@ -272,11 +269,9 @@ export function Ribbon({
     );
   }
   if (!at(FOLD.lists) || !at(FOLD.indent)) {
-    line();
     if (!at(FOLD.lists)) groups.push(<ActionButtons key="lists" items={lists} tooltips={tips} />);
     groups.push(<ActionButtons key="indent" items={indents} tooltips={tips} />);
   }
-  line();
   if (!at(FOLD.insert))
     groups.push(
       <InsertButton
@@ -331,7 +326,9 @@ export function Ribbon({
       />,
     );
   if (!at(FOLD.shortcuts)) {
-    line();
+    // Help starts the cluster of small tools that runs on into the bar's view buttons and history:
+    // a line before it, none inside the cluster.
+    if (groups.length > 0) groups.push(<Divider key="line-keys" />);
     groups.push(<ShortcutHelp key="keys" tooltips={tips} />);
   }
 
@@ -345,7 +342,7 @@ export function Ribbon({
         data-live={editor ? "true" : "false"}
         data-fold={fold}
         data-fit
-        className="flex min-w-0 flex-1 items-center gap-0.5"
+        className="flex min-w-0 items-center gap-0.5 self-stretch"
       >
         {groups}
         {at(FOLD.colours) && (
@@ -629,7 +626,7 @@ function MoreMenu({
           next.current = "shortcuts";
         }}
       >
-        <Row icon={<Keyboard />} label="Typing shortcuts" />
+        <Row icon={<CircleHelp />} label="Typing shortcuts" />
       </DropdownMenu.Item>,
     );
   return (

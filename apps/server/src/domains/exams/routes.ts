@@ -11,6 +11,7 @@ import {
 import type { ServerDeps } from "../../http/deps.js";
 import { AppError } from "../../http/errors.js";
 import { createExamsService, type ExamsService } from "./service.js";
+import { createExamSetups } from "./setups.js";
 
 const Offset = z.coerce.number().int().min(-840).max(840).optional();
 const ListQuery = z.object({
@@ -26,6 +27,7 @@ const UpcomingQuery = z.object({
   utcOffsetMinutes: Offset,
 });
 const OneQuery = z.object({ utcOffsetMinutes: Offset });
+const SetupsQuery = z.object({ courseId: NodeId });
 
 function parse<T extends z.ZodType>(schema: T, data: unknown): z.infer<T> {
   const result = schema.safeParse(data);
@@ -56,6 +58,7 @@ export function examsRoutes(
   service: ExamsService = createExamsService(deps),
 ): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+  const setups = createExamSetups(deps);
   const eid = (v: string | undefined) => {
     const r = ExamId.safeParse(v);
     if (!r.success) {
@@ -76,6 +79,21 @@ export function examsRoutes(
 
   app.get("/exams/upcoming", requireAuth, (c) => {
     return c.json(service.upcoming(getAuth(c), parse(UpcomingQuery, c.req.query())));
+  });
+
+  // Saved setups (question counts per type) of a course. Before "/exams/:id", which would take them.
+  app.get("/exams/setups", requireAuth, (c) => {
+    return c.json(setups.list(getAuth(c), parse(SetupsQuery, c.req.query()).courseId));
+  });
+
+  app.put("/exams/setups", requireWrite, async (c) => {
+    const example = { courseId: "nod_...", name: "Midterm", mix: { multiple_choice: 30 } };
+    return c.json({ setup: setups.save(getAuth(c), await readBody(c, example)) });
+  });
+
+  app.delete("/exams/setups/:id", requireWrite, requireSession, (c) => {
+    setups.remove(getAuth(c), c.req.param("id"));
+    return c.body(null, 204);
   });
 
   app.get("/exams/:id", requireAuth, (c) => {

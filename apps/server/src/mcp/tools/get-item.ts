@@ -371,7 +371,7 @@ function getDocument(ctx: ToolContext, id: string, input: GetInput): ToolOutput 
     }
   }
   lines.push(
-    `Full block JSON is in "blocks". Change blocks with edit_blocks; pass expectedRevision ${document.revision}.${ctx.available.has("study_map") ? ` Its study map: study_map {"action":"get","documentId":"${id}"}.` : ""}`,
+    `Full block JSON is in "blocks". Change blocks with edit_blocks; pass expectedRevision ${document.revision}.`,
   );
   return {
     text: lines.join("\n"),

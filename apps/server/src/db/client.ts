@@ -27,7 +27,7 @@ export function openDatabase(path: string): Db {
  * number range so parallel work never collides:
  *   0001-0099 accounts and core   0100-0199 library
  *   0200-0299 files and inbox     0300-0399 documents
- *   0400-0499 practice            0500-0599 concepts and canvas
+ *   0400-0499 practice            0500-0599 concepts (0550 canvas tables are unused)
  *   0600-0699 agent layer and integration   0700-0799 requests
  *   0800-0899 references
  *   0900-0949 per-person preferences   0950-0999 side notes

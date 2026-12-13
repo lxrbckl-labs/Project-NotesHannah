@@ -84,13 +84,11 @@ the agent regenerates the guide and her edit survives.
 Stage check: an agent builds a mixed quiz from a lecture; she takes it on a phone; the
 agent reads the results and builds a follow-up on the weak areas.
 
-## Stage 4: canvas and concepts
+## Stage 4: concepts (the canvas packages W20 and W21 were removed 2026-12-13)
 
 | ID | Package | Area | Features | Depends on |
 |---|---|---|---|---|
 | W19 | Concept schema, storage, drug-name check, cross-course filter | schema, server | F1, F4, F5 | W11 |
-| W20 | Canvas structure in the schema, automatic layout, MCP tools for cards, connectors and frames | schema, server | E2 | W11 |
-| W21 | Canvas view: cards, connectors, frames, hand editing, stickers, step-through, gestures | apps/web | E1, E3 to E6 | W20 |
 | W22 | Concept pages and graph view | apps/web | F2, F3 | W19 |
 | W30 | Brand and generic drill, built from the concepts | server, web | G12 | W19, W18 |
 

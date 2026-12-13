@@ -16,7 +16,6 @@ import type {
   UploadTicket,
   WriterOperation,
 } from "@notes/schema";
-import type { CanvasPort } from "../domains/canvas/index.js";
 import type { ConceptsService } from "../domains/concepts/index.js";
 import type { ExamsService } from "../domains/exams/index.js";
 import type { LibraryService } from "../domains/library/index.js";
@@ -252,9 +251,6 @@ export interface PreferencesToolPort {
   savedInstructions(auth: AuthContext): SavedInstruction[];
 }
 
-/** The study map (docs/canvas.md): read, set the structure, change; validation problems come back, not thrown. */
-export type CanvasToolPort = CanvasPort;
-
 /** Everything the MCP layer runs on. Only `library` is required. */
 export interface McpBackend {
   library: LibraryService;
@@ -266,7 +262,6 @@ export interface McpBackend {
   exams?: ExamsToolPort | undefined;
   requests?: RequestsToolPort | undefined;
   concepts?: ConceptsToolPort | undefined;
-  canvas?: CanvasToolPort | undefined;
   references?: ReferencesToolPort | undefined;
   marginNotes?: MarginNotesToolPort | undefined;
   notifications?: NotificationsToolPort | undefined;

@@ -282,6 +282,15 @@ img.ProseMirror-separator {
 .doc-block[data-active="true"] .doc-block-body {
   content-visibility: visible;
 }
+/*
+ * A block's body is clipped to its own box (the rule above). A card's shadow falls outside that box,
+ * so all that was left of it were dark wedges in the box's square corners, behind the card's rounded
+ * ones. A card on the page needs no shadow: its border sets it apart. One look for every block,
+ * selected or not.
+ */
+.doc-block-body > * {
+  box-shadow: none !important;
+}
 
 /* Comparison table: sticky first column on narrow screens. */
 .doc-sticky-col {
@@ -292,9 +301,21 @@ img.ProseMirror-separator {
 
 .doc-scroll-x {
   overflow-x: auto;
-  overscroll-behavior-x: contain;
+  /* Sideways only, and only when the content is wider than the box: never a few pixels of up and down. */
+  overflow-y: hidden;
+  /* No rubber band: at either end the box stops dead, like the app's own pages, instead of sliding past
+     its edge and springing back. Up and down is left alone, so the page still scrolls under the pointer. */
+  overscroll-behavior-x: none;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
+}
+
+/* A table or a comparison as a striped card: the fill of its heading row and of every second row.
+   Mixed from the text colour so the steps are plain to see on the dark theme as on the light one, and
+   solid, so a pinned first column hides what scrolls under it. */
+.doc-root {
+  --doc-table-head: color-mix(in oklab, var(--color-text) 14%, var(--color-surface));
+  --doc-table-stripe: color-mix(in oklab, var(--color-text) 6%, var(--color-surface));
 }
 
 /* A wide table: it scrolls inside its own box; a soft shadow at an edge means more that way. */
@@ -331,6 +352,13 @@ img.ProseMirror-separator {
     transparent
   );
 }
+/* Under the table's own bar the box has square top corners, and so do its edge shadows. */
+.doc-table-wrap[data-bar="true"]::before {
+  border-top-left-radius: 0;
+}
+.doc-table-wrap[data-bar="true"]::after {
+  border-top-right-radius: 0;
+}
 .doc-table-wrap[data-more-start="true"]::before,
 .doc-table-wrap[data-more-end="true"]::after {
   opacity: 1;
@@ -354,6 +382,14 @@ img.ProseMirror-separator {
 .doc-block[data-linked="true"] > .doc-block-body {
   border-radius: var(--radius-control);
   box-shadow: 0 0 0 2px var(--color-accent-border);
+}
+/* Around a card, the outline takes the card's own corners, so the two curves run side by side. */
+.doc-block[data-linked="true"]
+  > .doc-block-body:has(> .rounded-card, > figure > .doc-table-wrap, > figure > .doc-scroll-x) {
+  border-radius: var(--radius-card);
+}
+.doc-block[data-linked="true"] > .doc-block-body:has(> .rounded-panel) {
+  border-radius: var(--radius-panel);
 }
 @keyframes doc-flash {
   0% {
@@ -456,6 +492,24 @@ img.ProseMirror-separator {
   }
   :is([data-doc-page="wide"], [data-doc-page="full"]) .doc-drop {
     max-width: calc(100% - 3rem);
+  }
+
+  /* Flush page (the bar's "Flush page" button): the sheet of paper stops being a card on the desk. No
+     margin around it, no rounded corners, no frame or shadow: it fills the content area edge to edge. Its
+     inner padding stays, so the text does not sit against the edge. */
+  [data-doc-flush="true"] .doc-page {
+    width: 100%;
+    max-width: none;
+    margin-top: 0;
+    border-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  [data-doc-flush="true"] .doc-page .prose-reading {
+    max-width: none;
+  }
+  [data-doc-flush="true"] .doc-drop {
+    max-width: none;
   }
 
   /* Full screen: the app's top bar (with its tabs), both sidebars and the phone's tab bar go; the document's

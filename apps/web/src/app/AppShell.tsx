@@ -24,7 +24,7 @@ import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router";
 import { PillMark } from "../components/art/pills";
 import { Badge } from "../components/ui/badge";
 import { IconButton } from "../components/ui/button";
-import { Tooltip } from "../components/ui/tooltip";
+import { HotkeyTooltip, Tooltip } from "../components/ui/tooltip";
 import { useMe, useSignOut } from "../features/auth/useAuth";
 import {
   HotkeyProvider,
@@ -68,6 +68,7 @@ import { NavBadge, useBadges } from "./badges";
 import { HOME_DEFS } from "./home";
 import { SideResize, useSideWidth } from "./SideResize";
 import { SideSlide } from "./SideSlide";
+import { useSidebarSplit } from "./sidebarSplit";
 import { tabDirection } from "./tabDirection";
 import { TAB_DEFS } from "./tabs";
 import { usePageSlide } from "./usePageSlide";
@@ -83,7 +84,7 @@ const PANEL_KEY = "notes-panel";
 /**
  * Three layouts. Phone: one pane and a bottom tab bar. Tablet: a collapsible sidebar tree beside
  * the content. Computer: sidebar, content and an optional right panel. Tablet and computer answer to
- * keyboard shortcuts (features/hotkeys); the computer also shows their badges, unless she turned them off.
+ * keyboard shortcuts (features/hotkeys); the computer also shows their badges, once she turned them on (Settings).
  */
 export function AppShell() {
   const me = useMe();
@@ -382,7 +383,7 @@ function Shell() {
 
 /** A thin line between the groups of the header bar. */
 function BarLine() {
-  return <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />;
+  return <span aria-hidden className="-my-1 mx-1 w-px shrink-0 self-stretch bg-border-strong" />;
 }
 
 /** Where each "go to" pair leads. */
@@ -458,6 +459,40 @@ function NavItem({
   );
 }
 
+/** A sidebar destination as an icon alone, named in its hint (with its key) and for a screen reader. */
+function IconNav({
+  to,
+  label,
+  hotkey,
+  children,
+}: {
+  to: string;
+  label: string;
+  hotkey: string;
+  children: ReactNode;
+}) {
+  const keys = useHotkeyAria(hotkey);
+  return (
+    <HotkeyTooltip hotkey={hotkey} content={label}>
+      <NavLink
+        to={to}
+        aria-label={label}
+        aria-keyshortcuts={keys}
+        className={({ isActive }) =>
+          cn(
+            "flex size-11 shrink-0 items-center justify-center rounded-control transition-colors duration-(--duration-instant) xl:size-9",
+            isActive
+              ? "bg-accent-soft text-accent"
+              : "text-text-muted hover:bg-surface-muted hover:text-text",
+          )
+        }
+      >
+        {children}
+      </NavLink>
+    </HotkeyTooltip>
+  );
+}
+
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
     "flex min-h-11 items-center gap-3 rounded-control px-3 text-ui font-medium transition-colors duration-(--duration-instant) xl:min-h-9",
@@ -470,6 +505,8 @@ function Sidebar() {
   const dialogs = useLibraryDialogs();
   const badges = useBadges();
   const newTermKeys = useHotkeyAria("library.newTerm");
+  const terms = useRef<HTMLElement>(null);
+  const split = useSidebarSplit(terms);
   return (
     <aside
       data-testid="sidebar"
@@ -478,7 +515,14 @@ function Sidebar() {
       // not fit; then the whole sidebar scrolls, rather than growing past the window.
       className="pb-safe flex w-full min-w-0 flex-col overflow-y-auto border-r border-border bg-surface print:hidden"
     >
-      <nav aria-label="Main" className="grid gap-0.5 p-2">
+      <nav
+        aria-label="Main"
+        // Once she has sized the section below, these links take what is left and scroll if they must.
+        className={cn(
+          "grid content-start gap-0.5 p-2",
+          split.height !== null && "min-h-0 flex-1 overflow-y-auto",
+        )}
+      >
         <NavItem to="/library" end icon={<BookOpen size={18} aria-hidden />} hotkey="go.library">
           Library
         </NavItem>
@@ -527,48 +571,70 @@ function Sidebar() {
         </NavItem>
       </nav>
 
-      <div className="mt-4 flex items-center justify-between px-5 pb-1.5">
-        <h2 className="font-sans text-caption font-semibold uppercase tracking-wide text-text-muted">
-          Terms and courses
-        </h2>
-        <Tooltip content="New term" hotkey="library.newTerm">
-          <button
-            type="button"
-            onClick={() => dialogs.openCreate(null, "term")}
-            aria-label="New term"
-            aria-keyshortcuts={newTermKeys}
-            className="hit-area flex size-6 items-center justify-center rounded-inline text-accent hover:bg-accent-soft"
-          >
-            <Plus size={16} aria-hidden />
-          </button>
-        </Tooltip>
-      </div>
-      {/* At least a few rows tall, so the tree is never squeezed to nothing. */}
-      <div className="min-h-32 flex-1 overflow-y-auto pb-3">
-        <LibraryTree />
-      </div>
-
-      <div className="grid gap-0.5 border-t border-border p-2">
-        <NavItem to="/help" icon={<LifeBuoy size={18} aria-hidden />} hotkey="go.guide">
-          Guide
-        </NavItem>
-        <NavItem to="/settings" icon={<Settings size={18} aria-hidden />} hotkey="go.settings">
-          Settings
-        </NavItem>
-        {/* Sign out, and at the far right Alex's note to Hannah (features/letter). */}
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control px-3 text-left text-ui text-text-muted transition-colors duration-(--duration-instant) hover:bg-surface-muted hover:text-text xl:min-h-9"
-          >
-            <LogOut size={18} aria-hidden />
-            <span className="min-w-0 flex-1 truncate">
-              Sign out{me.data ? ` ${me.data.displayName}` : ""}
-            </span>
-          </button>
-          <LoveLetter />
+      {/* Terms and courses is a part of its own, with a top edge to drag: taller for a long term,
+          shorter to keep the links above in view. Her height is kept on this device. */}
+      <section
+        ref={terms}
+        aria-label="Terms and courses"
+        data-testid="terms-section"
+        style={split.height !== null ? { height: split.height } : undefined}
+        className={cn(
+          "flex min-h-32 flex-col border-t border-border",
+          split.height !== null ? "shrink-0" : "flex-1",
+        )}
+      >
+        {/* biome-ignore lint/a11y/useSemanticElements: a draggable splitter, not a rule */}
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize Terms and courses"
+          aria-valuenow={split.height ?? undefined}
+          tabIndex={0}
+          data-testid="terms-resize"
+          onPointerDown={split.onPointerDown}
+          onDoubleClick={split.reset}
+          onKeyDown={split.onKeyDown}
+          className="-mt-1 h-2 shrink-0 cursor-row-resize touch-none transition-colors duration-(--duration-instant) hover:bg-accent/40 focus-visible:bg-accent/60 focus-visible:outline-none"
+        />
+        <div className="flex shrink-0 items-center justify-between px-5 pt-2 pb-1.5">
+          <h2 className="font-sans text-caption font-semibold uppercase tracking-wide text-text-muted">
+            Terms and courses
+          </h2>
+          <Tooltip content="New term" hotkey="library.newTerm">
+            <button
+              type="button"
+              onClick={() => dialogs.openCreate(null, "term")}
+              aria-label="New term"
+              aria-keyshortcuts={newTermKeys}
+              className="hit-area flex size-6 items-center justify-center rounded-inline text-accent hover:bg-accent-soft"
+            >
+              <Plus size={16} aria-hidden />
+            </button>
+          </Tooltip>
         </div>
+        {/* At least a few rows tall, so the tree is never squeezed to nothing. */}
+        <div className="min-h-0 flex-1 overflow-y-auto pb-3">
+          <LibraryTree />
+        </div>
+      </section>
+
+      {/* One row of icons: the guide, settings and signing out, and at the far side Alex's note to Hannah
+          (features/letter). Each is named in its hint, with its key. */}
+      <div className="flex items-center gap-0.5 border-t border-border p-2">
+        <IconNav to="/help" label="Guide" hotkey="go.guide">
+          <LifeBuoy size={18} aria-hidden />
+        </IconNav>
+        <IconNav to="/settings" label="Settings" hotkey="go.settings">
+          <Settings size={18} aria-hidden />
+        </IconNav>
+        <IconButton
+          variant="bare"
+          label={`Sign out${me.data ? ` ${me.data.displayName}` : ""}`}
+          onClick={() => void signOut()}
+        >
+          <LogOut size={18} aria-hidden />
+        </IconButton>
+        <LoveLetter className="ml-auto" />
       </div>
     </aside>
   );

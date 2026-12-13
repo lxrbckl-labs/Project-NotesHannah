@@ -277,7 +277,7 @@ if (!converted) {
   });
   console.log("  an exam planned in 12 days");
 
-  // ---- concepts, requests and a canvas: the rest of what an agent leaves behind -----------------
+  // ---- concepts and requests: the rest of what an agent leaves behind -----------------
   const guideId = guide.documentId ?? guide.document?.id ?? guide.id;
   const [, bBeta, bList, , bTitrate, , bNonSel] = guide.blockIds;
   const concepts = await asAgent("POST", "/concepts/bulk", {
@@ -394,43 +394,6 @@ if (!converted) {
     links,
   });
   console.log("  one request waiting, one answered with links");
-
-  // A canvas with frames and labelled connectors.
-  const cards = [
-    { ref: "intro", content: { kind: "block", blockIds: [bBeta] } },
-    { ref: "agents", content: { kind: "block", blockIds: [bList] } },
-    { ref: "choose", content: { kind: "block", blockIds: [bTitrate] } },
-    { ref: "nonsel", content: { kind: "block", blockIds: [bNonSel] } },
-    { ref: "tip", content: { kind: "note", text: "Think: -olol = beta blocker" }, color: "yellow" },
-    ...(metoprolol
-      ? [
-          {
-            ref: "metoprolol",
-            content: { kind: "concept", conceptId: metoprolol.id, label: "metoprolol" },
-          },
-        ]
-      : []),
-  ];
-  await asAgent("PUT", `/documents/${guideId}/canvas/structure`, {
-    documentId: guideId,
-    cards,
-    connectors: [
-      { from: "intro", to: "agents", label: "two groups", kind: "leads_to" },
-      { from: "agents", to: "choose", label: "so choose by", kind: "leads_to" },
-      { from: "agents", to: "nonsel", label: "but also", kind: "related" },
-      { from: "tip", to: "agents", kind: "related" },
-    ],
-    frames: [
-      { ref: "basics", title: "The basics", color: "blue", members: ["intro", "agents", "tip"] },
-      {
-        ref: "selection",
-        title: "Choosing an agent",
-        color: "purple",
-        members: ["choose", "nonsel"],
-      },
-    ],
-  });
-  console.log("  a canvas with two frames and labeled connectors");
 }
 
 console.log(`\nSeeded. Sign in at ${appOrigin} as ${credentials.username}.`);

@@ -186,7 +186,7 @@ export function createMockBackend(options: MockOptions = {}) {
   /** Her saved instructions for agent requests (the preferences store). */
   let instructions: unknown[] = [];
   /** Whether the keyboard shortcut badges show (Settings). */
-  let shortcutBadges = true;
+  let shortcutBadges = false;
   /** Where the header's mark leads (Settings, "Home page"). */
   let homePage: HomePage = "library";
   /** Seconds before a notification's corner card closes by itself; null is never (Settings). */
@@ -995,6 +995,11 @@ export function createMockBackend(options: MockOptions = {}) {
         message: input.message,
         instructions: input.instructions ?? null,
         attachments: attached.map((f) => ({ fileId: f.id, name: f.originalName })),
+        documents: (input.documents ?? []).map((nodeId: string) => ({
+          nodeId,
+          title: "A document",
+          kind: "document" as const,
+        })),
         status: "waiting",
         createdBy: { type: "user", userId: user.id },
         claimedBy: null,

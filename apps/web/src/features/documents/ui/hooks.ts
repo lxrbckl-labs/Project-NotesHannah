@@ -78,6 +78,15 @@ export function useScrollEdges(ref: { current: HTMLElement | null }): {
   end: boolean;
 } {
   const [edges, setEdges] = useState({ start: false, end: false });
+  // After every render too: what is inside can stop overflowing without the box or its first child
+  // changing size (a table's column of buttons going away), and the shadow must not stay behind.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const start = el.scrollLeft > 1;
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setEdges((e) => (e.start === start && e.end === end ? e : { start, end }));
+  });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;

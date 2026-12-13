@@ -1,40 +1,22 @@
-import { CalendarClock, CalendarDays } from "lucide-react";
+import { ClipboardList, GraduationCap, Pencil, Play, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
+import { Button, IconButton } from "../../components/ui/button";
 import { Card, CardTitle } from "../../components/ui/card";
 import { ConfirmDialog } from "../../components/ui/dialog";
 import { Notice } from "../../components/ui/notice";
 import { PageHeader } from "../../components/ui/page-header";
 import { ProgressBar } from "../../components/ui/progress";
+import { BAR_BUTTON, IN_BAR, SectionTools } from "../../components/ui/section-bar";
 import { EmptyState, Spinner } from "../../components/ui/states";
+import { matchesWords } from "../../lib/search";
 import { formatDay } from "../practice/lib/dates";
 import { FILTER_KEYS, starredFirst, useExamStars, useStarFilter } from "../practice/lib/favourites";
 import { FavoriteStar, FavoritesFilter, NoFavorites } from "../practice/ui/Favorites";
 import { QUIET } from "../practice/ui/quiet";
 import { ExamForm } from "./ExamForm";
 import type { ExamInput, ExamSummary, ExamsApi, PickNodes } from "./types";
-
-export function daysLabel(days: number): string {
-  if (days < 0) return days === -1 ? "Yesterday" : `${-days} days ago`;
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  return `In ${days} days`;
-}
-
-/** An exam within three days is a warning; otherwise it is the accent; a past exam is plain. */
-function DaysBadge({ days }: { days: number }) {
-  const soon = days >= 0 && days <= 3;
-  return (
-    <Badge
-      tone={soon ? "warning" : days < 0 ? "neutral" : "accent"}
-      icon={soon ? <CalendarClock /> : <CalendarDays />}
-      className="shrink-0"
-    >
-      <span data-testid="days-remaining">{daysLabel(days)}</span>
-    </Badge>
-  );
-}
+import { useExamsUsed } from "./used";
 
 function useExams(api: ExamsApi, refreshKey: number) {
   const [exams, setExams] = useState<ExamSummary[] | null>(null);
@@ -71,7 +53,7 @@ function ProgressLine({ exam }: { exam: ExamSummary }) {
   );
 }
 
-/** A compact card for the home screen: the next few exams with days remaining and review progress. */
+/** A compact card for the home screen: the next few exams with their review progress. */
 export function UpcomingExamsCard({
   api,
   onPractice,
@@ -80,7 +62,8 @@ export function UpcomingExamsCard({
   limit = 3,
 }: {
   api: ExamsApi;
-  onPractice: (examId: string) => void;
+  /** Open the setup page for a new practice exam of it. */
+  onPractice: (exam: ExamSummary) => void;
   onOpenPlanner?: () => void;
   refreshKey?: number;
   limit?: number;
@@ -112,10 +95,9 @@ export function UpcomingExamsCard({
             <li key={e.id} className="space-y-2" data-testid="upcoming-exam">
               <div className="flex items-baseline justify-between gap-3">
                 <p className="min-w-0 truncate font-medium">{e.title}</p>
-                <DaysBadge days={e.daysRemaining} />
               </div>
               <ProgressLine exam={e} />
-              <Button variant="secondary" size="sm" onClick={() => onPractice(e.id)}>
+              <Button variant="secondary" size="sm" onClick={() => onPractice(e)}>
                 Practice for this
               </Button>
             </li>
@@ -127,15 +109,26 @@ export function UpcomingExamsCard({
 }
 
 /** The exam planner: exams per course, with date, coverage and review progress. */
+/** How many exams the "Recents" row shows. */
+const RECENT = 3;
+
+/** Search looks at the title, the course and what the exam covers. */
+const matches = (exam: ExamSummary, query: string) =>
+  matchesWords([exam.title, exam.course, ...exam.coverage.map((c) => c.title)], query);
+
 export function ExamPlanner({
   api,
   pickNodes,
   onPractice,
+  onContinue,
   refreshKey = 0,
 }: {
   api: ExamsApi;
   pickNodes: PickNodes;
-  onPractice: (examId: string) => void;
+  /** Open the setup page for a new practice exam of it. */
+  onPractice: (exam: ExamSummary) => void;
+  /** Pick up the practice exam she left unfinished. Without it no exam offers to continue. */
+  onContinue?: (sessionId: string) => void;
   refreshKey?: number;
 }) {
   const { exams, error, reload } = useExams(api, refreshKey);
@@ -143,6 +136,8 @@ export function ExamPlanner({
   const [deleting, setDeleting] = useState<ExamSummary | null>(null);
   const [filter, setFilter] = useStarFilter(FILTER_KEYS.exams);
   const examStars = useExamStars();
+  const [query, setQuery] = useState("");
+  const { used, touch } = useExamsUsed();
 
   if (error && !exams)
     return (
@@ -163,26 +158,52 @@ export function ExamPlanner({
   const starred = (e: ExamSummary) => examStars.stars.has(e.id);
   // Starred exams lead their course, and a course with a starred exam leads the page.
   const shown = starredFirst(
-    exams.filter((e) => filter === "all" || starred(e)),
+    exams.filter((e) => (filter === "all" || starred(e)) && matches(e, query)),
     starred,
   );
+  const searching = query.trim().length > 0;
+  // The few she last worked on or added, whichever is later, as titles: a press goes to that card.
+  const lastTouched = (e: ExamSummary) => Math.max(used[e.id] ?? 0, Date.parse(e.createdAt) || 0);
+  const recent =
+    searching || filter !== "all"
+      ? []
+      : [...exams].sort((a, b) => lastTouched(b) - lastTouched(a)).slice(0, RECENT);
   const shownCourses = [...new Set(shown.map((e) => e.course))];
   const save = async (input: ExamInput) => {
-    if (editing && editing !== "new") await api.updateExam(editing.id, input);
-    else await api.createExam(input);
+    if (editing && editing !== "new") {
+      await api.updateExam(editing.id, input);
+      touch(editing.id);
+    } else await api.createExam(input);
     await reload();
   };
 
   return (
     <div className="space-y-6" data-testid="exam-planner">
+      <SectionTools
+        search={
+          exams.length > 0 ? { value: query, onChange: setQuery, label: "Search exams" } : undefined
+        }
+        filter={
+          exams.length > 0 ? (
+            <FavoritesFilter value={filter} onChange={setFilter} className={IN_BAR} />
+          ) : null
+        }
+        action={
+          <Button
+            variant="primary"
+            size="sm"
+            className={BAR_BUTTON}
+            data-testid="add-exam"
+            aria-label="Add an exam"
+            onClick={() => setEditing("new")}
+          >
+            <Plus size={16} aria-hidden /> Exam
+          </Button>
+        }
+      />
       <PageHeader
         title="Exams"
         description="Add an exam and what it covers. Practice sessions can then draw from exactly that material."
-        actions={
-          <Button variant="primary" data-testid="add-exam" onClick={() => setEditing("new")}>
-            Add an exam
-          </Button>
-        }
       />
 
       {exams.length === 0 ? (
@@ -198,16 +219,56 @@ export function ExamPlanner({
         >
           Pick a date and the lectures it covers, and this page shows how much you have reviewed.
         </EmptyState>
-      ) : (
-        <div className="flex sm:justify-end">
-          <FavoritesFilter value={filter} onChange={setFilter} />
-        </div>
-      )}
+      ) : null}
 
-      {exams.length > 0 && shown.length === 0 && (
+      {exams.length > 0 && shown.length === 0 && !searching && (
         <NoFavorites>
           Nothing starred yet. Choose All, then tap the star on an exam to keep it here.
         </NoFavorites>
+      )}
+      {searching && shown.length === 0 && (
+        <p
+          data-testid="no-exam-matches"
+          className="rounded-card border border-dashed border-border-strong bg-surface/55 p-4 text-ui text-text-muted backdrop-blur-md"
+        >
+          No exam matches "{query.trim()}". Search looks at the title, the course and what the exam
+          covers.
+        </p>
+      )}
+
+      {recent.length > 0 && (
+        <section aria-labelledby="recent-exams" className="space-y-3" data-testid="recent-exams">
+          <h2
+            id="recent-exams"
+            className="text-label font-semibold uppercase tracking-wide text-text-muted"
+          >
+            Recents
+          </h2>
+          <ul className="flex gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-2 md:overflow-visible xl:grid-cols-3">
+            {recent.map((e) => (
+              <li key={e.id} className="min-w-64 md:min-w-0">
+                <button
+                  type="button"
+                  data-testid="recent-exam"
+                  onClick={() => {
+                    const card = document.getElementById(`exam-${e.id}`);
+                    card?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    card?.focus({ preventScroll: true });
+                  }}
+                  className="block w-full rounded-card text-left focus-visible:outline-offset-2"
+                >
+                  <Card padding="sm" interactive className="flex min-h-16 items-center gap-3">
+                    <ClipboardList size={18} aria-hidden className="shrink-0 text-text-muted" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{e.title}</span>
+                      <span className="block truncate text-ui text-text-muted">{e.course}</span>
+                    </span>
+                  </Card>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {exams.length > 0 &&
@@ -228,7 +289,8 @@ export function ExamPlanner({
                       padding="lg"
                       className="h-full space-y-4"
                       data-testid="exam-card"
-                      data-days={e.daysRemaining}
+                      id={`exam-${e.id}`}
+                      tabIndex={-1}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -238,7 +300,14 @@ export function ExamPlanner({
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          <DaysBadge days={e.daysRemaining} />
+                          <IconButton
+                            aria-label={`Edit ${e.title}`}
+                            data-tip="Edit"
+                            data-testid="edit-exam"
+                            onClick={() => setEditing(e)}
+                          >
+                            <Pencil size={18} />
+                          </IconButton>
                           <FavoriteStar
                             name={e.title}
                             on={starred(e)}
@@ -257,25 +326,53 @@ export function ExamPlanner({
                       </ul>
                       <ProgressLine exam={e} />
                       <div className="flex flex-wrap gap-2">
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          data-testid="practise-exam"
-                          onClick={() => onPractice(e.id)}
-                        >
-                          Practice for this exam
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          data-testid="edit-exam"
-                          onClick={() => setEditing(e)}
-                        >
-                          Edit
-                        </Button>
+                        {e.inProgress && onContinue ? (
+                          // One left unfinished: pick it up, or set up a new one in its place.
+                          <>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              data-testid="continue-exam"
+                              onClick={() => {
+                                touch(e.id);
+                                onContinue(e.inProgress?.sessionId as string);
+                              }}
+                            >
+                              <Play size={16} aria-hidden /> Continue{" "}
+                              <span className="tabular-nums opacity-80">
+                                {e.inProgress.answered}/{e.inProgress.total}
+                              </span>
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              data-testid="practise-exam"
+                              aria-label={`Start a new practice exam for ${e.title}`}
+                              onClick={() => {
+                                touch(e.id);
+                                onPractice(e);
+                              }}
+                            >
+                              <Plus size={16} aria-hidden /> New
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            data-testid="practise-exam"
+                            onClick={() => {
+                              touch(e.id);
+                              onPractice(e);
+                            }}
+                          >
+                            <GraduationCap size={16} aria-hidden /> Practice
+                          </Button>
+                        )}
                         <Button
                           variant="ghostDanger"
                           size="sm"
+                          className="ml-auto"
                           onClick={() => setDeleting(e)}
                           aria-label={`Delete ${e.title}`}
                         >
@@ -302,8 +399,8 @@ export function ExamPlanner({
         onOpenChange={(o) => !o && setDeleting(null)}
         title={`Delete ${deleting?.title ?? "this exam"}?`}
         description="The exam and its coverage are removed. Your questions and answers are not affected."
-        confirmLabel="Delete exam"
-        cancelLabel="Keep it"
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
         danger
         onConfirm={async () => {
           if (deleting) {

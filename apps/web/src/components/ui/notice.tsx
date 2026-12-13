@@ -41,7 +41,7 @@ export function Notice({
       role={tone === "danger" && !hue ? "alert" : undefined}
       data-hue={hue ?? STATUS_TONE[tone]}
       className={cn(
-        "flex items-start gap-3 rounded-card border border-tone-border bg-tone-soft px-4 py-3 text-ui text-text",
+        "flex items-start gap-3 rounded-card border border-tone-border bg-tone-soft p-3.5 text-ui text-text",
         className,
       )}
     >

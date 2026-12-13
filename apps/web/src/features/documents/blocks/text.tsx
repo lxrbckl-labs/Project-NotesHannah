@@ -245,7 +245,7 @@ export function CalloutBlock({ block }: { block: BlockOf<"callout"> }) {
       aria-label={meta.label}
       data-kind={kind}
       data-hue={tone}
-      className="flex gap-3 rounded-card border border-tone-border bg-tone-soft px-4 py-3.5"
+      className="flex gap-3 rounded-card border border-tone-border bg-tone-soft p-4"
       style={background ? { background: hueVar(background, "soft") } : undefined}
     >
       <span

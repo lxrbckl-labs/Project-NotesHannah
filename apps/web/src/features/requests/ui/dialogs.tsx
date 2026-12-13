@@ -56,7 +56,9 @@ function EditInner({
       }
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button data-cancel onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             variant="primary"
             data-testid="save-edit"
@@ -122,7 +124,9 @@ function ReopenInner({
       description="It goes back in the queue and an agent sees your note and the earlier answer."
       footer={
         <>
-          <Button onClick={onClose}>Not now</Button>
+          <Button data-cancel onClick={onClose}>
+            Not now
+          </Button>
           <Button
             variant="primary"
             data-testid="confirm-reopen"
@@ -144,7 +148,7 @@ function ReopenInner({
       }
     >
       <div className="grid gap-4">
-        <p className="rounded-card bg-surface-muted px-3.5 py-3 text-ui text-text-muted">
+        <p className="rounded-card bg-surface-muted p-3 text-ui text-text-muted">
           You asked: <span className="text-text">{headline(request)}</span>
         </p>
         <MessageBox

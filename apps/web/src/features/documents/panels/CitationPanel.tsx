@@ -117,7 +117,7 @@ export function CitationPanel({
       {/* Beside the document's own bar (DocumentView's toolbar row): the same height, so the two lines under
           them meet. That bar is 71px on a tablet and 55px on a computer; e2e/documents.spec.ts holds them equal. */}
       <div
-        className={`flex shrink-0 items-center gap-1 border-b border-border px-3 py-2${variant === "side" ? " min-h-[71px] xl:min-h-[55px]" : ""}`}
+        className={`flex shrink-0 items-center gap-1 border-b border-border p-2${variant === "side" ? " min-h-[71px] xl:min-h-[55px]" : ""}`}
         data-testid="citation-head"
       >
         <IconButton
@@ -267,7 +267,7 @@ export function CitationPanel({
         {(!available || (transcript && !range)) && (
           <blockquote
             data-hue={DOCUMENT_HUE.highlight}
-            className="m-0 mt-2 rounded-card border-l-[3px] border-tone-solid bg-tone-soft px-3.5 py-2.5 text-ui italic"
+            className="m-0 mt-2 rounded-card border-l-[3px] border-tone-solid bg-tone-soft p-3 text-ui italic"
           >
             “{citation.quote}”
             {available && transcript && !range && (

@@ -50,7 +50,7 @@ test("a file that is not in the build is a 404, never the page shell", async ({ 
 test("a page address answers with the shell, and the shell is never cached", async ({
   request,
 }) => {
-  for (const path of ["/", "/index.html", "/library", "/doc/anything/canvas"]) {
+  for (const path of ["/", "/index.html", "/library", "/practice/session/anything"]) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
     expect(response.headers()["content-type"], path).toContain("text/html");

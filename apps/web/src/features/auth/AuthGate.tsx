@@ -23,8 +23,10 @@ export function AuthGate() {
       return <Navigate to={to} replace />;
     }
     return (
-      <div className="mx-auto max-w-md p-6 pt-24">
-        <ErrorState error={me.error} onRetry={() => me.refetch()} />
+      <div className="flex min-h-dvh items-center justify-center p-6">
+        <div className="w-full max-w-md">
+          <ErrorState error={me.error} onRetry={() => me.refetch()} home />
+        </div>
       </div>
     );
   }

@@ -105,7 +105,7 @@ export function HistoryPanel({
             aria-current={selected === r.number ? "true" : undefined}
             onClick={() => setSelected(r.number)}
             className={cn(
-              "flex w-full items-start gap-3 rounded-card px-3 py-2.5 text-left transition-colors duration-(--duration-instant)",
+              "flex w-full items-start gap-3 rounded-card p-2.5 text-left transition-colors duration-(--duration-instant)",
               selected === r.number ? "bg-accent-soft" : "hover:bg-surface-muted",
             )}
           >
@@ -151,7 +151,7 @@ export function HistoryPanel({
 
   const previewPane = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-3">
         {compact && (
           <Button
             variant="ghost"
@@ -177,10 +177,7 @@ export function HistoryPanel({
           <RotateCcw className="size-3.5" /> Restore this version
         </Button>
       </div>
-      <div
-        className="min-h-0 flex-1 overflow-y-auto bg-bg px-5 py-4"
-        data-testid="revision-preview"
-      >
+      <div className="min-h-0 flex-1 overflow-y-auto bg-bg p-4" data-testid="revision-preview">
         {preview && previewView && (
           <ActionsContext.Provider value={previewActions}>
             <ViewContext.Provider value={previewView}>

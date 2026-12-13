@@ -160,7 +160,7 @@ function NodePicker({
       placement="center"
       footer={
         <>
-          <Button variant="ghost" onClick={() => finish(null)}>
+          <Button data-cancel variant="ghost" onClick={() => finish(null)}>
             Cancel
           </Button>
           <Button

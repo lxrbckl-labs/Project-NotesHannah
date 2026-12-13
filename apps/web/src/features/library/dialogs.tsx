@@ -1,9 +1,17 @@
 import type { LectureMeta, NodeWithLinks, SourceFile } from "@notes/schema";
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, type FormEvent, type ReactNode, use, useMemo, useState } from "react";
+import {
+  createContext,
+  type FormEvent,
+  type ReactNode,
+  use,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 import { useNavigate } from "react-router";
 import { Button } from "../../components/ui/button";
-import { Modal } from "../../components/ui/dialog";
+import { DialogFooter, Modal } from "../../components/ui/dialog";
 import { Field, TextInput } from "../../components/ui/field";
 import { useToast } from "../../components/ui/toast";
 import { api } from "../../lib/api";
@@ -101,6 +109,7 @@ function CreateForm({
   const [code, setCode] = useState("");
   const [number, setNumber] = useState(String(nextNumber));
   const [date, setDate] = useState(today());
+  const formId = useId();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -133,7 +142,7 @@ function CreateForm({
   };
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form id={formId} onSubmit={submit} className="grid gap-4">
       <Field label="Name">
         {(p) => (
           <TextInput
@@ -185,12 +194,14 @@ function CreateForm({
           </Field>
         </div>
       ) : null}
-      <div className="flex justify-end gap-2 pt-1">
-        <Button onClick={onClose}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={!name.trim()}>
+      <DialogFooter>
+        <Button data-cancel onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" form={formId} variant="primary" disabled={!name.trim()}>
           Create
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
@@ -225,17 +236,17 @@ function MoveForm({ node, onClose }: { node: NodeWithLinks; onClose: () => void 
   return (
     <div className="flex flex-col gap-4">
       <TreePicker subject={nodeSubject(node)} picked={picked?.id} onPick={setPicked} />
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-        <p className="min-w-0 truncate text-sm text-text-muted">
+      <DialogFooter>
+        <p className="mr-auto min-w-0 truncate text-sm text-text-muted">
           {picked ? `To: ${picked.name}` : "Pick a destination"}
         </p>
-        <div className="flex gap-2">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={!picked} onClick={confirm}>
-            Move here
-          </Button>
-        </div>
-      </div>
+        <Button data-cancel onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="primary" disabled={!picked} onClick={confirm}>
+          Move here
+        </Button>
+      </DialogFooter>
     </div>
   );
 }
@@ -282,17 +293,17 @@ function MoveFileForm({ file, onClose }: { file: SourceFile; onClose: () => void
         picked={picked?.id}
         onPick={setPicked}
       />
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-        <p className="min-w-0 truncate text-sm text-text-muted">
+      <DialogFooter>
+        <p className="mr-auto min-w-0 truncate text-sm text-text-muted">
           {picked ? `To: ${picked.name}` : "Pick a destination"}
         </p>
-        <div className="flex gap-2">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" disabled={!picked} onClick={confirm}>
-            File here
-          </Button>
-        </div>
-      </div>
+        <Button data-cancel onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="primary" disabled={!picked} onClick={confirm}>
+          File here
+        </Button>
+      </DialogFooter>
     </div>
   );
 }
@@ -319,6 +330,7 @@ function EditForm({ node, onClose }: { node: NodeWithLinks; onClose: () => void 
     node.lecture?.number == null ? "" : String(node.lecture.number),
   );
   const [date, setDate] = useState(node.lecture?.date ?? "");
+  const formId = useId();
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -335,7 +347,7 @@ function EditForm({ node, onClose }: { node: NodeWithLinks; onClose: () => void 
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form id={formId} onSubmit={submit} className="grid gap-4">
       <Field label="Name">
         {(p) => (
           <TextInput
@@ -384,12 +396,14 @@ function EditForm({ node, onClose }: { node: NodeWithLinks; onClose: () => void 
           </Field>
         </div>
       )}
-      <div className="flex justify-end gap-2 pt-1">
-        <Button onClick={onClose}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={!name.trim()}>
+      <DialogFooter>
+        <Button data-cancel onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" form={formId} variant="primary" disabled={!name.trim()}>
           Save
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

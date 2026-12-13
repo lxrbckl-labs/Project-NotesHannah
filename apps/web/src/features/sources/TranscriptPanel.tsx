@@ -225,7 +225,10 @@ export function TranscriptPanel({
               // Inside the file's one bar: a thin line, then these, as the next group along.
               createPortal(
                 <>
-                  <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+                  <span
+                    aria-hidden
+                    className="-my-1 mx-0.5 w-px shrink-0 self-stretch bg-border-strong"
+                  />
                   {buttons}
                 </>,
                 actionsSlot,

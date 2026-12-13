@@ -85,7 +85,7 @@ function DrillGame({ pairs, rng }: { pairs: BrandGenericPair[]; rng?: Rng }) {
                 data-testid={`mode-${m.mode}`}
                 onClick={() => setMode(m.mode)}
                 className={cn(
-                  "min-h-14 rounded-card border px-4 py-3 text-left transition-colors duration-(--duration-instant) disabled:opacity-50",
+                  "min-h-14 rounded-card border p-3.5 text-left transition-colors duration-(--duration-instant) disabled:opacity-50",
                   on
                     ? "border-accent bg-accent-soft"
                     : "border-border bg-bg hover:border-border-strong",
@@ -130,10 +130,7 @@ function DrillGame({ pairs, rng }: { pairs: BrandGenericPair[]; rng?: Rng }) {
         {missed.length > 0 ? (
           <ul className="grid gap-1.5" data-testid="missed-list">
             {missed.map((i) => (
-              <li
-                key={i.id}
-                className="rounded-card border border-border bg-bg px-3.5 py-2.5 text-ui"
-              >
+              <li key={i.id} className="rounded-card border border-border bg-bg p-3 text-ui">
                 <span className="font-medium">{i.prompt}</span>{" "}
                 <span className="text-text-muted">goes with</span>{" "}
                 <span className="font-medium">{i.answer}</span>

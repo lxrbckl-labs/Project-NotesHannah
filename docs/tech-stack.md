@@ -10,7 +10,6 @@ Check current versions of each library against its documentation before scaffold
 | Front end | React 19 with Vite, single-page app | Login-gated, so no server rendering is needed; React Bits targets React 19 |
 | Styling | Tailwind 4 with colour tokens; shadcn/ui for base components | React Bits installs through the shadcn tooling; tokens give light and dark mode |
 | Components | React Bits, copied in and modified | Owned by the project once copied; licence (MIT plus Commons Clause) allows private use |
-| Canvas | React Flow, with ELK (elkjs) for automatic layout | Free licence; cards and connectors are its native model |
 | Editor | Tiptap, open-source core | Custom interactive blocks as React components, stored as structured JSON |
 | Mind maps | markmap | Renders from an outline |
 | Server | Node with Hono, one process | Serves the web app, the API and the MCP endpoint together |
@@ -27,7 +26,7 @@ Check current versions of each library against its documentation before scaffold
 
 ```
 apps/web         React app, organised by feature: library, documents, practice,
-                 canvas, concepts, requests, exams
+                 concepts, requests, exams
 apps/server      Hono server, organised by domain; the MCP tools are a thin layer
                  over the same services the web API uses
 apps/converter   file conversion worker

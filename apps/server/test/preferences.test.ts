@@ -241,16 +241,16 @@ describe("how long a notification's card stays", () => {
 });
 
 describe("the shortcut badges switch", () => {
-  test("on for a new account, off once turned off, hers alone, and back on", async () => {
+  test("off for a new account, on once turned on, hers alone, and back off", async () => {
     const { get, patch, hannah, bea } = await setup();
-    expect((await get(hannah)).shortcutBadges).toBe(true);
-    expect((await patch(hannah, { shortcutBadges: false })).status).toBe(200);
     expect((await get(hannah)).shortcutBadges).toBe(false);
-    expect((await get(bea)).shortcutBadges).toBe(true);
-    // Turning it off leaves her other preferences alone.
-    expect((await get(hannah)).tourSeen).toBe(false);
-    await patch(hannah, { shortcutBadges: true });
+    expect((await patch(hannah, { shortcutBadges: true })).status).toBe(200);
     expect((await get(hannah)).shortcutBadges).toBe(true);
+    expect((await get(bea)).shortcutBadges).toBe(false);
+    // Turning it on leaves her other preferences alone.
+    expect((await get(hannah)).tourSeen).toBe(false);
+    await patch(hannah, { shortcutBadges: false });
+    expect((await get(hannah)).shortcutBadges).toBe(false);
   });
 
   test("refuses a value that is not true or false", async () => {

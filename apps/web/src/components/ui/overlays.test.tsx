@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { setHints } from "../../lib/hints";
 import { Button } from "./button";
 import { ConfirmDialog } from "./dialog";
 import { Disclosure } from "./disclosure";
@@ -121,7 +122,20 @@ describe("Disclosure", () => {
 });
 
 describe("Tooltip", () => {
-  it("appears on keyboard focus with the hint", async () => {
+  it("stays out of the way until hints are turned on", async () => {
+    setHints(false);
+    render(
+      <Tooltip content="Add a card">
+        <Button aria-label="Add">+</Button>
+      </Tooltip>,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Add" })).toHaveFocus();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("appears on keyboard focus with the hint once hints are on", async () => {
+    setHints(true);
     render(
       <Tooltip content="Add a card">
         <Button aria-label="Add">+</Button>
@@ -130,5 +144,6 @@ describe("Tooltip", () => {
     await userEvent.tab();
     expect(screen.getByRole("button", { name: "Add" })).toHaveFocus();
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Add a card");
+    setHints(false);
   });
 });

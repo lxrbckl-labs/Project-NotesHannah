@@ -35,8 +35,7 @@ it was on.
 ## When a block changes
 
 The documents domain tells the margin-notes domain about every saved write, inside the write's own
-transaction, with the blocks as they now are (`onBlocksChanged`, fanned out in `services.ts` next to
-the canvas). For each note on that document:
+transaction, with the blocks as they now are (`onBlocksChanged`, wired in `services.ts`). For each note on that document:
 
 | What happened to the block | The note |
 |---|---|
@@ -118,7 +117,6 @@ the page column, not the window, so it stays readable whatever the sidebars take
 
 ## Not done
 
-- Canvas cards do not show side note markers.
 - Duplicating a document does not copy its side notes.
 - Notes are plain text (no bold or lists); the quote is captured from a selection only with the
   keyboard shortcut.

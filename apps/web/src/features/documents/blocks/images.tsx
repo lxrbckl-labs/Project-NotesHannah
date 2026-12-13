@@ -160,7 +160,7 @@ export function ImageBlock({ block }: { block: BlockOf<"image"> }) {
           wide
           flush
         >
-          <div className="p-4 pt-1">
+          <div className="px-5 pb-5">
             <ZoomableImage
               src={image.url}
               width={image.width}

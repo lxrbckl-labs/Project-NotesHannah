@@ -1,9 +1,13 @@
+import { RotateCw } from "lucide-react";
+import { useState } from "react";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Notice } from "../../../components/ui/notice";
 import { PageHeader } from "../../../components/ui/page-header";
+import { BAR_BUTTON, SectionTools } from "../../../components/ui/section-bar";
 import { EmptyState, Spinner } from "../../../components/ui/states";
+import { matchesWords } from "../../../lib/search";
 import { formatDay, localDate } from "../lib/dates";
 import { useAsync } from "../lib/hooks";
 import type { NotebookItem, PracticeStore, SessionState } from "../types";
@@ -23,6 +27,7 @@ export function Notebook({
     () => store.listNotebook(),
     [store, refreshKey],
   );
+  const [query, setQuery] = useState("");
   if (loading && !data) return <Spinner label="Opening your notebook" />;
   if (error)
     return (
@@ -38,6 +43,9 @@ export function Notebook({
       </Notice>
     );
   const items = data ?? [];
+  const shown = items.filter((i) =>
+    matchesWords([i.promptText, i.origin, i.reason, TYPE_LABELS[i.entry.type], ...i.tags], query),
+  );
 
   const retry = async (ids?: string[]) => {
     const formats = [...new Set(items.map((i) => i.entry.type))];
@@ -59,10 +67,23 @@ export function Notebook({
       <PageHeader
         title="Missed questions"
         description="Questions you got wrong wait here. Answer one correctly and it leaves. Calculations need two correct answers in a row."
-        actions={
+      />
+      <SectionTools
+        search={
+          items.length > 0
+            ? { value: query, onChange: setQuery, label: "Search missed questions" }
+            : undefined
+        }
+        action={
           items.length > 0 ? (
-            <Button variant="primary" data-testid="retry-all" onClick={() => void retry()}>
-              Retry all {items.length}
+            <Button
+              variant="primary"
+              size="sm"
+              className={BAR_BUTTON}
+              data-testid="retry-all"
+              onClick={() => void retry()}
+            >
+              <RotateCw size={16} aria-hidden /> Retry all {items.length}
             </Button>
           ) : null
         }
@@ -72,9 +93,13 @@ export function Notebook({
           Nothing is waiting. When you miss a question it will appear here with the reason, so you
           can come back to it.
         </EmptyState>
+      ) : shown.length === 0 ? (
+        <p className="rounded-card border border-dashed border-border-strong bg-surface/55 p-4 text-ui text-text-muted backdrop-blur-md">
+          No missed question matches "{query.trim()}".
+        </p>
       ) : (
         <ul className="space-y-3" aria-label="Missed questions">
-          {items.map((item) => (
+          {shown.map((item) => (
             <NotebookRow
               key={item.entry.questionId}
               item={item}

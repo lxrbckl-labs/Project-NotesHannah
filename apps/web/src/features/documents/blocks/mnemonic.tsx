@@ -58,7 +58,7 @@ export function MnemonicBlock({ block }: { block: BlockOf<"mnemonic"> }) {
             // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional
             key={i}
             data-hue={toneFor(i)}
-            className="flex items-start gap-3 rounded-card border border-tone-border bg-tone-soft px-3 py-2.5"
+            className="flex items-start gap-3 rounded-card border border-tone-border bg-tone-soft p-3"
           >
             <span className="flex min-h-9 min-w-10 max-w-24 shrink-0 items-center justify-center rounded-control bg-tone-mark px-2 py-1 text-[1.25rem] leading-tight font-bold text-tone-text">
               {editing ? (

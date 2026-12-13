@@ -60,7 +60,7 @@ export function usePreferences() {
             tabOrder: mirrored,
             instructions: [],
             tourSeen: true,
-            shortcutBadges: true,
+            shortcutBadges: false,
             homePage: DEFAULT_HOME_PAGE,
             notificationTimeout: null,
             backgroundInterval: DEFAULT_BACKGROUND_INTERVAL,
@@ -101,7 +101,7 @@ export function useSaveTabOrder() {
         tabOrder: next,
         instructions: before?.instructions ?? [],
         tourSeen: before?.tourSeen ?? true,
-        shortcutBadges: before?.shortcutBadges ?? true,
+        shortcutBadges: before?.shortcutBadges ?? false,
         homePage: before?.homePage ?? DEFAULT_HOME_PAGE,
         notificationTimeout: before?.notificationTimeout ?? null,
         backgroundInterval: before?.backgroundInterval ?? DEFAULT_BACKGROUND_INTERVAL,
@@ -157,9 +157,9 @@ export function useMarkTourSeen() {
   });
 }
 
-/** Whether the keyboard shortcut badges show (Settings, "Keyboard shortcuts"); on by default. */
+/** Whether the keyboard shortcut badges show (Settings, "Keyboard shortcuts"); off by default. */
 export function useShortcutBadges(): boolean {
-  return usePreferences().data?.shortcutBadges ?? true;
+  return usePreferences().data?.shortcutBadges ?? false;
 }
 
 /** Show or hide the shortcut badges. The change shows at once; a refusal puts it back with a toast. */

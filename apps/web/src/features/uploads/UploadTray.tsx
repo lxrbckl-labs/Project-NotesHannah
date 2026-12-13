@@ -34,7 +34,7 @@ export function UploadTray() {
           : "bottom-4 right-4 w-[22rem]",
       )}
     >
-      <div className="flex items-center gap-2 px-4 py-2.5">
+      <div className="flex items-center gap-2 p-3">
         <h2 className="flex-1 font-sans text-ui font-semibold">{title}</h2>
         <IconButton
           size="sm"
@@ -60,7 +60,7 @@ export function UploadTray() {
               key={item.id}
               data-testid="upload-item"
               data-status={item.status}
-              className="border-b border-border px-4 py-2.5 last:border-0"
+              className="border-b border-border p-3 last:border-0"
             >
               <div className="flex items-start gap-2.5">
                 <span className="mt-0.5 shrink-0">

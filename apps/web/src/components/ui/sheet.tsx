@@ -3,7 +3,7 @@ import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { IconButton } from "./button";
-import { overlayClass } from "./dialog";
+import { FooterBar, overlayClass } from "./dialog";
 
 /**
  * Where the sheet goes on a tablet or computer. On the phone every sheet is a bottom sheet.
@@ -86,7 +86,7 @@ export function Sheet({
               placement !== "bottom" && "md:hidden",
             )}
           />
-          <div className="flex shrink-0 items-start gap-2 px-5 pt-3 pb-2">
+          <div className="flex shrink-0 items-start gap-2 p-5 pb-3 max-md:pt-3">
             <div className="min-w-0 flex-1">
               <Dialog.Title className="font-display text-title font-semibold">{title}</Dialog.Title>
               {description ? (
@@ -104,23 +104,16 @@ export function Sheet({
               </IconButton>
             </Dialog.Close>
           </div>
-          <div
-            className={cn(
-              "min-h-0 flex-1 overflow-y-auto overscroll-contain",
-              !flush && "px-5 pb-4",
-            )}
-          >
-            {children}
-          </div>
-          {footer ? (
-            // The bottom padding is the larger of the usual gap and the device's safe area. `pb-safe` beside `py-3`
-            // replaced the gap with the safe area, which is nothing on a computer, so the buttons sat on the edge.
-            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              {footer}
+          <FooterBar footer={footer}>
+            <div
+              className={cn(
+                "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+                !flush && "px-5 pb-5",
+              )}
+            >
+              {children}
             </div>
-          ) : (
-            <div className="pb-safe shrink-0" />
-          )}
+          </FooterBar>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

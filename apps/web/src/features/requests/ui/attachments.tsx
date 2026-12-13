@@ -118,7 +118,7 @@ export function AttachFiles({
               key={item.key}
               data-testid="attachment"
               data-status={item.status}
-              className="flex items-start gap-2.5 rounded-control border border-border bg-surface px-3 py-2"
+              className="flex items-start gap-2.5 rounded-control border border-border bg-surface p-3"
             >
               <span className="mt-0.5 shrink-0" aria-hidden>
                 {item.status === "done" ? (

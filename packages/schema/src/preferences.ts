@@ -150,8 +150,8 @@ export const Preferences = z.object({
   instructions: z.array(SavedInstruction).default([]),
   /** Whether she has finished or skipped the first-time tour; false until then. */
   tourSeen: z.boolean().default(false),
-  /** Whether the small keyboard shortcut badges show beside buttons and in hints; on until she turns them off. */
-  shortcutBadges: z.boolean().default(true),
+  /** Whether the small keyboard shortcut badges show beside buttons and in hints; off until she turns them on. */
+  shortcutBadges: z.boolean().default(false),
   /** Where the app's mark in the header leads; the library until she picks another place. */
   homePage: HomePage.default(DEFAULT_HOME_PAGE),
   /** Seconds before a notification's corner card closes by itself; null (the default) is never. */

@@ -163,8 +163,8 @@ so anything the screen can do, an agent can do.
 `apps/server/src/services.ts` builds one instance of each domain service and wires them
 together; the web routes, the queue watcher and the MCP layer all take that `Services` object
 (`library`, `files`, `documents`, `practice`, `exams`, `requests`, `concepts`, `references`,
-`marginNotes` (her side notes), `canvas`, `changes`, `activity`, `search`, `sources`, plus the narrow
-`practicePort`, `conceptsPort`, `requestsPort` and `canvasPort` the MCP layer calls).
+`marginNotes` (her side notes), `changes`, `activity`, `search`, `sources`, plus the narrow
+`practicePort`, `conceptsPort`, and `requestsPort` the MCP layer calls).
 
 - The domains do not import each other's code. They meet through small ports passed in at
   composition: the library takes a listener (`trashed`, `restored`, `deleted`, `duplicated`)
@@ -176,8 +176,8 @@ together; the web routes, the queue watcher and the MCP layer all take that `Ser
 - Source files under a trashed or deleted node return to the inbox, unfiled; they are never
   deleted as a side effect. Trashing remembers the old place, so a restore files them there
   again.
-- A document write tells the canvas and the side notes, inside its own transaction, with the
-  blocks as they now are (`onBlocksChanged`): canvas cards follow the blocks, and a side note
+- A document write tells the side notes, inside its own transaction, with the
+  blocks as they now are (`onBlocksChanged`): a side note
   whose block is gone is marked detached (attached again when the block comes back).
 - Search is one service over the domains' own text searches (names, pages, blocks, questions,
   concepts, references, side notes), merged by rank, with one cursor.
@@ -186,14 +186,10 @@ together; the web routes, the queue watcher and the MCP layer all take that `Ser
 
 - React web app, installable to the home screen. Computer, tablet and phone are all
   first-class layouts; nothing is finished until it works on all three.
-- **Two views of one block tree:** linear page view, and a canvas (dotted grid, cards,
-  curved labelled connectors, frames, stickers) in the style of AFFiNE's edgeless mode.
-- **Canvas:** React Flow, with automatic layout (ELK). Agents state structure, not pixel
-  positions; anything she drags stays put. No freehand pen in version one.
+- **One view of the block tree:** the linear page. (A canvas view existed until 2026-12-13 and was removed.)
 - **Editor:** block editor saving structured JSON (Tiptap core or BlockNote core; decide
   after an iPad test).
-- **Components:** React Bits, copied in and modified. Keep animation-heavy and WebGL
-  components off canvas cards; respect reduced motion.
+- **Components:** React Bits, copied in and modified. Respect reduced motion.
 - **Light and dark mode** from the first line of styling, through colour tokens.
 - Full create, rename, move and trash for files and folders, with touch-friendly moves.
 - iPad is the workbench (tree, document, side panel); phone is single-pane.
@@ -234,7 +230,7 @@ together; the web routes, the queue watcher and the MCP layer all take that `Ser
 ## Risks to test early
 
 - Handwriting transcription accuracy on a real lecture of hers.
-- iPad behaviour: canvas gestures, editor keyboard and selection, installed-app storage.
+- iPad behaviour: editor keyboard and selection, installed-app storage.
 - SQLite on the mini's Docker setup; Docker starting after a power loss.
 - PPTX conversion fidelity.
 - School policy on putting instructors' slides into AI tools (she should check syllabi).

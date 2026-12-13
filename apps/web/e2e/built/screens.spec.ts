@@ -18,7 +18,7 @@ type Screen = {
   ready: (page: Page) => ReturnType<Page["locator"]>;
 };
 
-/** Let late requests finish. The canvas keeps an event stream open, so "idle" may never come: do not wait for it. */
+/** Let late requests finish. An event stream may stay open, so "idle" may never come: do not wait for it. */
 const settle = (page: Page) =>
   page.waitForLoadState("networkidle", { timeout: 2_000 }).catch(() => {});
 
@@ -57,9 +57,10 @@ const screens: Screen[] = [
     ready: (p) => p.getByTestId("doc-screen"),
   },
   {
+    // An old canvas link redirects to the page.
     pattern: "doc/:nodeId/canvas",
     at: (i) => `/doc/${i.docNodeId}/canvas`,
-    ready: (p) => p.getByTestId("canvas-view"),
+    ready: (p) => p.getByTestId("doc-screen"),
   },
   { pattern: "practice", at: () => "/practice", ready: h1("Practice") },
   // The other Practice views: each has its own charts and lists.
@@ -158,14 +159,5 @@ test.describe("signed in", () => {
     await expect(editing(true)).toBeVisible();
     await expect(page.getByTestId("field-main").first()).toBeVisible();
     seen.assertClean("document edit mode");
-  });
-
-  test("the canvas shows the guide's cards and connector", async ({ page }) => {
-    const seen = watch(page);
-    await signInBuilt(page);
-    await page.goto(`/doc/${ids().docNodeId}/canvas`);
-    await expect(page.getByTestId("canvas-card")).toHaveCount(2);
-    await expect(page.getByTestId("canvas-connector")).toHaveCount(1);
-    seen.assertClean("canvas");
   });
 });

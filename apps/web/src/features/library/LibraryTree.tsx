@@ -99,7 +99,7 @@ export function LibraryTree({
 
   if (roots.isPending) {
     return (
-      <div role="status" aria-label="Loading library" className="grid gap-2 px-3 py-2">
+      <div role="status" aria-label="Loading library" className="grid gap-2 p-3">
         {[0, 1, 2].map((i) => (
           <div key={i} className="skeleton h-7" aria-hidden />
         ))}
@@ -108,7 +108,7 @@ export function LibraryTree({
   }
   if (roots.isError) {
     return (
-      <p role="alert" className="px-3 py-2 text-sm text-danger">
+      <p role="alert" className="p-3 text-sm text-danger">
         The library could not load.{" "}
         <button type="button" className="underline" onClick={() => roots.refetch()}>
           Try again
@@ -117,7 +117,7 @@ export function LibraryTree({
     );
   }
   if (roots.data.length === 0) {
-    return <p className="px-3 py-2 text-sm text-text-muted">No terms yet. Add one above.</p>;
+    return <p className="p-3 text-sm text-text-muted">No terms yet. Add one above.</p>;
   }
   return (
     <TreeContext value={state}>

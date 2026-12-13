@@ -290,7 +290,7 @@ function RelationRow({
 }) {
   const { relation: r, concept } = item;
   return (
-    <li className="rounded-card border border-border bg-bg px-3.5 py-3" data-testid="relation-item">
+    <li className="rounded-card border border-border bg-bg p-3" data-testid="relation-item">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <ConceptLink id={concept.id}>{concept.name}</ConceptLink>
         <TypeBadge type={concept.type} />
@@ -411,7 +411,7 @@ function AppearsIn({
                     onClick={() =>
                       m.nodeId && openDocument({ nodeId: m.nodeId, blockId: m.blockId })
                     }
-                    className="w-full rounded-card border border-border bg-bg px-3.5 py-2.5 text-left hover:border-accent disabled:opacity-60"
+                    className="w-full rounded-card border border-border bg-bg p-3 text-left hover:border-accent disabled:opacity-60"
                   >
                     <span className="block text-ui font-medium">{m.title}</span>
                     <span className="mt-0.5 block text-ui text-text-muted">
@@ -436,7 +436,7 @@ function AppearsIn({
                     type="button"
                     data-testid="question-link"
                     onClick={() => openQuestion({ questionId: q.questionId, nodeId: q.nodeId })}
-                    className="w-full rounded-card border border-border bg-bg px-3.5 py-2.5 text-left text-ui hover:border-accent"
+                    className="w-full rounded-card border border-border bg-bg p-3 text-left text-ui hover:border-accent"
                   >
                     {q.stem}
                   </button>
@@ -454,7 +454,7 @@ function AppearsIn({
               {sources.map((s) => (
                 <li
                   key={citationKey(s.citation)}
-                  className="rounded-card border border-border bg-bg px-3.5 py-2.5"
+                  className="rounded-card border border-border bg-bg p-3"
                   data-testid="source-row"
                 >
                   <p className="text-ui font-medium">

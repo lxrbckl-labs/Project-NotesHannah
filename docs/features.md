@@ -98,7 +98,7 @@ proposed for after the first release. See [architecture.md](architecture.md) for
     in its own box. On a computer: block tables 16px with 10/14px cell padding and 112px columns (Comfortable),
     14px, 6/10px, 96px (Compact), 12px, 4/7px, 72px (Dense); comparison tables 14px cells and 12px heads with
     12/14px padding and 144px columns (Comfortable), 13px and 11.5px, 7/10px, 112px (Compact), 12px and 11px,
-    4/7px, 88px (Dense). The header row and first column keep their fill and weight. The canvas is unchanged.
+    4/7px, 88px (Dense). The header row and first column keep their fill and weight.
   - **Page: Normal / Wide / Full screen.** Wide lifts the reading width's cap: the sheet runs the width of the
     content area with its usual margins (no Wide on a phone, where the page already is the full width).
     Full screen hides the app's top bar (and its tabs), the left sidebar, the right panel, the phone's tab bar
@@ -110,15 +110,10 @@ proposed for after the first release. See [architecture.md](architecture.md) for
     Full screen is never remembered: a reload comes back to Normal or Wide. The browser's own full-screen
     mode is not used.
 
-## E. Canvas
+## E. Canvas (removed 2026-12-13)
 
-- **E1** Canvas view of a document: cards, labelled connectors, frames, on a dotted grid.
-- **E2** Automatic layout; anything she drags stays where she put it.
-- **E3** Add, edit and delete cards, connectors and frames by hand.
-- **E4** Stickers and decorations.
-- **E5** Frame list and step-through, as a guided review.
-- **E6** Pan, pinch-zoom, zoom to fit.
-- **E7** *Later:* freehand pen.
+The canvas view of a document (E1 to E7) was removed; a document is only a page. The IDs stay unused so
+older references still read.
 
 ## F. Concepts
 
@@ -228,8 +223,7 @@ Added 2026-11-15.
 - **H3** Traverse everything: tree, documents, blocks, source pages, concepts, with links to neighbours.
 - **H4** Search.
 - **H5** Fetch page images, inline or as a download link.
-- **H6** Write: create, update, move and trash documents, blocks, concepts and canvas
-  structure, with validation and helpful errors.
+- **H6** Write: create, update, move and trash documents, blocks and concepts, with validation and helpful errors.
 - **H7** Request upload links.
 - **H8** Inbox workflow: list pending files, claim one, mark it done.
 - **H9** Change feed.
@@ -273,7 +267,7 @@ Added 2026-11-15.
 1. **Foundation:** A1 to A6, B, C, H1 to H8, J1, J2, J5. An agent can upload, transcribe and file.
 2. **Documents:** D, H9, H10. Generated study material she can read and edit.
 3. **Practice:** G1 to G8.
-4. **Canvas and concepts:** E1 to E6, F.
+4. **Concepts:** F.
 5. **Before she gets it:** I, J3, J4, J6, H11.
 
 ## N. User guide
@@ -458,7 +452,7 @@ Added 2026-11-17 at Alex's request. `/calendar`, in the sidebar and the phone's 
   and a library page's), the later one wins until it leaves. Single keys, pairs and the Go to keys (`outsideText`) never fire while
   she types (inputs, textareas, selects, editable blocks) or while a dialog or menu is open;
   Command/Ctrl combinations do. Pairs wait 1.2 seconds for the second key. Off on the phone layout.
-  A handled key stops later window listeners, so the canvas and the practice player do not act on
+  A handled key stops later window listeners, so the practice player does not act on
   it too.
 - **What has keys.** Go to (Command or Ctrl and a letter, Alex's choice on 2026-11-22 over the browser's own use of those keys; Trash is D and Guide is G because T and H never reach a page; Command and C with words selected stays a copy: Library, Practice, Calendar, Search, Inbox, Settings,
   Requests, Concepts, References, Activity, Guide, Trash, back); App (quick find, sidebar, details

@@ -16,7 +16,7 @@ function productionApp() {
 describe("the page shell fallback", () => {
   test("page addresses get the shell, uncached", async () => {
     const t = productionApp();
-    for (const path of ["/", "/library", "/doc/nod_1/canvas", "/help/print"]) {
+    for (const path of ["/", "/library", "/doc/nod_1/notes", "/help/print"]) {
       const res = await t.request(path);
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toContain("text/html");

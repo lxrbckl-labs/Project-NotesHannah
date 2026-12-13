@@ -1,5 +1,6 @@
 import { newId, type practice } from "@notes/schema";
 import { beforeEach, describe, expect, it } from "vitest";
+import { createExamSetups } from "../src/domains/exams/setups.js";
 import { AppError } from "../src/http/errors.js";
 import {
   ALL_TYPES,
@@ -363,5 +364,97 @@ describe("node hooks", () => {
     env.exams.onNodeTrashed(env.bob, [sp.course.id]);
     env.exams.onNodeDeleted(env.bob, [sp.course.id]);
     expect(env.exams.getExam(env.she, e.id).id).toBe(e.id);
+  });
+});
+
+describe("a practice exam shaped by a mix", () => {
+  it("asks exactly the counts given, from the exam's material", () => {
+    for (let i = 0; i < 4; i++) make("multiple_choice", lec(0));
+    for (let i = 0; i < 2; i++) make("fill_blank", lec(1));
+    make("free_response", lec(0));
+    make("multiple_choice", lec(3)); // not covered by the exam
+    const e = exam();
+    const { session } = env.service.startSession(env.she, {
+      scope: { kind: "exam", examId: e.id },
+      mix: { multiple_choice: 3, fill_blank: 2, free_response: 1, case: 0 },
+    });
+    const types = session.items.map((i) => i.type).sort();
+    expect(types).toEqual([
+      "fill_blank",
+      "fill_blank",
+      "free_response",
+      "multiple_choice",
+      "multiple_choice",
+      "multiple_choice",
+    ]);
+    expect(session.total).toBe(6);
+  });
+
+  it("refuses a mix that asks for nothing, or for more than 100", () => {
+    make("multiple_choice", lec(0));
+    const e = exam();
+    const start = (mix: Json) =>
+      code(() => env.service.startSession(env.she, { scope: { kind: "exam", examId: e.id }, mix }));
+    expect(start({ multiple_choice: 0 })).toBe("invalid_input");
+    expect(start({ multiple_choice: 60, case: 41 })).toBe("invalid_input");
+  });
+});
+
+describe("saved exam setups of a course", () => {
+  const setups = () => createExamSetups(env.deps);
+
+  it("saves, lists by course, replaces by name and removes", () => {
+    const s = setups();
+    const first = s.save(env.she, {
+      courseId: sp.course.id,
+      name: "Midterm",
+      mix: { multiple_choice: 30, case: 2, fill_blank: 0 },
+    });
+    expect(first.mix).toEqual({ multiple_choice: 30, case: 2 });
+    s.save(env.she, { courseId: sp.course.id, name: "Final", mix: { multiple_choice: 50 } });
+    const again = s.save(env.she, {
+      courseId: sp.course.id,
+      name: "Midterm",
+      mix: { multiple_choice: 25 },
+    });
+    expect(again.id).toBe(first.id);
+    const list = s.list(env.she, sp.course.id).items;
+    expect(list.map((x) => [x.name, x.mix])).toEqual([
+      ["Final", { multiple_choice: 50 }],
+      ["Midterm", { multiple_choice: 25 }],
+    ]);
+    s.remove(env.she, first.id);
+    expect(s.list(env.she, sp.course.id).items.map((x) => x.name)).toEqual(["Final"]);
+    expect(code(() => s.remove(env.she, first.id))).toBe("not_found");
+  });
+
+  it("belongs to her and to a course: nobody else sees it, and a lecture is not a course", () => {
+    const s = setups();
+    s.save(env.she, { courseId: sp.course.id, name: "Midterm", mix: { case: 2 } });
+    expect(s.list(env.bobUser, sp.course.id).items).toEqual([]);
+    expect(code(() => s.save(env.she, { courseId: lec(0), name: "X", mix: { case: 1 } }))).toBe(
+      "not_found",
+    );
+    expect(
+      code(() => s.save(env.she, { courseId: sp.course.id, name: " ", mix: { case: 1 } })),
+    ).toBe("invalid_input");
+    expect(code(() => s.save(env.she, { courseId: sp.course.id, name: "X", mix: {} }))).toBe(
+      "invalid_input",
+    );
+  });
+
+  it("is served over HTTP, ahead of the exam-by-id route", async () => {
+    const put = await env.call(env.she, "PUT", "/api/exams/setups", {
+      courseId: sp.course.id,
+      name: "Midterm",
+      mix: { case: 2 },
+    });
+    expect(put.status).toBe(200);
+    const got = await env.call(env.she, "GET", `/api/exams/setups?courseId=${sp.course.id}`);
+    expect(got.status).toBe(200);
+    expect((got.body.items as Json[]).map((x) => x.name)).toEqual(["Midterm"]);
+    const gone = await env.call(env.she, "DELETE", `/api/exams/setups/${put.body.setup.id}`);
+    expect(gone.status).toBe(204);
+    expect((await env.call(env.readBot, "PUT", "/api/exams/setups", {})).status).toBe(403);
   });
 });

@@ -1,8 +1,8 @@
 import { type ReferenceAttribution, webAddressProblem } from "@notes/schema";
 import { BookMarked } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Button } from "../../components/ui/button";
-import { Modal } from "../../components/ui/dialog";
+import { DialogFooter, Modal } from "../../components/ui/dialog";
 import { Field, TextInput } from "../../components/ui/field";
 import { ErrorState, LoadingList } from "../../components/ui/states";
 import { useReferences } from "./queries";
@@ -40,6 +40,7 @@ function Body({ onPick }: { onPick: (reference: ReferenceAttribution) => void })
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -83,7 +84,12 @@ function Body({ onPick }: { onPick: (reference: ReferenceAttribution) => void })
           </ul>
         )}
       </section>
-      <form onSubmit={submit} className="grid gap-3 border-t border-border pt-4" noValidate>
+      <form
+        id={formId}
+        onSubmit={submit}
+        className="grid gap-3 border-t border-border pt-4"
+        noValidate
+      >
         <h3 className="text-ui font-semibold">Or paste an address</h3>
         <Field label="Web address" error={error}>
           {(p) => (
@@ -103,11 +109,11 @@ function Body({ onPick }: { onPick: (reference: ReferenceAttribution) => void })
         <Field label="Label (optional)">
           {(p) => <TextInput {...p} value={title} onChange={(e) => setTitle(e.target.value)} />}
         </Field>
-        <div className="flex justify-end">
-          <Button type="submit" variant="primary">
+        <DialogFooter>
+          <Button type="submit" form={formId} variant="primary">
             Add this reference
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </div>
   );

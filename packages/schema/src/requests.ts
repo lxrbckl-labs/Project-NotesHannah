@@ -35,6 +35,8 @@ export const REQUEST_LIMITS = {
   reopens: 50,
   /** Files she attaches to one request (each within the upload limits of any upload). */
   attachments: 20,
+  /** Documents, lectures, folders or courses she points at on one request. */
+  documents: 20,
 } as const;
 
 // ---- targets -----------------------------------------------------------
@@ -419,6 +421,18 @@ export const RequestAttachment = z.object({
 });
 export type RequestAttachment = z.infer<typeof RequestAttachment>;
 
+/**
+ * Something in her library she pointed at when she left the request ("work from these"): a
+ * document, lecture, folder or course, named as it was then. It may since have been renamed, moved
+ * or deleted; `nodeId` says which it was.
+ */
+export const RequestDocument = z.strictObject({
+  nodeId: NodeId,
+  title: z.string(),
+  kind: z.enum(["course", "folder", "lecture", "document"]),
+});
+export type RequestDocument = z.infer<typeof RequestDocument>;
+
 export const StudyRequest = z.object({
   id: RequestId,
   userId: UserId,
@@ -430,6 +444,8 @@ export const StudyRequest = z.object({
   instructions: RequestInstructions.nullable().optional(),
   /** Files she attached, in the order she added them. Empty when she attached none. */
   attachments: z.array(RequestAttachment).max(REQUEST_LIMITS.attachments).default([]),
+  /** What in her library she pointed at, in the order she chose it. Empty when she chose none. */
+  documents: z.array(RequestDocument).max(REQUEST_LIMITS.documents).default([]),
   status: RequestStatus,
   /** Always her; agents never create requests. */
   createdBy: z.strictObject({ type: z.literal("user"), userId: UserId }),
@@ -504,6 +520,19 @@ export const CreateRequestInput = z
       })
       .refine((ids) => new Set(ids).size === ids.length, {
         error: "Each file can be attached only once.",
+      })
+      .optional(),
+    /**
+     * Things in her library for the agent to work from, beside the target: IDs of documents,
+     * lectures, folders or courses that are hers and not in the trash.
+     */
+    documents: z
+      .array(NodeId)
+      .max(REQUEST_LIMITS.documents, {
+        error: `Point at most at ${REQUEST_LIMITS.documents} documents on one request.`,
+      })
+      .refine((ids) => new Set(ids).size === ids.length, {
+        error: "Each document can be chosen only once.",
       })
       .optional(),
   })

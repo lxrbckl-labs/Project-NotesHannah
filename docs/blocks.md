@@ -287,8 +287,7 @@ children, table cells), and there is no generic container or columns block.
   need parent IDs and nested positions in every write.
 - Regeneration, protection, review and citations all work per block; containers would
   raise "is a container user-edited if one child is?" with no good answer.
-- The canvas view (E1) already lays blocks out in two dimensions, one card per block.
-  Columns would be a second, phone-hostile layout system; on a phone they collapse to a
+- Columns would be a second, phone-hostile layout system; on a phone they collapse to a
   list anyway.
 - A container type can still be added later as one registry entry, if a real need shows.
 

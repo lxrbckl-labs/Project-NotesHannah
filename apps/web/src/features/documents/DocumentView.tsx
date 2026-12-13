@@ -12,12 +12,16 @@ import {
   BookOpen,
   CloudAlert,
   CloudCheck,
+  Fullscreen,
   History,
   ListTree,
   LoaderCircle,
-  Maximize2,
-  MessageSquareText,
-  Minimize2,
+  Maximize,
+  Minimize,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Pencil,
   Plus,
   Redo2,
@@ -66,7 +70,6 @@ import { CitationPanel } from "./panels/CitationPanel";
 import { PagePicker, RequestDialog } from "./panels/dialogs";
 import { DocumentDock, type PanelData, PanelsSheet } from "./panels/dock/DocumentPanels";
 import { type PanelId, sideOf } from "./panels/dock/layout";
-import { PanelsMenu } from "./panels/dock/PanelsMenu";
 import { headingsOf, ReadingTracker } from "./panels/dock/position";
 import { type DockApi, useDock } from "./panels/dock/useDock";
 import { HistoryPanel } from "./panels/HistoryPanel";
@@ -76,7 +79,7 @@ import { References } from "./panels/References";
 import { DocumentController } from "./state/controller";
 import type { DocumentStore, RequestKind } from "./store/types";
 import { formatWhen, useIsTouch, useLayout, useReducedMotion } from "./ui/hooks";
-import { awayDock, ExitFullScreen, type ReaderView, useReaderView, ViewMenu } from "./ui/ViewMenu";
+import { awayDock, ExitFullScreen, type ReaderView, useReaderView } from "./ui/ViewMenu";
 import "./documents.css";
 
 export interface DocumentViewProps {
@@ -837,7 +840,6 @@ function DocumentScreen({
                 layout === "phone" ? sheet.open && sheet.tab === "outline" : dock.visible("outline")
               }
               onNotes={() => togglePanel("notes")}
-              notesOpen={layout !== "phone" && dock.visible("notes")}
               dock={layout === "phone" ? null : dock}
               onHistory={() => setHistoryOpen(true)}
               view={readerView}
@@ -1152,7 +1154,7 @@ function SaveAlert({
 
 /** The Read and Edit choices in the document bar: one height with the rest of the bar. */
 const MODE_ITEM =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-control px-2.5 text-label font-semibold transition-colors duration-(--duration-instant) xl:min-h-7";
+  "inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-control px-2.5 text-label font-semibold transition-colors duration-(--duration-instant) xl:min-h-7";
 const MODE_ON = "bg-accent text-accent-contrast shadow-card";
 const MODE_OFF = "text-text-muted hover:text-text";
 
@@ -1168,9 +1170,44 @@ function rememberedMode(): "read" | "edit" | null {
 }
 
 /** The thin line between groups in the document bar. */
+type PageView = "padded" | "flush" | "full";
+const VIEW_NAME: Record<PageView, string> = {
+  padded: "Padded page",
+  flush: "Flush page",
+  full: "Full screen",
+};
+
+/**
+ * Flush page: the same corner brackets as the padded and full screen icons, with the page running
+ * from one side to the other between them. Drawn here because the icon set has no such mark.
+ */
+function FlushPageIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+      <rect width="18" height="6" x="3" y="9" rx="1" />
+    </svg>
+  );
+}
+
 function BarLine({ tight }: { tight?: boolean }) {
   return (
-    <span aria-hidden className={cn("h-5 w-px shrink-0 bg-border", tight ? "mx-0" : "mx-0.5")} />
+    <span
+      aria-hidden
+      className={cn("-my-1 w-px shrink-0 self-stretch bg-border-strong", tight ? "mx-0" : "mx-0.5")}
+    />
   );
 }
 
@@ -1186,7 +1223,6 @@ function TopBar({
   onOutline,
   outlineOpen,
   onNotes,
-  notesOpen,
   dock,
   onHistory,
   view,
@@ -1206,7 +1242,6 @@ function TopBar({
   onOutline: () => void;
   outlineOpen: boolean;
   onNotes: () => void;
-  notesOpen: boolean;
   /** The sidebars, from tablet width up; the phone has its sheet instead. */
   dock: DockApi | null;
   onHistory: () => void;
@@ -1225,10 +1260,18 @@ function TopBar({
   const modeWords = !compact && !wordlessModes;
   // Full screen in one press; short of room while editing it waits in "More".
   const fullScreenFolded = !compact && formatting && fold >= FOLD.fullScreen;
+  // The page views the one view button steps through, in order, and where it is now.
+  const viewSteps: PageView[] = [
+    ...(compact ? [] : (["padded", "flush"] as const)),
+    ...(fullScreenFolded ? [] : (["full"] as const)),
+  ];
+  const viewNow: PageView = view.full ? "full" : view.flush && !compact ? "flush" : "padded";
+  const viewNext: PageView =
+    viewSteps[(viewSteps.indexOf(viewNow) + 1) % Math.max(1, viewSteps.length)] ?? "padded";
   const fullScreenAction = {
     id: "full-screen",
     label: view.full ? "Leave full screen" : "Full screen",
-    icon: view.full ? <Minimize2 /> : <Maximize2 />,
+    icon: view.full ? <Minimize /> : <Maximize />,
     shortcut: view.full ? "Esc" : "F",
     pressed: view.full,
     run: () => (view.full ? view.exitFull() : view.setPage("full")),
@@ -1241,7 +1284,7 @@ function TopBar({
     <div
       ref={row}
       data-testid="doc-bar"
-      className="sticky top-0 z-(--z-sticky) flex shrink-0 items-center gap-2 border-b border-border bg-surface/85 px-2 pb-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] backdrop-blur md:pl-3 md:pr-2"
+      className="sticky top-0 z-(--z-sticky) flex shrink-0 items-center gap-2 border-b border-border bg-surface/85 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur"
     >
       {(exitFull || saveAlert || undo) && (
         <div className="flex shrink-0 items-center gap-1">
@@ -1279,9 +1322,34 @@ function TopBar({
         data-testid="doc-toolbar"
         className={cn(
           "flex items-center gap-0.5 rounded-card border border-border-strong bg-surface p-1 shadow-card",
-          formatting ? "min-w-0 flex-1" : "ml-auto shrink-0",
+          // With sidebars the bar runs the whole width in both modes, so their buttons stay at its ends.
+          formatting || dock ? "min-w-0 flex-1" : "ml-auto shrink-0",
         )}
       >
+        {/* The two sidebars' buttons sit at the two ends of the bar, each on its sidebar's side. They are
+            drawn and worked like the app's own sidebar button in the header: each shows or hides its whole
+            sidebar, and its picture says which way it will go. A sidebar with no panel in it opens with
+            its usual one (Outline on the left, Side notes on the right). */}
+        {dock && (
+          <>
+            <IconButton
+              variant="bare"
+              size="sm"
+              label={dock.showing("left") ? "Hide left sidebar" : "Show left sidebar"}
+              onClick={() =>
+                dock.state.left.panels.length > 0 ? dock.toggleSide("left") : onOutline()
+              }
+              data-testid="outline-button"
+            >
+              {dock.showing("left") ? (
+                <PanelLeftClose className="size-[18px]" />
+              ) : (
+                <PanelLeftOpen className="size-[18px]" />
+              )}
+            </IconButton>
+            <BarLine />
+          </>
+        )}
         {formatting && (
           <>
             <Ribbon
@@ -1292,62 +1360,63 @@ function TopBar({
               fold={fold}
               away={fullScreenFolded ? [fullScreenAction] : []}
             />
-            <BarLine />
           </>
         )}
-        <IconButton
-          variant="bare"
-          size="sm"
-          label={dock ? "Outline" : "Outline, resources and side notes"}
-          hotkey="doc.outline"
-          pressed={outlineOpen}
-          onClick={onOutline}
-          data-testid="outline-button"
+        {/* What changes the screen around the page, as one group: the sidebars, the View settings, the
+            flush page and full screen. */}
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset here would need a legend */}
+        <div
+          role="group"
+          aria-label="Screen"
+          data-testid="screen-group"
+          // An inset ring, not a border with padding: the group adds nothing to the bar's height and no
+          // second padding inside the bar's own.
+          className="inline-flex shrink-0 items-center gap-0.5"
         >
-          <ListTree className="size-[18px]" />
-        </IconButton>
-        {dock && (
-          <>
+          {!dock && (
             <IconButton
               variant="bare"
               size="sm"
-              label="Side notes"
-              hotkey="doc.notes"
-              pressed={notesOpen}
-              onClick={onNotes}
-              data-testid="notes-button"
+              label="Outline, resources and side notes"
+              hotkey="doc.outline"
+              pressed={outlineOpen}
+              onClick={onOutline}
+              data-testid="outline-button"
             >
-              <MessageSquareText className="size-[18px]" />
+              <ListTree className="size-[18px]" />
             </IconButton>
-            <PanelsMenu dock={dock} />
-          </>
-        )}
-        {/* On a phone full screen's way out takes the View button's place: the bar has no room for both. */}
-        {view.full && compact ? (
-          <ExitFullScreen onExit={view.exitFull} compact />
-        ) : (
-          <ViewMenu view={view} />
-        )}
-        {/* Full screen in one press, the same state as the View menu's Page choice. Not on a phone,
-            whose bar has no room (the View menu has it there). */}
-        {!compact && !fullScreenFolded && (
-          <IconButton
-            variant="bare"
-            size="sm"
-            label={view.full ? "Leave full screen" : "Full screen"}
-            hotkey={view.full ? "doc.leaveFullScreen" : "doc.fullScreen"}
-            pressed={view.full}
-            onClick={fullScreenAction.run}
-            data-testid="full-screen-button"
-          >
-            {view.full ? (
-              <Minimize2 className="size-[18px]" />
-            ) : (
-              <Maximize2 className="size-[18px]" />
-            )}
-          </IconButton>
-        )}
-        <BarLine tight={compact} />
+          )}
+          {/* One button for how the page sits on the screen, and each press moves to the next: padded (the
+            sheet with its margin, rounded corners and frame), flush (edge to edge), full screen, and round
+            again. It shows the view that is on; the icon pops in as it changes. The three icons are one
+            family: a page inside corner brackets, the page from side to side, the brackets alone. A phone
+            has no framed sheet, and a tight bar keeps full screen under More: the steps that do not apply
+            are left out. */}
+          {(!compact || !fullScreenFolded) && (
+            <IconButton
+              variant="bare"
+              size="sm"
+              label={`${VIEW_NAME[viewNow]}. Press for ${VIEW_NAME[viewNext].toLowerCase()}`}
+              onClick={() => {
+                if (viewNow === "full") fullScreenAction.run();
+                if (viewNext === "full") fullScreenAction.run();
+                else view.setFlush(viewNext === "flush");
+              }}
+              data-testid="view-button"
+              data-view={viewNow}
+            >
+              <span key={viewNow} className="anim-pop inline-flex">
+                {viewNow === "padded" ? (
+                  <Fullscreen className="size-[18px]" />
+                ) : viewNow === "flush" ? (
+                  <FlushPageIcon className="size-[18px]" />
+                ) : (
+                  <Maximize className="size-[18px]" />
+                )}
+              </span>
+            </IconButton>
+          )}
+        </div>
         <IconButton
           variant="bare"
           size="sm"
@@ -1364,7 +1433,7 @@ function TopBar({
             remembered on this device. Pressing Edit again while editing also goes back to reading. */}
         <fieldset
           aria-label="Mode"
-          className="m-0 inline-flex gap-0.5 rounded-control border-0 bg-surface-muted p-0.5"
+          className="m-0 flex min-w-0 flex-[1_0_auto] gap-0.5 rounded-control border-0 bg-surface-muted p-0.5 [&>*]:flex [&>*]:flex-1"
         >
           <button
             type="button"
@@ -1391,6 +1460,26 @@ function TopBar({
             </button>
           </HotkeyTooltip>
         </fieldset>
+        {dock && (
+          <>
+            <BarLine />
+            <IconButton
+              variant="bare"
+              size="sm"
+              label={dock.showing("right") ? "Hide right sidebar" : "Show right sidebar"}
+              onClick={() =>
+                dock.state.right.panels.length > 0 ? dock.toggleSide("right") : onNotes()
+              }
+              data-testid="notes-button"
+            >
+              {dock.showing("right") ? (
+                <PanelRightClose className="size-[18px]" />
+              ) : (
+                <PanelRightOpen className="size-[18px]" />
+              )}
+            </IconButton>
+          </>
+        )}
       </div>
     </div>
   );

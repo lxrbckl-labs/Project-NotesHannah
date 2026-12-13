@@ -212,7 +212,7 @@ export function NoteCard({
       tabIndex={0}
       className={cn(
         // An outline, not a ring: the card's own shadow would paint over a ring.
-        "rounded-card border bg-surface px-3 py-2.5 text-ui shadow-card outline-offset-1 transition-[box-shadow,border-color,opacity] duration-(--duration-fast)",
+        "rounded-card border bg-surface p-2.5 text-ui shadow-card outline-offset-1 transition-[box-shadow,border-color,opacity] duration-(--duration-fast)",
         note.colour ? "border-l-4 border-tone-border border-l-tone-solid" : "border-border",
         focused
           ? "shadow-pop outline-2 outline-accent"

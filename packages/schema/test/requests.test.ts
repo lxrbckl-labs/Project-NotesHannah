@@ -173,7 +173,19 @@ describe("the request object", () => {
   };
 
   it("parses a waiting request; one from before attachments has none", () => {
-    expect(StudyRequest.parse(base)).toEqual({ ...base, attachments: [] });
+    expect(StudyRequest.parse(base)).toEqual({ ...base, attachments: [], documents: [] });
+  });
+
+  it("carries what in her library she pointed at", () => {
+    const documents = [{ nodeId: newId("node"), title: "Heart failure", kind: "lecture" }];
+    expect(StudyRequest.parse({ ...base, documents }).documents).toEqual(documents);
+    expect(
+      CreateRequestInput.safeParse({
+        target: { type: "library" },
+        message: "Summarize these",
+        documents: [documents[0]?.nodeId, documents[0]?.nodeId],
+      }).success,
+    ).toBe(false);
   });
 
   it("carries the files she attached, including one deleted since", () => {

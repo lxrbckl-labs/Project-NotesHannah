@@ -1328,7 +1328,14 @@ export function createPracticeService(
     const now = deps.now();
     const id = newId("practiceSession", now);
     const seed = input.seed ?? practice.hashSeed(id);
-    const formats = [...new Set(input.formats ?? practice.QUESTION_TYPES)] as QuestionType[];
+    // A mix names the types and the length itself.
+    const mix = input.mix;
+    const formats = (
+      mix
+        ? practice.QUESTION_TYPES.filter((t) => (mix[t] ?? 0) > 0)
+        : [...new Set(input.formats ?? practice.QUESTION_TYPES)]
+    ) as QuestionType[];
+    const length = mix ? practice.mixTotal(mix) : input.length;
     const tree = loadTree(db, userId);
     let pool = scopedPool(userId, tree, input.scope, formats);
     const hist = history(userId);
@@ -1366,8 +1373,9 @@ export function createPracticeService(
       startedAt: toIso(now),
       scope,
       formats,
-      length: input.length,
+      length,
       seed,
+      mix,
       pool,
       history: hist,
     });
@@ -1382,7 +1390,7 @@ export function createPracticeService(
       user_id: userId,
       scope: json(input.scope),
       formats: json(formats),
-      length: input.length,
+      length,
       seed,
       items: json(built.items),
       started_at: built.startedAt,

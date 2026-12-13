@@ -13,7 +13,7 @@ export function credentials(): { username: string; password: string } {
 export type Ids = {
   courseId: string;
   lectureId: string;
-  /** A document (its library item, which the page addresses use) with a canvas and a waiting request. */
+  /** A document (its library item, which the page addresses use) with a waiting request. */
   docNodeId: string;
   /** A second document that only the editor test changes. */
   editNodeId: string;

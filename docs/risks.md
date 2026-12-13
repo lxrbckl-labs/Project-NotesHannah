@@ -1,6 +1,6 @@
 # Risks and research findings
 
-Research run on 2026-11-15, before any code. Four areas: agent connectors, canvas and
+Research run on 2026-11-15, before any code. Four areas: agent connectors, canvas (since removed) and
 editor libraries, file ingestion, hosting. Items marked **checked** were confirmed at the
 source by a second read; the rest are as reported by the research pass, and several rest
 on general knowledge rather than a fetched source. Re-verify anything load-bearing before

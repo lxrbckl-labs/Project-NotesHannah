@@ -139,7 +139,7 @@ function ResourceCard({ resource: r }: { resource: BuiltInResource }) {
               <ExternalLink
                 href={part.href}
                 icon={false}
-                className="flex h-full min-h-16 flex-col rounded-card border border-border bg-bg px-3.5 py-3 transition-colors duration-(--duration-instant) hover:border-border-strong hover:bg-surface-muted"
+                className="flex h-full min-h-16 flex-col rounded-card border border-border bg-bg p-3.5 transition-colors duration-(--duration-instant) hover:border-border-strong hover:bg-surface-muted"
               >
                 <span className="flex items-center gap-1.5 font-medium">
                   {part.label}

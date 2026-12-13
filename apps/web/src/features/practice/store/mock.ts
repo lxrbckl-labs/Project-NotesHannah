@@ -4,7 +4,14 @@
  * only the stripped shape (see strip.ts) is ever handed to the player, like the real server.
  */
 import { practice } from "@notes/schema";
-import type { CoverageNode, ExamInput, ExamProgress, ExamSummary } from "../../exams/types";
+import type {
+  CoverageNode,
+  ExamInProgress,
+  ExamInput,
+  ExamProgress,
+  ExamSetup,
+  ExamSummary,
+} from "../../exams/types";
 import { addDays, daysBetween, localDate, parseLocalDate, startOfDay } from "../lib/dates";
 import type {
   Answer,
@@ -60,6 +67,8 @@ interface State {
   exams: Exam[];
   examSeq: number;
   sessionSeq: number;
+  /** Saved exam setups, each for one class (the exam's `course`). */
+  setups?: Array<ExamSetup & { course: string }>;
   /** Starred lectures and folders (the library's favorites, in the real app). */
   favourites: string[];
 }
@@ -285,8 +294,31 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
     };
   };
 
+  /** The newest practice exam of it left unfinished. */
+  const inProgressOf = (e: Exam): ExamInProgress | null => {
+    const r = [...state.sessions]
+      .reverse()
+      .find(
+        (s) =>
+          !s.session.finishedAt &&
+          !s.abandoned &&
+          s.session.items.length > 0 &&
+          s.session.scope.kind === "exam" &&
+          s.session.scope.examId === e.id,
+      );
+    return r
+      ? {
+          sessionId: r.session.id,
+          total: r.session.items.length,
+          answered: r.status.filter((s) => s === "answered").length,
+          startedAt: r.session.startedAt,
+        }
+      : null;
+  };
+
   const summary = (e: Exam): ExamSummary => ({
     ...e,
+    inProgress: inProgressOf(e),
     daysRemaining: daysBetween(clock(), parseLocalDate(e.date)),
     coverage: coverage(e),
     progress: progressOf(e),
@@ -496,7 +528,8 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
         startedAt: now.toISOString(),
         scope: req.scope,
         formats: req.dueOnly ? ["flashcard"] : req.formats,
-        length: req.length,
+        length: req.mix ? practice.mixTotal(req.mix) : req.length,
+        mix: req.dueOnly ? undefined : req.mix,
         seed: practice.deriveSeed(baseSeed, "session", state.sessionSeq),
         pool: candidates,
         history: state.attempts,
@@ -812,6 +845,41 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
       const e = state.exams.find((x) => x.id === id);
       if (!e) throw new PracticeApiError(404, "No such exam.");
       return progressOf(e);
+    },
+    async examCounts(id) {
+      await wait();
+      const out = Object.fromEntries(QUESTION_TYPES.map((t) => [t, 0])) as Record<
+        QuestionType,
+        number
+      >;
+      for (const p of pool()) if (p.examIds.includes(id)) out[p.question.type] += 1;
+      return out;
+    },
+    async listSetups(examId) {
+      await wait();
+      const course = state.exams.find((x) => x.id === examId)?.course;
+      return (state.setups ?? [])
+        .filter((s) => s.course === course)
+        .map(({ id, name, mix }) => ({ id, name, mix }));
+    },
+    async saveSetup(examId, name, mix) {
+      await wait();
+      const e = state.exams.find((x) => x.id === examId);
+      if (!e) throw new PracticeApiError(404, "No such exam.");
+      const label = name.trim();
+      if (!label) throw new PracticeApiError(400, "Give the setup a name.");
+      const others = (state.setups ?? []).filter(
+        (s) => !(s.course === e.course && s.name === label),
+      );
+      const saved = { id: `set_${e.course}_${label}`, name: label, mix, course: e.course };
+      state.setups = [...others, saved];
+      save();
+      return { id: saved.id, name: saved.name, mix: saved.mix };
+    },
+    async deleteSetup(setupId) {
+      await wait();
+      state.setups = (state.setups ?? []).filter((s) => s.id !== setupId);
+      save();
     },
   };
 

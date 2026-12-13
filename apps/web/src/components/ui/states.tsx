@@ -1,10 +1,11 @@
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, RotateCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { describeError } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import type { Tone } from "../../lib/hues";
-import { Caplet, Capsule, Tablet } from "../art/pills";
+import { Caplet, Capsule, PillMark, Tablet } from "../art/pills";
 import { Button } from "./button";
+import { Tooltip } from "./tooltip";
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("skeleton", className)} aria-hidden />;
@@ -49,7 +50,7 @@ export function EmptyState({
       // page's shows as doubled dots.
       className={cn(
         "relative flex flex-col items-center overflow-hidden rounded-panel border border-dashed border-border-strong bg-surface/55 text-center backdrop-blur-md",
-        compact ? "px-4 py-8" : "px-6 py-12",
+        compact ? "p-6" : "p-10",
       )}
     >
       {compact ? null : (
@@ -101,12 +102,21 @@ export function LiveRegion({ message, testId }: { message: string; testId?: stri
   );
 }
 
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function ErrorState({
+  error,
+  onRetry,
+  home,
+}: {
+  error: unknown;
+  onRetry?: () => void;
+  /** Also offer "Back to home": for a whole screen that did not load, where there is nothing else to press. */
+  home?: boolean;
+}) {
   const { message, hint } = describeError(error);
   return (
     <div
       role="alert"
-      className="flex flex-col items-center rounded-panel border border-border bg-surface px-6 py-12 text-center"
+      className="flex flex-col items-center rounded-panel border border-border bg-surface p-10 text-center"
     >
       <div className="mb-4 flex size-14 items-center justify-center rounded-card bg-danger-soft text-danger">
         <CircleAlert size={26} />
@@ -116,10 +126,27 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
         {message}
         {hint ? ` ${hint}` : ""}
       </p>
-      {onRetry ? (
-        <Button className="mt-5" onClick={onRetry}>
-          Try again
-        </Button>
+      {onRetry || home ? (
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {home ? (
+            // The way home is the app's own mark, the blue pill of the header's home button. A plain link,
+            // so it loads the app afresh: this screen can show before the app has a router state worth
+            // keeping.
+            <a
+              href="/"
+              data-testid="home-button"
+              className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-control bg-accent px-3.5 text-ui font-semibold text-accent-contrast transition-[filter] duration-(--duration-instant) hover:brightness-110 active:brightness-95 xl:min-h-9"
+            >
+              <PillMark size={18} />
+              Home
+            </a>
+          ) : null}
+          {onRetry ? (
+            <Button onClick={onRetry}>
+              Try again <RotateCw size={16} aria-hidden />
+            </Button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

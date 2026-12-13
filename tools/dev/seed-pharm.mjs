@@ -1,13 +1,13 @@
 // `pnpm local:seed:pharm`: the pharmacy demo set. Uploads the files in fixtures/demo/files through the
 // real API and leaves the account looking like a student's several weeks into a term: two courses,
 // lectures with their slides and notes, a transcript for every page, a cited study guide per lecture,
-// practice questions with some history, concepts and relations, exams, requests and arranged canvases,
+// practice questions with some history, concepts and relations, exams and requests,
 // the notes she wrote herself (pharm/own-notes.mjs, also `pnpm local:seed:pharm:notes`), and last her saved
 // references (pharm/references.mjs, also `pnpm local:seed:pharm:references`).
 //
 // Like `pnpm local:seed`, it signs in as the user for what she does (library, uploads, exams, requests,
 // practice, reviews, pins) and uses an app-issued key for what an agent writes (transcripts, filing,
-// guides, questions, concepts, canvases, request replies). It refuses to touch an account whose library
+// guides, questions, concepts, request replies). It refuses to touch an account whose library
 // is not empty. Needs the server and the converter: start `pnpm local` first, or point NOTES_SERVER_URL
 // and NOTES_APP_ORIGIN at another instance. All content is original sample material.
 import { readFileSync } from "node:fs";
@@ -290,146 +290,6 @@ function blockOf(key, type, n = 0) {
   if (indexes[n] === undefined) throw new Error(`${key} has no ${type} number ${n}`);
   return g.blockIds[indexes[n]];
 }
-
-// ---- canvases --------------------------------------------------------------------------------------------------
-say("Arranging two canvases");
-const blockCard = (ref, key, type, n, extra = {}) => ({
-  ref,
-  content: { kind: "block", blockIds: [blockOf(key, type, n)] },
-  ...extra,
-});
-const conceptCard = (ref, type, name, extra = {}) => ({
-  ref,
-  content: { kind: "concept", conceptId: ctx.concept(type, name), label: name },
-  ...extra,
-});
-const betaCanvas = await agent("PUT", `/documents/${guides.beta.id}/canvas/structure`, {
-  documentId: guides.beta.id,
-  cards: [
-    blockCard("mechanism", "beta", "paragraph", 0),
-    blockCard("net", "beta", "callout", 0),
-    blockCard("classes", "beta", "table", 0, { size: "wide" }),
-    blockCard("rule", "beta", "mnemonic", 0),
-    blockCard("metoprolol", "beta", "drug_card", 0),
-    blockCard("carvedilol", "beta", "drug_card", 1),
-    blockCard("hfref", "beta", "callout", 2),
-    blockCard("adverse", "beta", "bulleted_list", 2),
-    blockCard("contra", "beta", "callout", 3),
-    blockCard("interactions", "beta", "table", 1),
-    conceptCard("brady", "adverse_effect", "bradycardia", { color: "red" }),
-    conceptCard("hypo", "adverse_effect", "masked hypoglycaemia", { color: "orange" }),
-    {
-      ref: "stems",
-      content: {
-        kind: "note",
-        text: "-olol: beta blocker. -alol or -ilol (labetalol, carvedilol): blocks alpha-1 too.",
-      },
-      color: "yellow",
-      title: "Name stems",
-    },
-    { ref: "careful", content: { kind: "sticker", sticker: "warning" } },
-  ],
-  connectors: [
-    { from: "mechanism", to: "net", label: "adds up to", kind: "leads_to" },
-    { from: "classes", to: "metoprolol", label: "cardioselective", kind: "part_of" },
-    { from: "classes", to: "carvedilol", label: "alpha-1 and beta", kind: "part_of" },
-    { from: "metoprolol", to: "hfref", label: "succinate only", kind: "treats" },
-    { from: "carvedilol", to: "hfref", label: "proven", kind: "treats" },
-    { from: "adverse", to: "brady", label: "most common", kind: "causes" },
-    { from: "adverse", to: "hypo", label: "insulin users", kind: "causes" },
-    { from: "contra", to: "adverse", label: "why", kind: "related" },
-    {
-      from: "interactions",
-      to: "brady",
-      label: "verapamil, diltiazem",
-      kind: "causes",
-      line: "dashed",
-    },
-    { from: "rule", to: "stems", label: "same idea", kind: "related", direction: "none" },
-  ],
-  frames: [
-    { ref: "how", title: "How they work", color: "blue", members: ["mechanism", "net"] },
-    {
-      ref: "which",
-      title: "Which one",
-      color: "purple",
-      members: ["classes", "rule", "stems", "metoprolol", "carvedilol", "hfref"],
-    },
-    {
-      ref: "safety",
-      title: "Safety",
-      color: "red",
-      members: ["adverse", "contra", "interactions", "brady", "hypo", "careful"],
-    },
-  ],
-});
-const htnCanvas = await agent("PUT", `/documents/${guides.htn.id}/canvas/structure`, {
-  documentId: guides.htn.id,
-  cards: [
-    blockCard("categories", "htn", "table", 0, { size: "wide" }),
-    blockCard("higher", "htn", "callout", 0),
-    blockCard("start", "htn", "table", 1),
-    blockCard("goal", "htn", "callout", 2),
-    blockCard("firstline", "htn", "bulleted_list", 0),
-    blockCard("acd", "htn", "mnemonic", 0),
-    blockCard("compelling", "htn", "table", 2),
-    blockCard("lisinopril", "htn", "drug_card", 0),
-    blockCard("chlorthalidone", "htn", "drug_card", 1),
-    blockCard("monitor", "htn", "comparison_table", 1),
-    blockCard("followup", "htn", "numbered_list", 1),
-    conceptCard("cough", "adverse_effect", "dry cough", { color: "orange" }),
-    conceptCard("potassium", "monitoring_parameter", "serum potassium", { color: "teal" }),
-    {
-      ref: "board",
-      content: { kind: "note", text: "Same four classes as the whiteboard photo in my inbox." },
-      color: "pink",
-    },
-  ],
-  connectors: [
-    { from: "categories", to: "start", label: "stage decides", kind: "leads_to" },
-    { from: "higher", to: "categories", label: "tie-break", kind: "related" },
-    { from: "start", to: "goal", label: "aim for", kind: "leads_to" },
-    { from: "goal", to: "firstline", label: "with", kind: "leads_to" },
-    { from: "firstline", to: "compelling", label: "unless", kind: "contrasts" },
-    { from: "firstline", to: "lisinopril", label: "example", kind: "part_of" },
-    { from: "firstline", to: "chlorthalidone", label: "example", kind: "part_of" },
-    { from: "lisinopril", to: "cough", label: "can cause", kind: "causes" },
-    { from: "lisinopril", to: "potassium", label: "check", kind: "related" },
-    { from: "monitor", to: "followup", label: "then", kind: "leads_to" },
-  ],
-  frames: [
-    { ref: "diagnose", title: "Diagnose", color: "gray", members: ["categories", "higher"] },
-    { ref: "decide", title: "Decide", color: "blue", members: ["start", "goal"] },
-    {
-      ref: "choose",
-      title: "Choose",
-      color: "green",
-      members: ["firstline", "acd", "compelling", "lisinopril", "chlorthalidone", "board"],
-    },
-    {
-      ref: "monitorframe",
-      title: "Monitor",
-      color: "orange",
-      members: ["monitor", "followup", "cough", "potassium"],
-    },
-  ],
-});
-// She drags two cards where she wants them: pins.
-await call("PUT", `/documents/${guides.beta.id}/canvas/placements`, {
-  placements: [
-    { id: betaCanvas.report.refs.stems, x: 40, y: -260 },
-    { id: betaCanvas.report.refs.careful, x: 1180, y: -240 },
-  ],
-});
-await call("PUT", `/documents/${guides.htn.id}/canvas/placements`, {
-  placements: [
-    { id: htnCanvas.report.refs.board, x: 980, y: -200 },
-    { id: htnCanvas.report.refs.cough, x: 1320, y: 520 },
-  ],
-});
-console.log(
-  "  beta blockers and hypertension canvases: frames, labeled connectors, two pinned cards each",
-);
 
 // ---- exams ---------------------------------------------------------------------------------------------------
 say("Planning exams");
@@ -742,7 +602,7 @@ say("Done");
 console.log(
   `\nSeeded the pharmacy demo set: ${Object.keys(uploads).length} files (${pageCount} pages), ${guideSpecs.length} guides ` +
     `(${blockTotal} blocks), ${allQuestions.length} questions, ${concepts.length} concepts, ${relations.length} relations, ` +
-    `3 exams, 7 requests, 2 arranged canvases, ${own.written.length} documents of her own (${ownBlocks} blocks), ` +
+    `3 exams, 7 requests, ${own.written.length} documents of her own (${ownBlocks} blocks), ` +
     `${refs.saved.length} saved references with ${attributed} reference-checked blocks ` +
     `and her edits in the beta blocker guide.\nSign in at ${appOrigin} as ${credentials.username}.`,
 );

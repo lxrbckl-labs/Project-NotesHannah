@@ -1,10 +1,9 @@
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
-import { card, flowPosition, touchDrag } from "../canvas-helpers";
 import { api, converterOnline, signInReal, tag } from "./real";
 
 /**
  * The integration journeys on the REAL server (seeded with `pnpm local:seed`): requests with a real
- * agent key, concepts, the canvas on the server, and the composer from every entry point.
+ * agent key, concepts, and the composer from every entry point.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -13,13 +12,6 @@ type Json = Record<string, any>;
 
 const isPhone = (info: TestInfo) => info.project.name === "real-phone";
 const isTouch = (info: TestInfo) => info.project.name !== "real-computer";
-
-/** On a phone the canvas opens on one frame at a time; show the whole map first. */
-async function wholeMap(page: Page, info: TestInfo) {
-  if (!isPhone(info)) return;
-  await page.getByRole("button", { name: "Whole map" }).first().click();
-  await page.waitForTimeout(500);
-}
 
 async function openLecture(page: Page) {
   await page.goto("/library");
@@ -201,134 +193,6 @@ test("concept and question search hits open the right place", async ({ page }) =
     await hit.click();
     await expect(page).toHaveURL(/\/doc\/nod_/);
   }
-});
-
-// ---------------------------------------------------------------------------------- canvas
-
-async function openCanvas(page: Page, info: TestInfo) {
-  await openLecture(page);
-  await page.getByRole("tab", { name: "Canvas" }).click();
-  await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
-  await wholeMap(page, info);
-  await page.waitForTimeout(600);
-}
-
-test("the canvas uses the server's store: structure, frames, connector labels, attribution", async ({
-  page,
-}, info) => {
-  await signInReal(page);
-  test.skip(!(await converterOnline(page)), "Docker is not running: no seeded study guide.");
-  const seen: string[] = [];
-  page.on("request", (r) => {
-    if (/\/api\/documents\/[^/]+\/canvas/.test(r.url())) seen.push(`${r.method()} ${r.url()}`);
-  });
-  await openCanvas(page, info);
-  expect(seen.some((s) => /GET .*\/canvas$/.test(s))).toBe(true);
-  await expect.poll(() => seen.some((s) => s.endsWith("/canvas/events"))).toBe(true);
-  await expect(page.locator(".react-flow__node-frame").first()).toBeVisible();
-  await expect(page.getByText("The basics").first()).toBeVisible();
-  await expect(page.getByText("so choose by").first()).toBeVisible();
-  // React Flow's attribution stays visible: its terms tie removing it to a Pro subscription
-  await expect(page.locator(".react-flow__attribution")).toBeVisible();
-  // the real renderers draw the blocks: a bulleted list has list items
-  await expect(page.locator(".react-flow__node-card li").first()).toBeVisible();
-});
-
-test("her drags are saved as pins and survive a reload and another browser", async ({
-  page,
-  browser,
-}, info) => {
-  await signInReal(page);
-  test.skip(!(await converterOnline(page)), "Docker is not running: no seeded study guide.");
-  await openCanvas(page, info);
-  const target = card(page, "Think: -olol");
-  await expect(target).toBeVisible();
-  const before = await flowPosition(target);
-  const saved = page.waitForResponse(
-    (r) => /\/canvas\/(placements|ops)/.test(r.url()) && r.request().method() !== "GET",
-  );
-  await page.waitForTimeout(2000); // the measured re-layout settles before a drag counts
-  const box = (await target.boundingBox()) as {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  };
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  if (isTouch(info)) await touchDrag(page, { x, y }, { x: x + 50, y: y + 30 }, 16);
-  else {
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + 25, y + 12, { steps: 8 });
-    await page.waitForTimeout(100);
-    await page.mouse.move(x + 60, y + 30, { steps: 8 });
-    await page.mouse.up();
-  }
-  await saved;
-  const moved = await flowPosition(card(page, "Think: -olol"));
-  expect(Math.abs(moved.x - before.x) + Math.abs(moved.y - before.y)).toBeGreaterThan(20);
-
-  await page.reload();
-  await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
-  await wholeMap(page, info);
-  const after = await flowPosition(card(page, "Think: -olol"));
-  expect(after).toEqual(moved);
-
-  // another browser sees the same pin
-  const other = await browser.newContext({ viewport: page.viewportSize() ?? undefined });
-  const second = await other.newPage();
-  await signInReal(second);
-  await openCanvas(second, info);
-  expect(await flowPosition(card(second, "Think: -olol"))).toEqual(moved);
-  await other.close();
-});
-
-test("auto-arrange, the page and canvas switch, and a live update when an agent changes the structure", async ({
-  page,
-}, info) => {
-  await signInReal(page);
-  test.skip(!(await converterOnline(page)), "Docker is not running: no seeded study guide.");
-  let documentId = "";
-  page.on("request", (r) => {
-    const m = /\/api\/documents\/(doc_[0-9A-Z]+)\/canvas$/.exec(r.url());
-    if (m) documentId = m[1] as string;
-  });
-  await openCanvas(page, info);
-  expect(documentId).toMatch(/^doc_/);
-
-  // the switch
-  await page.getByRole("link", { name: "Switch to the page view" }).click();
-  await expect(page.locator('[data-testid="block"]').first()).toBeVisible();
-  await page.getByRole("tab", { name: "Canvas" }).click();
-  await expect(page.locator(".react-flow__node").first()).toBeVisible();
-  await wholeMap(page, info);
-
-  // an agent adds a note through the API; the open canvas shows it without a reload
-  const asAgent = await agent(page, info);
-  const note = `Live from an agent ${tag(info)} ${Date.now()}`;
-  await asAgent("POST", `/documents/${documentId}/canvas/ops`, {
-    documentId,
-    ops: [{ op: "add_card", card: { ref: "live", content: { kind: "note", text: note } } }],
-  });
-  await expect(page.getByText(note).first()).toBeAttached({ timeout: 20_000 });
-  const now = await asAgent<{ canvas: Json }>("GET", `/documents/${documentId}/canvas`);
-  const addedCard = (now.canvas.cards as Json[]).find((c) =>
-    JSON.stringify(c.content).includes(note),
-  );
-  expect(addedCard, "the agent's note is on the server canvas").toBeTruthy();
-
-  // auto-arrange lays the canvas out again; cards she placed by hand stay where they are
-  await page.getByRole("button", { name: "Auto-arrange" }).first().click();
-  await expect(page.getByText("Arranged. Cards you placed stayed where they are.")).toBeVisible();
-  await expect(page.locator(".react-flow__node").first()).toBeVisible();
-
-  // tidy up: the agent takes its note away again, and the open canvas drops it live
-  await asAgent("POST", `/documents/${documentId}/canvas/ops`, {
-    documentId,
-    ops: [{ op: "remove_card", id: addedCard?.id }],
-  });
-  await expect(page.getByText(note)).toHaveCount(0, { timeout: 20_000 });
 });
 
 // ---------------------------------------------------------------------------------- composer

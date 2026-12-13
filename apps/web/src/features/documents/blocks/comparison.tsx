@@ -1,10 +1,12 @@
 import { BLOCK_LIMITS, type BlockOf, type CitedText, type RichText } from "@notes/schema";
+import { MoveHorizontal, Plus } from "lucide-react";
 import type { RefObject } from "react";
 import { cn } from "../../../lib/cn";
 import { useActions } from "../context";
 import { addColumnWidth, removeColumnWidth, removeRowHeight } from "../model/tableSize";
 import { CitedEntry } from "./cited";
-import { AddButton, PlainInput, RemoveButton, useBlockEdit } from "./common";
+import { PlainInput, RemoveButton, useBlockEdit } from "./common";
+import { TABLE_BAR, TABLE_BAR_ITEM, TABLE_BAR_LINE, TABLE_UNDER_BAR } from "./tableBar";
 import { useTableResize } from "./tableResize";
 
 type Comparison = BlockOf<"comparison_table">;
@@ -96,9 +98,50 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
           )}
         </figcaption>
       )}
+      {/* The same bar as a table's (blocks/tableBar.ts), joined to the top edge while editing. */}
+      {tools && (
+        <div role="toolbar" aria-label="Comparison" data-testid="table-bar" className={TABLE_BAR}>
+          {rows.length < BLOCK_LIMITS.comparisonRows && (
+            <button
+              type="button"
+              data-testid="add-comparison-row"
+              onClick={addRow}
+              className={TABLE_BAR_ITEM}
+            >
+              <Plus aria-hidden className="size-4" /> Row
+            </button>
+          )}
+          {attributes.length < BLOCK_LIMITS.comparisonColumns && (
+            <button
+              type="button"
+              data-testid="add-attribute"
+              onClick={addAttribute}
+              className={TABLE_BAR_ITEM}
+            >
+              <Plus aria-hidden className="size-4" /> Column
+            </button>
+          )}
+          {columnWidths && (
+            <>
+              <span aria-hidden className={TABLE_BAR_LINE} />
+              <button
+                type="button"
+                data-testid="fit-columns"
+                onClick={fitColumns}
+                className={TABLE_BAR_ITEM}
+              >
+                <MoveHorizontal aria-hidden className="size-4" /> Fit columns to text
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <div
         ref={resize.scroller as RefObject<HTMLDivElement | null>}
-        className="doc-scroll-x relative rounded-card border border-border bg-surface"
+        className={cn(
+          "doc-scroll-x relative rounded-card border border-border-strong bg-surface",
+          tools && TABLE_UNDER_BAR,
+        )}
         data-testid="comparison-scroll"
       >
         <table
@@ -139,7 +182,7 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                   key={c}
                   scope="col"
                   className={cn(
-                    "doc-compare-head border-b border-l border-tone-border border-l-border/60 bg-tone-soft px-3.5 py-2.5 text-left text-caption font-semibold uppercase tracking-wide text-tone-text",
+                    "doc-compare-head border-b border-tone-border bg-tone-soft px-3.5 py-2.5 text-left text-caption font-semibold uppercase tracking-wide text-tone-text",
                     !sized && "min-w-36 max-w-64",
                   )}
                 >
@@ -177,8 +220,12 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                 <th
                   scope="row"
                   className={cn(
-                    "doc-sticky-col doc-cell border-r border-border/60 bg-surface px-3.5 py-3 text-left align-top font-semibold shadow-[1px_0_0_var(--color-border)]",
-                    r > 0 && "border-t border-t-border/60",
+                    // Striped like a table (blocks/table.tsx): every second row shaded, and lines
+                    // between cells only while editing.
+                    "doc-sticky-col doc-cell px-3.5 py-3 text-left align-top font-semibold",
+                    r % 2 === 1 ? "bg-(--doc-table-stripe)" : "bg-surface",
+                    editing && "border-r border-border/60 shadow-[1px_0_0_var(--color-border)]",
+                    editing && r > 0 && "border-t border-t-border/60",
                   )}
                 >
                   {tools ? (
@@ -213,9 +260,11 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                     // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional
                     key={c}
                     className={cn(
-                      "doc-cell border-l border-border/60 px-3.5 py-3 align-top",
+                      "doc-cell px-3.5 py-3 align-top",
+                      r % 2 === 1 && "bg-(--doc-table-stripe)",
+                      editing && "border-l border-border/60",
                       !sized && "max-w-64",
-                      r > 0 && "border-t border-t-border/60",
+                      editing && r > 0 && "border-t border-t-border/60",
                     )}
                   >
                     <CitedEntry
@@ -234,30 +283,6 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
         </table>
         {resize.handles}
       </div>
-      {tools && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {rows.length < BLOCK_LIMITS.comparisonRows && (
-            <AddButton onClick={addRow} testId="add-comparison-row">
-              Row
-            </AddButton>
-          )}
-          {attributes.length < BLOCK_LIMITS.comparisonColumns && (
-            <AddButton onClick={addAttribute} testId="add-attribute">
-              Attribute
-            </AddButton>
-          )}
-          {columnWidths && (
-            <button
-              type="button"
-              data-testid="fit-columns"
-              onClick={fitColumns}
-              className="inline-flex min-h-9 items-center rounded-control px-3 text-label font-medium text-text-muted hover:bg-surface-muted hover:text-text pointer-coarse:min-h-11"
-            >
-              Fit columns to text
-            </button>
-          )}
-        </div>
-      )}
     </figure>
   );
 }

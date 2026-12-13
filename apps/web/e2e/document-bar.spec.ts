@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /**
  * The document's one bar: in Edit mode the formatting tools share the row with the document's own
- * controls (panels, view, history, Read and Edit). It is checked at the widths she uses, with
+ * controls (sidebars, history, Read and Edit). It is checked at the widths she uses, with
  * the app's library sidebar (264px, stood in for by a margin on the demo page) and the document's side
  * panels open and closed: one row, as tall as in Read mode, nothing running past its edge, the Read
  * and Edit switch in the same place in both modes, and what does not fit in "More", still working.
@@ -33,19 +33,20 @@ async function typeInParagraph(page: Page) {
   await expect(page.getByTestId("format-ribbon")).toHaveAttribute("data-live", "true");
 }
 
-async function choose(page: Page, name: string) {
-  await page.getByTestId("view-button").click();
-  const menu = page.getByTestId("view-menu");
-  await menu.getByRole("radio", { name, exact: true }).click();
-  if (await menu.isVisible()) await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
+async function fullScreen(page: Page) {
+  await page.getByTestId("doc-toolbar").getByTestId("full-screen-button").click();
+  await expect(page.getByTestId("exit-full-screen")).toBeVisible();
 }
 
 async function setPanels(page: Page, open: boolean) {
-  for (const id of ["outline-button", "notes-button"]) {
+  for (const [id, side] of [
+    ["outline-button", "left"],
+    ["notes-button", "right"],
+  ] as const) {
     const button = page.getByTestId(id);
-    if ((await button.getAttribute("aria-pressed")) !== String(open)) await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", String(open));
+    const want = `${open ? "Hide" : "Show"} ${side} sidebar`;
+    if ((await button.getAttribute("aria-label")) !== want) await button.click();
+    await expect(button).toHaveAccessibleName(want);
   }
 }
 
@@ -185,21 +186,15 @@ test("on a phone the bar is the document's controls; the tools ride above the ke
   await shoot(page, "390-read");
 });
 
-test("page widths and table densities leave the bar whole", async ({ page }) => {
+test("full screen leaves the bar whole", async ({ page }) => {
   for (const width of [1440, 1024]) {
     await open(page, width, true, "edit");
     await typeInParagraph(page);
-    for (const density of ["Dense", "Comfortable"]) {
-      await choose(page, density);
-      for (const choice of ["Normal", "Wide", "Full screen"]) {
-        await choose(page, choice);
-        await fits(page, `${width} ${density} ${choice}`);
-        await expect(page.getByTestId("doc-bar")).toBeVisible();
-        if (width === 1024 && choice === "Full screen" && density === "Dense")
-          await shoot(page, "1024-sidebar-full-edit");
-      }
-      await page.getByTestId("exit-full-screen").click();
-    }
+    await fullScreen(page);
+    await fits(page, `${width} Full screen`);
+    await expect(page.getByTestId("doc-bar")).toBeVisible();
+    if (width === 1024) await shoot(page, "1024-sidebar-full-edit");
+    await page.getByTestId("exit-full-screen").click();
   }
 });
 
@@ -299,9 +294,7 @@ test("the save state sits under the title; a failed save shows in the bar once t
   await expect(alert).toHaveCount(0);
 });
 
-test("the full screen button in Read mode turns full screen on and off, as the View menu does", async ({
-  page,
-}) => {
+test("the full screen button in Read mode turns full screen on and off", async ({ page }) => {
   await open(page, 1280, false, "read");
   const button = page.getByTestId("doc-toolbar").getByTestId("full-screen-button");
   const html = page.locator("html");
@@ -311,12 +304,6 @@ test("the full screen button in Read mode turns full screen on and off, as the V
   await expect(html).toHaveAttribute("data-doc-page", "full");
   await expect(button).toHaveAttribute("aria-pressed", "true");
   await expect(button).toHaveAccessibleName("Leave full screen");
-  // The View menu agrees.
-  await page.getByTestId("view-button").click();
-  await expect(
-    page.getByTestId("view-menu").getByRole("radio", { name: "Full screen", exact: true }),
-  ).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("Escape");
   await fits(page, "full screen");
   await shoot(page, "1280-read-full");
   await button.click();

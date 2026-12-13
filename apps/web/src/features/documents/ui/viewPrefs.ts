@@ -31,6 +31,8 @@ export const PAGE_LABEL: Record<PageChoice, string> = {
 /** Where each choice is kept (lib/storage's keys are named the same way). */
 export const DENSITY_KEY = "notes-doc-tables";
 export const WIDTH_KEY = "notes-doc-width";
+/** Flush page: the sheet without its margin, rounded corners and frame. The default; "off" is Padded page. */
+export const FLUSH_KEY = "notes-doc-flush";
 
 export function parseDensity(value: string | null | undefined): TableDensity {
   return TABLE_DENSITIES.includes(value as TableDensity)

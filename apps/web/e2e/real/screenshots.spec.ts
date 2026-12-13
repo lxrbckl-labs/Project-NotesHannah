@@ -55,10 +55,6 @@ for (const theme of ["light", "dark"] as const) {
     await shot(page, folder, "04-citation-source");
     await page.keyboard.press("Escape");
 
-    await page.getByRole("tab", { name: "Canvas" }).click();
-    await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
-    await shot(page, folder, "05-canvas");
-
     await page.goto("/practice");
     await expect(page.getByTestId("start")).toBeVisible();
     await shot(page, folder, "06-practice-start");

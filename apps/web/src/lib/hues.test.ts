@@ -2,7 +2,6 @@ import {
   CALLOUT_KINDS,
   COLOR_TOKENS,
   CONCEPT_TYPES,
-  CONNECTOR_KINDS,
   FileStatus,
   RequestStatus,
 } from "@notes/schema";
@@ -20,7 +19,6 @@ import {
 import {
   CALLOUT_HUE,
   CONCEPT_TYPE_HUE,
-  CONNECTOR_HUE,
   DOCUMENT_HUE,
   FEEDBACK_HUE,
   FILE_STATUS_HUE,
@@ -83,7 +81,6 @@ describe("roles", () => {
   it("cover every value the schema defines", () => {
     expect(Object.keys(CONCEPT_TYPE_HUE).sort()).toEqual([...CONCEPT_TYPES].sort());
     expect(Object.keys(CALLOUT_HUE).sort()).toEqual([...CALLOUT_KINDS].sort());
-    expect(Object.keys(CONNECTOR_HUE).sort()).toEqual([...CONNECTOR_KINDS].sort());
     expect(Object.keys(REQUEST_STATUS_HUE).sort()).toEqual([...RequestStatus.options].sort());
     expect(Object.keys(FILE_STATUS_HUE).sort()).toEqual([...FileStatus.options].sort());
   });
@@ -92,7 +89,6 @@ describe("roles", () => {
     for (const map of [
       CONCEPT_TYPE_HUE,
       CALLOUT_HUE,
-      CONNECTOR_HUE,
       REQUEST_STATUS_HUE,
       FILE_STATUS_HUE,
       SEVERITY_HUE,

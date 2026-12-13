@@ -23,6 +23,18 @@ export const SessionScope = z.discriminatedUnion(
 );
 export type SessionScope = z.infer<typeof SessionScope>;
 
+/**
+ * An exact number of questions for each type, to build a session shaped like a real exam
+ * ("30 multiple choice, 2 cases"). A type left out, or at 0, is not asked.
+ */
+export const QuestionMix = z.partialRecord(QuestionType, z.number().int().min(0).max(100));
+export type QuestionMix = z.infer<typeof QuestionMix>;
+
+/** How many questions a mix asks for in all. */
+export function mixTotal(mix: QuestionMix): number {
+  return Object.values(mix).reduce((sum: number, n) => sum + (n ?? 0), 0);
+}
+
 /** One question in a session, with the seeds that make its numbers and option order repeatable. */
 export const SessionItem = z.strictObject({
   questionId: QuestionId,
@@ -80,6 +92,11 @@ export interface BuildSessionInput {
   formats: readonly QuestionType[];
   length: number;
   seed: number;
+  /**
+   * Exact counts per type. When given it decides the types and their shares (in place of
+   * `formats` and the proportional split); a type short of questions simply gives fewer.
+   */
+  mix?: QuestionMix | undefined;
   pool: readonly PoolQuestion[];
   /** Past attempts; when given, weak questions are picked more often and the notebook scope works. */
   history?: ReadonlyArray<Pick<Attempt, "questionId" | "at" | "answer" | "result">> | undefined;
@@ -146,7 +163,10 @@ export function buildSession(input: BuildSessionInput): PracticeSession {
   const rng = makeRng(deriveSeed(input.seed, "build"));
   const history = input.history ?? [];
   const missed = new Set(input.scope.kind === "missed" ? notebookQuestionIds(history) : []);
-  const formats = [...new Set(input.formats)];
+  const mix = input.mix;
+  const formats = mix
+    ? QUESTION_TYPES.filter((t) => (mix[t] ?? 0) > 0)
+    : [...new Set(input.formats)];
 
   // Her attempts by question once, so weighing a question does not read the whole history.
   const attemptsOf = new Map<string, History[number][]>();
@@ -182,7 +202,9 @@ export function buildSession(input: BuildSessionInput): PracticeSession {
   const quota = new Map<QuestionType, number>();
   const leftovers: Array<{ t: QuestionType; key: number }> = [];
   let given = 0;
-  for (const t of types) {
+  // With a mix each type gets exactly what was asked, as far as its pile goes.
+  if (mix) for (const t of types) quota.set(t, Math.min(mix[t] ?? 0, size(t)));
+  for (const t of mix ? [] : types) {
     const exact = capacity === 0 ? 0 : (target * size(t)) / capacity;
     const whole = Math.floor(exact);
     quota.set(t, whole);
@@ -210,16 +232,28 @@ export function buildSession(input: BuildSessionInput): PracticeSession {
   }
 
   // Not enough left that she has not mastered: fill up with mastered ones, longest unseen first.
-  const short = Math.min(input.length - chosen.length, mastered.length);
-  if (short > 0) {
-    const lastSeen = (q: Question) => {
-      let latest = "";
-      for (const a of attemptsOf.get(q.id) ?? []) if (a.at > latest) latest = a.at;
-      return latest;
-    };
-    const keyed = mastered.map((q) => ({ q, at: lastSeen(q), key: rng() }));
+  const lastSeen = (q: Question) => {
+    let latest = "";
+    for (const a of attemptsOf.get(q.id) ?? []) if (a.at > latest) latest = a.at;
+    return latest;
+  };
+  const longestUnseen = (list: Question[]) => {
+    const keyed = list.map((q) => ({ q, at: lastSeen(q), key: rng() }));
     keyed.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : b.key - a.key));
-    chosen.push(...keyed.slice(0, short).map((k) => k.q));
+    return keyed.map((k) => k.q);
+  };
+  if (mix) {
+    // Each type is filled up on its own, so the counts asked for hold whatever she has mastered.
+    for (const t of formats) {
+      const have = chosen.filter((q) => q.type === t).length;
+      const short = (mix[t] ?? 0) - have;
+      if (short > 0) {
+        chosen.push(...longestUnseen(mastered.filter((q) => q.type === t)).slice(0, short));
+      }
+    }
+  } else {
+    const short = Math.min(input.length - chosen.length, mastered.length);
+    if (short > 0) chosen.push(...longestUnseen(mastered).slice(0, short));
   }
 
   const items: SessionItem[] = shuffled(chosen, rng).map((q) => ({

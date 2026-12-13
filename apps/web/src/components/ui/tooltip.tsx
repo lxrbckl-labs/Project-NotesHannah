@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { useHotkeyHint } from "../../features/hotkeys/HotkeyProvider";
+import { useHints } from "../../lib/hints";
 import WarmTooltip, { WarmTooltipGroup } from "../bits/WarmTooltip";
 
 /**
@@ -34,6 +35,9 @@ export function Tooltip({
 }) {
   const hint = useHotkeyHint(hotkey);
   const shortcut = given ?? hint;
+  // Hints are off unless she turns them on (Settings): then this is just the control.
+  const on = useHints();
+  if (!on) return children;
   return (
     <WarmTooltip
       content={content}

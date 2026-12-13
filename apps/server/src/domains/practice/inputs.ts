@@ -38,6 +38,17 @@ export const StartSessionInput = z.strictObject({
   /** Question types to draw; all of them when left out. */
   formats: z.array(practice.QuestionType).min(1).max(practice.QUESTION_TYPES.length).optional(),
   length: z.number().int().min(1).max(100).default(10),
+  /**
+   * An exact number of questions per type, for a session shaped like a real exam. When sent it
+   * replaces `formats` and `length`: the session asks for the sum (1 to 100).
+   */
+  mix: practice.QuestionMix.refine(
+    (m) => {
+      const total = practice.mixTotal(m);
+      return total >= 1 && total <= 100;
+    },
+    { error: "mix must ask for 1 to 100 questions in all." },
+  ).optional(),
   /** Same scope, formats, length, seed and questions give the same session. */
   seed: practice.RandomSeed.optional(),
 });

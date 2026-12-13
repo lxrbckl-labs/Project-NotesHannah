@@ -33,7 +33,7 @@ export function ActionBar({
           role="toolbar"
           aria-label={label}
           data-labels={labels}
-          className="group/bar inline-flex items-center gap-1 rounded-card border border-border-strong bg-surface p-1 shadow-card"
+          className="group/bar inline-flex items-center gap-0.5 rounded-card border border-border-strong bg-surface p-1 shadow-card"
         >
           {children}
         </div>
@@ -44,7 +44,7 @@ export function ActionBar({
 
 /** A thin line between groups of actions. */
 export function ActionDivider() {
-  return <span aria-hidden className="mx-0.5 h-6 w-px shrink-0 bg-border" />;
+  return <span aria-hidden className="-my-1 mx-0.5 w-px shrink-0 self-stretch bg-border-strong" />;
 }
 
 interface ItemLook {
@@ -58,8 +58,9 @@ interface ItemLook {
 
 function itemClass({ primary, tone = "default" }: ItemLook, className?: string) {
   return cn(
-    // 44px on touch, 36px on the computer layout, like every other button.
-    "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control px-3 text-ui font-medium transition-colors duration-(--duration-instant) disabled:pointer-events-none disabled:opacity-50 xl:min-h-9 xl:min-w-9 [&_svg]:size-4 [&_svg]:shrink-0",
+    // 44px on touch, 32px on the computer layout: the size of every control in every bar, so all the
+    // app's bars are one height (42px with the bar's 4px of padding and its border).
+    "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control px-3 text-ui font-medium transition-colors duration-(--duration-instant) disabled:pointer-events-none disabled:opacity-50 xl:min-h-8 xl:min-w-8 [&_svg]:size-4 [&_svg]:shrink-0",
     primary
       ? "bg-accent text-accent-contrast hover:brightness-110 active:brightness-95"
       : tone === "danger"

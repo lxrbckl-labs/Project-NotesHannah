@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Card, CardTitle } from "../../components/ui/card";
 import { Switch } from "../../components/ui/switch";
+import { setHints, useHints } from "../../lib/hints";
 import { ShortcutsDialog } from "../hotkeys";
 import { useSaveShortcutBadges, useShortcutBadges } from "../preferences/usePreferences";
 
@@ -14,6 +15,7 @@ import { useSaveShortcutBadges, useShortcutBadges } from "../preferences/usePref
 export function KeyboardCard() {
   const on = useShortcutBadges();
   const save = useSaveShortcutBadges();
+  const hints = useHints();
   const [listOpen, setListOpen] = useState(false);
   return (
     <Card
@@ -33,6 +35,14 @@ export function KeyboardCard() {
         checked={on}
         onCheckedChange={(next) => save.mutate(next)}
       />
+      <div className="mt-4">
+        <Switch
+          label="Show hints over buttons"
+          description="A small label when the pointer rests on a button that is only an icon. Off to start with. Kept on this device."
+          checked={hints}
+          onCheckedChange={setHints}
+        />
+      </div>
       <div className="mt-4">
         <Button hotkey="app.shortcuts" onClick={() => setListOpen(true)}>
           <Keyboard size={16} aria-hidden /> Show all shortcuts

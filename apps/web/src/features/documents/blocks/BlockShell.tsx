@@ -269,6 +269,22 @@ function BlockMenu({
             aria-label="Block actions"
             className={cn(menuContentClass, "min-w-56")}
           >
+            {/* Not on touch, where the block's own bar keeps its + button. */}
+            {!isTouch && (
+              <MenuItem
+                icon={<Plus />}
+                onSelect={() => {
+                  const anchor =
+                    document
+                      .querySelector(`[data-block-id="${block.id}"]`)
+                      ?.getBoundingClientRect() ?? null;
+                  // After this menu has closed and given back the focus, so the next one keeps it.
+                  window.setTimeout(() => actions.openInsertMenu(block.id, false, anchor), 0);
+                }}
+              >
+                Insert a block below
+              </MenuItem>
+            )}
             {targets.length > 0 && (
               <Section touch={isTouch} label="Turn into" icon={<Repeat2 />}>
                 {targets.map((type) => (
@@ -600,14 +616,8 @@ export const BlockShell = memo(function BlockShell({
             (active || menuOpen) && "opacity-100",
           )}
         >
-          <IconButton
-            variant="bare"
-            label="Insert a block below"
-            size="sm"
-            onClick={(e) => addAfter(e.currentTarget.getBoundingClientRect())}
-          >
-            <Plus className="size-4" />
-          </IconButton>
+          {/* Only the handle sits beside a block: adding one below is the first thing in its menu
+              (and Insert in the bar above does the same). */}
           <BlockMenu
             block={block}
             index={index}

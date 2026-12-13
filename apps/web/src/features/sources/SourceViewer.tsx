@@ -112,7 +112,10 @@ export function SourceViewer({
           page && list.length > 1 ? (
             // biome-ignore lint/a11y/useSemanticElements: a group of the page's one toolbar
             <div role="group" aria-label="Pages" data-testid="file-pager" className="contents">
-              <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+              <span
+                aria-hidden
+                className="-my-1 mx-0.5 w-px shrink-0 self-stretch bg-border-strong"
+              />
               <IconButton
                 aria-label="Previous page"
                 hotkey="source.prevPage"
@@ -283,7 +286,12 @@ function ViewerHeader({
           className="doc-head-bar flex w-full flex-wrap items-center gap-0.5 rounded-card border border-border-strong bg-surface p-1 shadow-card"
         >
           {actions}
-          {actions ? <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-border" /> : null}
+          {actions ? (
+            <span
+              aria-hidden
+              className="-my-1 mx-0.5 w-px shrink-0 self-stretch bg-border-strong"
+            />
+          ) : null}
           <Tooltip content="Download original" hotkey="source.download">
             <a
               ref={download}
@@ -301,7 +309,9 @@ function ViewerHeader({
           {onActionsSlot ? (
             <div ref={onActionsSlot} className="contents" data-testid="transcript-bar" />
           ) : null}
-          {pager ? <div className="ml-auto flex items-center gap-0.5">{pager}</div> : null}
+          {pager ? (
+            <div className="ml-auto flex items-center gap-0.5 self-stretch">{pager}</div>
+          ) : null}
         </div>
       </div>
     </header>

@@ -284,6 +284,7 @@ export function seedRequests(now: number): StudyRequestWithContext[] {
       kind: s.kind,
       message: s.message,
       attachments: s.attachments ?? [],
+      documents: [],
       status: s.status,
       createdBy: { type: "user", userId: USER },
       claimedBy:

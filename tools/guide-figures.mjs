@@ -197,19 +197,6 @@ const FIGURES = [
     },
   },
   {
-    id: "canvas",
-    device: COMPUTER,
-    async take(page) {
-      await openTreeItem(page, "Beta blockers");
-      await page.getByRole("tab", { name: "Canvas" }).click();
-      await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
-      await page.waitForTimeout(800);
-      await page.getByRole("button", { name: "Step through frames" }).click();
-      await page.waitForTimeout(1500);
-      return MAIN();
-    },
-  },
-  {
     id: "concept",
     device: COMPUTER,
     async take(page) {

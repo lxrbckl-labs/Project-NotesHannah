@@ -38,7 +38,6 @@ import { CATEGORICAL_HUES, HUE_LABEL, HUES, type Hue, hueForId } from "../../lib
 import {
   CALLOUT_HUE,
   CONCEPT_TYPE_HUE,
-  CONNECTOR_HUE,
   DOCUMENT_HUE,
   FEEDBACK_HUE,
   FILE_STATUS_HUE,
@@ -140,7 +139,7 @@ const BUTTONS: ButtonVariant[] = [
 
 export function DesignPage() {
   const toast = useToast();
-  const [view, setView] = useState<"page" | "canvas">("page");
+  const [view, setView] = useState<"page" | "outline">("page");
   const [hue, setHue] = useState<Hue | null>("teal");
   const [on, setOn] = useState(true);
   const [chips, setChips] = useState<string[]>(["drug"]);
@@ -285,7 +284,6 @@ export function DesignPage() {
             <RoleRow title="Recall ratings" map={RATING_HUE} />
             <RoleRow title="Request statuses" map={REQUEST_STATUS_HUE} />
             <RoleRow title="File statuses" map={FILE_STATUS_HUE} />
-            <RoleRow title="Canvas connectors" map={CONNECTOR_HUE} />
             <RoleRow title="Status tones" map={STATUS_TONE} />
           </Card>
         </Section>
@@ -524,7 +522,7 @@ export function DesignPage() {
                 onValueChange={setView}
                 items={[
                   { value: "page", label: "Page", icon: <BookOpen size={16} /> },
-                  { value: "canvas", label: "Canvas", icon: <Layers size={16} /> },
+                  { value: "outline", label: "Outline", icon: <Layers size={16} /> },
                 ]}
               />
               <Tabs defaultValue="browse" look="pill">

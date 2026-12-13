@@ -78,7 +78,7 @@ function ExamFormSheet({ onOpenChange, exam, courses, pickNodes, onSave }: ExamF
       placement="center"
       footer={
         <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button data-cancel variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
@@ -94,7 +94,7 @@ function ExamFormSheet({ onOpenChange, exam, courses, pickNodes, onSave }: ExamF
       }
     >
       <form
-        className="space-y-5 pt-2"
+        className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
           void save();

@@ -43,7 +43,8 @@ export function getPreferences(db: Db, userId: string): Preferences {
     instructions: resolveInstructions(stored.instructions),
     tourSeen: stored.tourSeen === true,
     // On unless she turned them off: only `false` is ever stored.
-    shortcutBadges: stored.shortcutBadges !== false,
+    // Off unless she turned them on (Alex, 2026-12-13); an older stored `false` reads the same.
+    shortcutBadges: stored.shortcutBadges === true,
     homePage: resolveHomePage(stored.homePage),
     notificationTimeout: resolveNotificationTimeout(stored.notificationTimeout),
     backgroundInterval: resolveBackgroundInterval(stored.backgroundInterval),
@@ -69,9 +70,9 @@ export function updatePreferences(
     else delete doc.tourSeen;
   }
   if (patch.shortcutBadges !== undefined) {
-    // The default (on) is never stored, so only "off" is kept.
-    if (patch.shortcutBadges) delete doc.shortcutBadges;
-    else doc.shortcutBadges = false;
+    // The default (off) is never stored, so only "on" is kept.
+    if (patch.shortcutBadges) doc.shortcutBadges = true;
+    else delete doc.shortcutBadges;
   }
   if (patch.homePage !== undefined) {
     // The default (the library) is never stored.

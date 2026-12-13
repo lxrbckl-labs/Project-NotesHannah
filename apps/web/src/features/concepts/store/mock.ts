@@ -472,6 +472,7 @@ export function createMockConceptsStore(options: MockConceptsOptions = {}): Mock
           kind: input.kind ?? "other",
           message: input.message ?? "",
           attachments: [],
+          documents: [],
           status: "waiting",
           createdBy: { type: "user", userId: `usr_${"0".repeat(22)}0001` },
           claimedBy: null,

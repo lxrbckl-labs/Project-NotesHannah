@@ -108,7 +108,6 @@ export function backendFromServices(
     exams: services.exams,
     requests: services.requests,
     concepts: services.concepts,
-    canvas: services.canvasPort,
     references: services.references,
     marginNotes: services.marginNotes,
     notifications: services.notifications,

@@ -11,12 +11,12 @@ Related: [architecture.md](architecture.md) (MCP layer, agent orientation),
 operations), [converter.md](converter.md) (how uploads become pages),
 `spikes/s1-mcp-key-auth/FINDINGS.md` (what the two agents do with images and keys).
 
-## State (2026-11-16, canvas and the four fixes added)
+## State (2026-11-16, study map removed 2026-12-13)
 
 Everything below is live on the shared services: `createApp` passes the one `Services`
 object to `mcpRoutes(deps, services)`, so MCP and the HTTP API run the same domain code.
-Twenty tools are registered in production, covering the library, files, documents,
-the study map, requests, practice, exams, concepts, trusted references (added 2026-11-16) and her
+Nineteen tools are registered in production, covering the library, files, documents,
+requests, practice, exams, concepts, trusted references (added 2026-11-16) and her
 side notes (read only, added 2026-11-16) and notifications (added 2026-11-28). On 2026-11-22 the existing tools gained the app's newer
 features (calendar, saved instructions, file rename, revision history), with no new tool; see
 "Parity with the app". Proved end to end with the real server, the real
@@ -51,7 +51,6 @@ converter container and headless Claude Code and Codex sessions (see Live checks
 | `save_transcript` | Verbatim transcript with flags; refuses unflagged doses | write |
 | `write_document` | `create_document` with its first blocks | write |
 | `edit_blocks` | insert, update (replace or patch), move, delete, replace_generated, restore_revision; `requestId` for her blocks | destructive |
-| `study_map` | A document's study map (docs/canvas.md): `get` (frames with card previews, connectors as "A -[label]-> B", hers and pinned items marked), `set_structure` (the whole map), `change` (incremental ops); never coordinates | write |
 | `concepts` | upsert concepts and relations in bulk; search, page, neighbourhood, path, filter, compare, look-alike suggestions; merge only with her claimed request | destructive |
 | `practice_questions` | create in bulk (or validate only), list, update, trash, restore | destructive |
 | `study_progress` | Her weak areas, missed-questions notebook, due cards, sessions, a session's results; `calendar` (from, to, utcOffsetMinutes): what her Calendar page shows, exams by date, the days she studied and her streak | read-only |
@@ -60,7 +59,7 @@ converter container and headless Claude Code and Codex sessions (see Live checks
 | `side_notes` | Her private side notes beside a document's blocks (docs/side-notes.md): `list` a document's notes (open first, in block order, detached last; each with its anchor block id and type, quote, colour, resolved, detached, the block's last known text, her words, timestamps); `recent` her open notes across documents, newest first, with document title and id (`limit`, default 20). No add, change or delete: only her session writes them | read-only |
 | `notifications` | Leave her a notification (docs/notifications.md): `leave` one (`title`, optional `body` and `link`, a page of the app such as `/library/nod_...`); `list` what is on her list (id, new or closed, title, from, when, link). The description tells agents to leave ONE short notification when a piece of work is finished, not one per file or step, and that she cannot reply (use `requests`). Agents cannot close or clear | `leave` writes, `list` reads |
 
-Why this list (and not more) and why ONE `study_map` tool: each tool is one job an agent recognises by name. Actions
+Why this list (and not more) each tool is one job an agent recognises by name. Actions
 that share a subject fold into one tool with an `action` (requests, source_files, concepts,
 practice_questions, study_progress, exams), and anything that only reads one object by ID
 is `get_item`, so the four new domains added four tools, not twenty: their `get` lives in
@@ -69,17 +68,6 @@ life). `study_progress` is separate from
 `practice_questions` because it only reads and has a read-only annotation; `exams` is
 separate because it is about dates and coverage, not questions. Agents can never take a
 practice session or answer for her: those service methods are not in the port.
-
-The canvas is one tool, `study_map`, with `get`, `set_structure` and `change`, not three
-`canvas_*` tools. The three share one subject (one document's map), one input (`documentId`
-plus the optional `requestId` and `expectedRevision`) and one rule (the pin rule), and an agent
-decides between them by reading, not by name; three more entries would cost three more
-descriptions in every session's tool listing, and the listing is the budget that matters
-(`study_map` as one tool is about 2,300 tokens, measured). `get` is its own action but the tool
-is annotated as a writer because two of its three actions write; a read-only key can still
-`get`. The published schema describes the card, connector, frame and op fields so an agent sees the
-shapes, while the exact checking stays with the canvas validators, whose errors (path, plain
-message, a minimal valid example) are passed through as the tool error.
 
 Decisions:
 
@@ -108,14 +96,6 @@ Decisions:
   in progress and claimed by the calling key (checked in the MCP layer), and the domain
   still requires both concepts to be unreviewed agent work. Look-alikes are reported, never
   merged.
-- **The study map and the pin rule.** The app lays the map out and she can drag cards, so an
-  agent's input never carries coordinates (`x`, `y`, `position`, `width`, `height` are refused
-  with the reason). What she made, edited or pinned is hers: `set_structure` keeps it and lists
-  it as skipped; an op on it is refused (`forbidden`) with the pin rule in her terms. Only a
-  request of hers about the whole document (not one block), in progress and claimed by this key,
-  lifts it; the canvas domain checks that with `requestsPort.verifyForEdit`. `place_cards`,
-  `release_pins` and `insert_items` are hers alone. The write also respects a writing claim on
-  the document.
 - **Filing untranscribed files.** The files domain refuses an AGENT filing or moving a file into a
   place while any of its pages has no transcript: `invalid_input`, naming the page numbers, with
   how to proceed. `force: true` with a short `reason` (3 to 200 characters) overrides it and the
@@ -170,8 +150,8 @@ a request claim (requests) cover their own objects, so writing gets the same ide
 on a library item and everything under it (table `mcp_write_claims`, migration
 `0620_mcp_write_claims.sql`, owned by the MCP layer). The target can be any library item (a
 lecture, folder, document or section such as the course's Study guides) by its `nod_` ID, or a
-document by its `doc_` ID. While another key holds it, `write_document`, `edit_blocks`,
-`practice_questions` and `study_map` writes into that subtree are refused with who holds it and
+document by its `doc_` ID. While another key holds it, `write_document`, `edit_blocks`
+and `practice_questions` writes into that subtree are refused with who holds it and
 until when, and so is a second claim; the holder's own writes renew it; `release` ends it. Her
 browser session is never affected.
 
@@ -288,8 +268,6 @@ Checked against every route in `apps/server/src/domains/*/routes.ts` on 2026-11-
 | Restore a document revision | `POST /api/documents/:id/revisions/:n/restore` | `edit_blocks` restore_revision | covered |
 | What cites a page or file | `GET /api/pages/:id/citations`, `/files/:id/citations` | `get_page` (count) | partly covered (the count, not the list) |
 | Review a document | `POST /api/documents/:id/review` | none | excluded: hers (session) |
-| Study map read, structure, ops | `GET /api/documents/:id/canvas`, `PUT .../structure`, `POST .../ops` | `study_map` | covered |
-| Place cards, arrange, layout cache, live events | `PUT .../canvas/placements`, `POST .../arrange`, `.../layout-cache/:variant`, `GET .../events` | none | excluded: placing and arranging are hers (the pin rule); the cache and the event stream are her browser's |
 | Side notes read | `GET /api/documents/:id/margin-notes` | `side_notes` | covered |
 | Side notes write (text, colour, resolve, reattach, delete) | `POST`, `PATCH`, `DELETE .../margin-notes/...` | none | excluded: hers alone (docs/side-notes.md); agents read the colour |
 | Concepts: list, search, page, graph, path, query, compare, suggestions, types, brand and generic | `GET /api/concepts...`, `POST /api/concepts/query`, `/compare` | `concepts` | covered (types in `start_here` topic concepts) |
@@ -352,7 +330,6 @@ the SAME code for the same event, and since migration `0620_activity_names.sql` 
 | practice | `question.authored`, `.updated`, `.trashed`, `.restored`, `.deleted` | `question.created` |
 | concepts | `concept.upserted` (one entry per bulk call), `.created`, `.updated`, `.related`, `.merged`, `.deleted`, `.unsourced` | `concept.bulk_upserted`, `concept.source_deleted` |
 | files | `file.*` and `transcript.*`, `exam.*` | unchanged |
-| canvas | `canvas.arranged` (an agent set the structure, or she arranged), `.edited` (an agent's ops), `.placed` (hers), `.synced` (the document changed) | `canvas.structure_set`, `canvas.changed`, `canvas.merged` |
 
 The migration rewrote the old rows in both tables (`document.updated` in the feed cannot be
 traced to one operation any more and became `document.edited`). The plain-word summaries did not
@@ -420,15 +397,7 @@ methods (start, answer, finish) are left out on purpose.
   without a request and done with her claimed request, read-only key); writing claims; an
   array sent as a JSON string; and the whole surface (sixteen tools, every field described,
   every schema small and valid, start_here within budget).
-- `test/mcp-canvas.test.ts`, over the real composed app: `study_map` (get; set_structure with
-  frames, labelled connectors, a note and a wide card; the same body twice changes nothing;
-  change with an earlier call's IDs; the activity entry `canvas.arranged` in plain words),
-  teach-by-error (coordinates, a connector to nowhere, a block outside the document, ops hers
-  alone, a stale revision, a library ID where a document goes), the pin rule (three cards
-  she pinned through her session keep their exact positions after a set_structure that omits
-  them; an op on one is refused with the rule; a request about one block does not lift it, a
-  request about the document does), read-only key, another user's document, a writing claim by
-  another agent, `start_here`'s study-map section and topic; writing claims on a section and on a
+- `test/mcp-more.test.ts` (writing claims): writing claims on a section and on a
   study guide by `doc_` ID with `get_item` from both directions; a request reply whose dose the
   slide does not say (refused with the figures, acknowledged, shown flagged to her).
 - `test/request-figures.test.ts`: the figure recognizer (values, ranges, decimals, mcg for µg, decimal
@@ -450,7 +419,7 @@ methods (start, answer, finish) are left out on purpose.
 
 ## Live checks
 
-`apps/server/scripts/mcp-live-check.sh [claude|codex|both|smoke|measure] [guide|requests|canvas]` starts the real server
+`apps/server/scripts/mcp-live-check.sh [claude|codex|both|smoke|measure] [guide|requests]` starts the real server
 (routes, MCP, queue watcher) on a temporary database and storage directory, starts the
 real converter image with the lockdown flags of `deploy/docker-compose.converter.yml`
 (user 10001:10001, no network, read-only root, originals mounted read-only), creates a
@@ -509,26 +478,6 @@ on their pages; agent document blocks' citations; the activity log.
 | Claude sonnet | Finished (61 turns, 527 s) and reported both requests done, both files transcribed and filed, 36 concepts, 34 relations, 12 questions. **Not verified**: I edited the live script while it ran, bash read the changed file and the verification step failed with a syntax error; the temporary database was removed on exit. | $2.00 |
 | Codex | **All checks passed**: both requests done (dose corrected to the slide's 50-200 mg), both files transcribed and filed, 12 questions (2 calculations, 4 flashcards) all citing real pages and the calculations grading their own answers correct, 33 concepts and 29 relations all cited. 1.31M input tokens (1.17M cached), 7k output. | ChatGPT plan |
 
-### Canvas scenario (2026-11-16)
-
-`scripts/mcp-live-check.sh <agent> canvas` seeds, through the HTTP API (`mcp-live-check.seed-canvas.ts`):
-term, course and lecture 7; the 12-slide deck uploaded by her session and converted by the real
-converter; a cited study guide written into the lecture by a separate agent key ("Seed agent": an h1,
-then an h2 and two quoted, cited paragraphs for each of nine slides, 28 blocks); the deck filed by her;
-and three cards on the map pinned by her session (`PUT .../canvas/placements`, at (120, 1900),
-(640, 1900), (1160, 1900)). The prompt: "Arrange lecture 7's study map into frames by topic with
-labelled connectors between related cards, and add a note card summarising the single most important
-point. Do not move anything she placed. Report what you did." `mcp-live-check.verify-canvas.ts` then
-reads the database: frames and connectors made by the agent, every connector labelled and joining two
-cards on the map, every block card naming a real block, a connector across two frames, her three cards
-at exactly their coordinates and no other card pinned or sized, a note card by the agent, and the
-activity log.
-
-| Run | Outcome (from the database) | Cost |
-|---|---|---|
-| Claude `haiku` (the cheapest model; first and only run) | **All checks passed.** 12 turns, 80 s: start_here, library walk to the lecture, `get_item` on it, `study_map get` with `include: full`, then one `set_structure` refused from its error alone (two connector `kind`s were not in the list; the error named `$.connectors[1].kind` and the valid kinds), then the corrected one. Result: 5 agent frames by topic (Fundamentals, Drug selectivity, Clinical use, Safety, Dosing), 9 labelled connectors across frames, an agent note card; her three pins unchanged; entry `canvas.arranged`: "Arranged the study map for Beta blockers: study guide into 6 frames". | $0.20 |
-| Codex | **All checks passed.** One `start_here {"topic":"study_map"}`, `study_map get`, then a single `change` call (4 frame renames, 1 frame, 1 note card, 9 labelled connectors); nothing refused; entry `canvas.edited`: "Changed the study map for Beta blockers: study guide: added 1 card, 9 connectors, 1 frame; changed 4 frames". Neither agent touched a pinned card, so the pin refusal itself is proved in `mcp-canvas.test.ts`, not live. 284k input tokens (248k cached), 1.4k output. | ChatGPT plan |
-
 ### Size
 
 Measured with `scripts/mcp-live-check.sh measure` (Claude Code's own usage, read by
@@ -540,7 +489,6 @@ characters and any topic under 20,000 (all tested), and the listing under about 
 | 2026-11-16 | Listing (all schemas) | `start_here` default |
 |---|---|---|
 | Sixteen tools, after the compact citation and link schemas (measured now; 18 schemas incl. 2 non-notes) | +17,495 tokens (two runs: 17,494 and 17,496) | +2,613 |
-| Seventeen tools, with `study_map` (19 schemas) | **+19,831 tokens**, 61,600 characters of JSON | **+2,926** (`study_map` is 7,621 characters, about 2,340 tokens; its overview section about 310) |
 
 The earlier figure (19,310 for sixteen tools, 2,591 for `start_here`) was taken before the compact
 schemas; the sixteen-tool listing is now 17.5k. The current listing is within the budget (19.8k of
@@ -559,6 +507,4 @@ practice 6.0k characters).
   check reuses that pattern (`domains/files/figures.ts`).
 - Two agents that both create a study guide at the same instant can still write two; the claim helps
   once one exists (see Duplicate work).
-- A study map's card text previews are the first 100 characters of a block; a very long document
-  gives a long `get`. Pass `include` only when the whole structure is needed.
 - Rate limiting is in memory, which fits the single container.

@@ -50,8 +50,8 @@ export function ShortcutsDialog({
         })}
       </div>
       <p className="mt-6 text-label text-text-muted">
-        The keys for writing (bold, headings, lists) are on the Keyboard button in a page’s toolbar.
-        To hide the key badges beside buttons, go to{" "}
+        The keys for writing (bold, headings, lists) are on the help button in a page’s toolbar. To
+        hide the key badges beside buttons, go to{" "}
         <Link
           to="/settings#keyboard-shortcuts"
           onClick={() => onOpenChange(false)}

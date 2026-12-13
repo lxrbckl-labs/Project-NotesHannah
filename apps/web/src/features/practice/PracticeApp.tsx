@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice } from "../../components/ui/notice";
+import { SectionBar, SectionBarScope, TABS_IN_BAR } from "../../components/ui/section-bar";
 import { ScrollCue, segmentItemClass } from "../../components/ui/segmented";
-import { ExamPlanner, UpcomingExamsCard } from "../exams";
-import type { PickNodes } from "../exams/types";
+import { ExamPlanner, ExamSetup, UpcomingExamsCard } from "../exams";
+import type { ExamSummary, PickNodes } from "../exams/types";
 import "./practice.css";
 import { Cards } from "./screens/Cards";
 import { Notebook } from "./screens/Notebook";
@@ -48,6 +49,8 @@ export interface PracticeAppProps {
 type Mode =
   | { kind: "browse" }
   | { kind: "play"; sessionId: string }
+  /** The page before a practice exam: what it asks, type by type. */
+  | { kind: "setup"; exam: ExamSummary }
   | { kind: "results"; results: SessionResults };
 
 /**
@@ -146,90 +149,131 @@ export function PracticeApp({
     );
   }
 
+  if (mode.kind === "setup") {
+    const { exam } = mode;
+    return (
+      <div
+        className={`pr-root mx-auto w-full max-w-3xl px-4 pb-16 pt-5 md:px-8 md:pt-8 ${className}`}
+        data-testid="practice-app"
+      >
+        <ExamSetup
+          api={store}
+          exam={exam}
+          onBack={() => setMode({ kind: "browse" })}
+          onStart={async (mix) => {
+            const s = await store.startSession({
+              scope: { kind: "exam", examId: exam.id },
+              formats: [],
+              length: 0,
+              mix,
+            });
+            // The new one is in hand: only now do the unfinished ones of this exam give way (there
+            // can be more than one, from sessions started on the Practice screen).
+            let old = exam.inProgress ?? null;
+            for (let i = 0; old && old.sessionId !== s.id && i < 10; i++) {
+              await store.abandonSession(old.sessionId);
+              const again = (await store.listExams()).find((e) => e.id === exam.id);
+              old = again?.inProgress ?? null;
+            }
+            bump();
+            play(s.id);
+          }}
+        />
+      </div>
+    );
+  }
+
   const results = mode.kind === "results" ? mode.results : null;
+  const setUp = (exam: ExamSummary) => {
+    setProblem(null);
+    setMode({ kind: "setup", exam });
+  };
 
   return (
-    <div
-      className={`pr-root mx-auto w-full max-w-6xl px-4 pb-16 pt-5 md:px-8 md:pt-8 ${className}`}
-      data-testid="practice-app"
-    >
-      {!results && (
-        <nav aria-label="Practice sections" className="mb-7">
-          {/* The shared segmented look; the items are buttons so each keeps its test id. ScrollCue
-              scrolls the row (fade at the cut edge, chosen tab kept in view) when it is too wide;
-              inline-grid makes the gray track as wide as its five tabs, so it never ends before
-              "Exams". */}
-          <ScrollCue scrollerClassName="-mx-4 px-4 md:mx-0 md:px-0">
-            <ul className="inline-grid grid-cols-[repeat(5,auto)] gap-1 rounded-card border border-border bg-surface-muted p-1">
-              {NAV.map((n) => (
-                <li key={n.view}>
-                  <button
-                    type="button"
-                    aria-current={view === n.view ? "page" : undefined}
-                    data-testid={`nav-${n.view}`}
-                    onClick={() => {
-                      setProblem(null);
-                      setView(n.view);
-                    }}
-                    className={`w-full whitespace-nowrap max-sm:px-2 max-sm:text-label ${segmentItemClass(view === n.view, "segment")}`}
-                  >
-                    {n.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </ScrollCue>
-        </nav>
-      )}
-      {problem && (
-        <Notice tone="danger" className="mb-5">
-          {problem}
-        </Notice>
-      )}
-      {results ? (
-        <Results
-          store={store}
-          results={results}
-          onOpenSource={onOpenSource}
-          onDone={() => setMode({ kind: "browse" })}
-          onOpenNotebook={() => {
-            setView("notebook");
-            setMode({ kind: "browse" });
-          }}
-          onRetryMissed={() => void startScope({ kind: "missed" }, 20)}
-          onPracticeScope={(scope) => void startScope(scope)}
-        />
-      ) : view === "start" ? (
-        <div className="space-y-8">
-          <Start
+    <SectionBarScope>
+      <div
+        className={`pr-root mx-auto w-full max-w-6xl px-4 pb-16 pt-5 md:px-8 md:pt-8 ${className}`}
+        data-testid="practice-app"
+      >
+        {!results && (
+          // One bar for all five screens: the tabs, then the tools of the screen on show (its search,
+          // filter and main action), which each screen hands up with SectionTools.
+          <SectionBar label="Practice sections" className="mb-7">
+            {/* The items are buttons so each keeps its test id. ScrollCue scrolls the row (fade at the
+              cut edge, chosen tab kept in view) when it is too wide. */}
+            <ScrollCue>
+              <ul className={`inline-grid grid-cols-[repeat(5,auto)] gap-1 ${TABS_IN_BAR}`}>
+                {NAV.map((n) => (
+                  <li key={n.view}>
+                    <button
+                      type="button"
+                      aria-current={view === n.view ? "page" : undefined}
+                      data-testid={`nav-${n.view}`}
+                      onClick={() => {
+                        setProblem(null);
+                        setView(n.view);
+                      }}
+                      className={`w-full whitespace-nowrap max-sm:px-2 max-sm:text-label ${segmentItemClass(view === n.view, "segment")}`}
+                    >
+                      {n.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </ScrollCue>
+          </SectionBar>
+        )}
+        {problem && (
+          <Notice tone="danger" className="mb-5">
+            {problem}
+          </Notice>
+        )}
+        {results ? (
+          <Results
             store={store}
-            currentNodeId={currentNodeId}
-            refreshKey={refresh}
-            onStarted={(s) => play(s.id)}
-            onResume={play}
-            onOpenView={setView}
+            results={results}
+            onOpenSource={onOpenSource}
+            onDone={() => setMode({ kind: "browse" })}
+            onOpenNotebook={() => {
+              setView("notebook");
+              setMode({ kind: "browse" });
+            }}
+            onRetryMissed={() => void startScope({ kind: "missed" }, 20)}
+            onPracticeScope={(scope) => void startScope(scope)}
           />
-          <UpcomingExamsCard
+        ) : view === "start" ? (
+          <div className="space-y-8">
+            <Start
+              store={store}
+              currentNodeId={currentNodeId}
+              refreshKey={refresh}
+              onStarted={(s) => play(s.id)}
+              onResume={play}
+              onOpenView={setView}
+            />
+            <UpcomingExamsCard
+              api={store}
+              refreshKey={refresh}
+              onOpenPlanner={() => setView("exams")}
+              onPractice={setUp}
+            />
+          </div>
+        ) : view === "cards" ? (
+          <Cards store={store} refreshKey={refresh} onStarted={(s) => play(s.id)} />
+        ) : view === "notebook" ? (
+          <Notebook store={store} refreshKey={refresh} onStarted={(s) => play(s.id)} />
+        ) : view === "weak" ? (
+          <WeakAreas store={store} refreshKey={refresh} onStarted={(s) => play(s.id)} />
+        ) : (
+          <ExamPlanner
             api={store}
+            pickNodes={pickNodes}
             refreshKey={refresh}
-            onOpenPlanner={() => setView("exams")}
-            onPractice={(examId) => void startScope({ kind: "exam", examId }, 10)}
+            onPractice={setUp}
+            onContinue={play}
           />
-        </div>
-      ) : view === "cards" ? (
-        <Cards store={store} refreshKey={refresh} onStarted={(s) => play(s.id)} />
-      ) : view === "notebook" ? (
-        <Notebook store={store} refreshKey={refresh} onStarted={(s) => play(s.id)} />
-      ) : view === "weak" ? (
-        <WeakAreas store={store} refreshKey={refresh} onStarted={(s) => play(s.id)} />
-      ) : (
-        <ExamPlanner
-          api={store}
-          pickNodes={pickNodes}
-          refreshKey={refresh}
-          onPractice={(examId) => void startScope({ kind: "exam", examId }, 10)}
-        />
-      )}
-    </div>
+        )}
+      </div>
+    </SectionBarScope>
   );
 }

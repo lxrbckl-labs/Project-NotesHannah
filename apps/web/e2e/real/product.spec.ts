@@ -38,8 +38,6 @@ test("she opens the lecture and reads the agent's guide, with its trust signals"
   await expect(block(page, "paragraph")).toContainText("Beta blockers reduce heart rate");
   await expect(block(page, "paragraph").getByTestId("cite-chip").first()).toBeVisible();
   await expect(block(page, "paragraph").getByTestId("provenance")).toBeAttached();
-  // the page and canvas switch lives in the header
-  await expect(page.getByRole("tab", { name: "Page" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("a citation opens the real page with the quote highlighted", async ({ page }) => {
@@ -75,19 +73,6 @@ test("she edits a block and the server keeps it", async ({ page }, info) => {
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
   await page.reload();
   await expect(block(page, "paragraph")).toContainText(`start low (${info.project.name})`);
-});
-
-test("the canvas shows the same document, and switching back keeps it", async ({ page }) => {
-  await signInReal(page);
-  test.skip(!(await converterOnline(page)), "Docker is not running: no study guide.");
-  await openLecture(page);
-  await page.getByRole("tab", { name: "Canvas" }).click();
-  await expect(page.getByTestId("canvas-screen")).toBeVisible();
-  await expect(page.locator(".react-flow")).toBeVisible();
-  await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("link", { name: "Switch to the page view" }).click();
-  await expect(page.getByTestId("doc-screen")).toHaveAttribute("data-mode", "page");
-  await expect(block(page, "paragraph")).toContainText("Beta blockers reduce heart rate");
 });
 
 test("practice: start from the lecture, answer a calculation wrong by 1000 and see why, finish, see the notebook", async ({

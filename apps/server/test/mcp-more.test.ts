@@ -543,7 +543,6 @@ describe("the full surface", () => {
       "save_transcript",
       "write_document",
       "edit_blocks",
-      "study_map",
       "concepts",
       "practice_questions",
       "study_progress",

@@ -25,7 +25,7 @@ Served at `notes.hannahporras.app`, from a Docker container on the Mac mini behi
 - **No AI inside the app.** It stores, structures and displays. It holds no model key.
 - **Agents work from outside** through the MCP layer, signed in with an app-issued API key.
 - **Upload only.** No integrations with note-taking or document apps.
-- **One block tree, two views:** a linear page and a canvas.
+- **One block tree, one view:** a linear page.
 - **Login-gated, per-user data, no sharing.** Accounts are created by the admin.
 - **Her data must not be lost:** originals kept, revision history, trash, backups with a tested restore.
 
@@ -72,7 +72,7 @@ decks, a calculations handout, a brand and generic sheet, handwritten notes and 
 `fixtures/demo/files`, rebuilt by `fixtures/demo/generator/build.sh` in Docker). Through the real API it
 then saves a transcript for every page, files the notes, writes a cited study guide per lecture (all
 block types), about 75 practice questions of every type with some practice history, about 160 concepts
-with relations, three exams, requests in every state and two arranged canvases. Last come the notes she
+with relations, three exams, requests in every state. Last come the notes she
 wrote herself, in her session so they show as hers: in-class notes under three lectures, an Exam 3 cram
 sheet, a calculations cheat sheet (five documents, 83 blocks, all 16 block types) and her own paragraph,
 callout and edit inside the agent's beta blocker guide. What an agent would write goes through an

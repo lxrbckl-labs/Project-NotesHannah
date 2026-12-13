@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { ExamPlanner, UpcomingExamsCard } from "../../exams";
+import { ExamPlanner, ExamSetup, UpcomingExamsCard } from "../../exams";
 import type { PickedNode } from "../../exams/types";
 import { PracticeApp } from "../PracticeApp";
 import { Cards } from "../screens/Cards";
@@ -248,10 +248,12 @@ test("exam planner: create an exam with coverage picked through pickNodes", asyn
   await user.click(screen.getByTestId("exam-save"));
   const card = await screen.findByTestId("exam-card");
   expect(within(card).getByText("Midterm")).toBeInTheDocument();
-  expect(within(card).getByTestId("days-remaining")).toHaveTextContent("In 15 days");
+  expect(within(card).queryByTestId("days-remaining")).toBeNull();
   expect(within(card).getByText(/Lecture 7: Beta-blockers · /)).toBeInTheDocument();
   await user.click(within(card).getByTestId("practise-exam"));
-  expect(onPractice).toHaveBeenCalledWith((await store.listExams())[0]?.id);
+  expect(onPractice).toHaveBeenCalledWith(
+    expect.objectContaining({ id: (await store.listExams())[0]?.id }),
+  );
 });
 
 test("exam planner: editing coverage removes a lecture and adds another", async () => {
@@ -281,11 +283,11 @@ test("exam planner: editing coverage removes a lecture and adds another", async 
   expect((await store.listExams())[0]?.id).toBe(exam.id);
   // delete asks first
   await user.click(await screen.findByRole("button", { name: "Delete Quiz" }));
-  await user.click(await screen.findByRole("button", { name: "Delete exam" }));
+  await user.click(await screen.findByRole("button", { name: "Delete" }));
   await waitFor(async () => expect(await store.listExams()).toHaveLength(0));
 });
 
-test("home card: upcoming exams with days remaining and progress; past exams are left out", async () => {
+test("home card: upcoming exams with their progress; past exams are left out", async () => {
   const user = userEvent.setup();
   const store = newStore("demo");
   await store.createExam({
@@ -298,12 +300,7 @@ test("home card: upcoming exams with days remaining and progress; past exams are
   render(<UpcomingExamsCard api={store} onPractice={onPractice} />);
   const items = await screen.findAllByTestId("upcoming-exam");
   expect(items).toHaveLength(2);
-  expect(within(items[0] as HTMLElement).getByTestId("days-remaining")).toHaveTextContent(
-    "In 3 days",
-  );
-  expect(within(items[1] as HTMLElement).getByTestId("days-remaining")).toHaveTextContent(
-    "In 12 days",
-  );
+  expect(screen.queryByTestId("days-remaining")).toBeNull();
   expect(within(items[0] as HTMLElement).getByTestId("exam-progress")).toHaveTextContent(
     /Practiced \d+ of \d+ questions/,
   );
@@ -372,4 +369,91 @@ test("buildAnswer is consistent with what the player submits (sanity)", () => {
   const q = newStore().bank.find((b) => b.type === "multiple_choice");
   if (q?.type !== "multiple_choice") throw new Error();
   expect(buildAnswer(q, 1, "right").type).toBe("multiple_choice");
+});
+
+const demoExam = async (store: ReturnType<typeof newStore>) =>
+  store.createExam({
+    course: "Cardiovascular Pharmacology",
+    title: "Midterm",
+    date: "2026-11-30",
+    nodeIds: [NODE_L7, NODE_L8],
+  });
+
+test("exam planner: an unfinished practice exam offers Continue, and New beside it", async () => {
+  const user = userEvent.setup();
+  const store = newStore();
+  const exam = await demoExam(store);
+  const session = await store.startSession({
+    scope: { kind: "exam", examId: exam.id },
+    formats: ["multiple_choice"],
+    length: 3,
+  });
+  const onPractice = vi.fn();
+  const onContinue = vi.fn();
+  render(
+    <ExamPlanner api={store} pickNodes={vi.fn()} onPractice={onPractice} onContinue={onContinue} />,
+  );
+  const card = await screen.findByTestId("exam-card");
+  const go = within(card).getByTestId("continue-exam");
+  expect(go).toHaveTextContent(`Continue 0/${session.total}`);
+  await user.click(go);
+  expect(onContinue).toHaveBeenCalledWith(session.id);
+  await user.click(within(card).getByTestId("practise-exam"));
+  expect(onPractice).toHaveBeenCalledWith(expect.objectContaining({ id: exam.id }));
+});
+
+test("exam setup: counts per type, saved for the class, start with that mix", async () => {
+  const user = userEvent.setup();
+  const store = newStore();
+  const exam = await demoExam(store);
+  const counts = await store.examCounts(exam.id);
+  const onStart = vi.fn();
+  render(<ExamSetup api={store} exam={exam} onBack={vi.fn()} onStart={onStart} />);
+  const rows = await screen.findAllByTestId("setup-type");
+  // Only the types the material has are offered, and never flashcards.
+  expect(rows.map((r) => r.dataset.type)).not.toContain("flashcard");
+  for (const r of rows) expect(counts[r.dataset.type as keyof typeof counts]).toBeGreaterThan(0);
+  const count = (type: string) =>
+    within(rows.find((r) => r.dataset.type === type) as HTMLElement).getByTestId("setup-count");
+  for (const r of rows)
+    fireEvent.change(within(r).getByTestId("setup-count"), { target: { value: "0" } });
+  expect(screen.getByTestId("start-exam")).toBeDisabled();
+  fireEvent.change(count("multiple_choice"), { target: { value: "2" } });
+  // More than the material has is brought down to what there is.
+  fireEvent.change(count("multiple_choice"), { target: { value: "999" } });
+  expect(count("multiple_choice")).toHaveValue(String(counts.multiple_choice));
+  fireEvent.change(count("multiple_choice"), { target: { value: "2" } });
+  expect(screen.getByTestId("start-exam")).toHaveTextContent("Start (2)");
+
+  await user.type(screen.getByTestId("setup-name"), "Midterm shape");
+  await user.click(screen.getByTestId("save-setup"));
+  const chip = await screen.findByTestId("saved-setup");
+  expect(chip).toHaveTextContent("Midterm shape · 2");
+  // Saved for the class: another exam of the same course is offered it.
+  const other = await store.createExam({ ...exam, title: "Final" });
+  expect((await store.listSetups(other.id)).map((s) => s.name)).toEqual(["Midterm shape"]);
+
+  await user.click(screen.getByTestId("start-exam"));
+  await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1));
+  expect(onStart.mock.calls[0]?.[0]).toMatchObject({ multiple_choice: 2 });
+});
+
+test("practice app: New on an exam opens the setup page, and starting replaces the old one", async () => {
+  const user = userEvent.setup();
+  const store = newStore();
+  const exam = await demoExam(store);
+  const old = await store.startSession({
+    scope: { kind: "exam", examId: exam.id },
+    formats: ["multiple_choice"],
+    length: 3,
+  });
+  render(<PracticeApp store={store} pickNodes={vi.fn()} view="exams" />);
+  const card = await screen.findByTestId("exam-card");
+  await user.click(within(card).getByTestId("practise-exam"));
+  expect(await screen.findByTestId("setup-replaces")).toHaveTextContent("0 of 3 answered");
+  await user.click(await screen.findByTestId("start-exam"));
+  await waitFor(() => expect(screen.queryByTestId("exam-setup")).toBeNull());
+  const now = (await store.listExams())[0]?.inProgress;
+  expect(now?.sessionId).toBeDefined();
+  expect(now?.sessionId).not.toBe(old.id);
 });

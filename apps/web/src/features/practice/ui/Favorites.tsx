@@ -33,18 +33,23 @@ export function FavoriteStar({
 export function FavoritesFilter({
   value,
   onChange,
+  className,
 }: {
   value: StarFilter;
   onChange: (value: StarFilter) => void;
+  /** For a filter that sits inside another bar: drops its own track. */
+  className?: string;
 }) {
   return (
     <SegmentedControl
       label="Show"
       value={value}
       onValueChange={onChange}
+      {...(className ? { className } : {})}
       items={[
         { value: "all", label: "All" },
-        { value: "favorites", label: "Favorites", icon: <Star /> },
+        // The star alone; "Favorites" stays as its name for a screen reader.
+        { value: "favorites", label: "Favorites", icon: <Star />, iconOnly: true },
       ]}
     />
   );

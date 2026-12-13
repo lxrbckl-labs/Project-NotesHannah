@@ -133,7 +133,7 @@ export const FeedbackPanel = forwardRef<
       <div
         data-hue={VERDICT_HUE[v.tone]}
         data-feedback={VERDICT_NAME[v.tone]}
-        className="flex items-center gap-3 rounded-card border border-tone-border bg-tone-soft px-4 py-3 text-tone-text"
+        className="flex items-center gap-3 rounded-card border border-tone-border bg-tone-soft p-4 text-tone-text"
       >
         <span className="relative flex size-6 shrink-0 items-center justify-center">
           <VerdictIcon tone={v.tone} size={22} />

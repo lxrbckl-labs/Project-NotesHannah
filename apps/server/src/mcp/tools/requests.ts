@@ -91,6 +91,13 @@ export function attachmentsText(r: StudyRequestWithContext): string {
   return ` She attached ${files.length} file${files.length === 1 ? "" : "s"}: ${files.map(attachmentPhrase).join("; ")}. Read each like any source file: get_item {"id":"fil_…","text":true}${converting ? ', after source_files {"action":"wait","fileIds":[…]} for those still converting' : ""}; transcribe pages that have no transcript before you cite them.`;
 }
 
+/** What in her library she pointed at for this request, as a sentence an agent can act on. */
+export function documentsText(r: StudyRequestWithContext): string {
+  const docs = r.documents ?? [];
+  if (docs.length === 0) return "";
+  return ` She pointed at ${docs.length} thing${docs.length === 1 ? "" : "s"} in her library to work from: ${docs.map((d) => `${d.kind} "${clip(d.title, 80).text}" (${d.nodeId})`).join("; ")}. Read each with get_item before you answer; a folder, lecture or course means what is inside it.`;
+}
+
 export function requestLine(r: StudyRequestWithContext): string {
   const claim =
     r.status === "in_progress" && r.claimedBy?.type === "agent"
@@ -108,7 +115,7 @@ export function requestLine(r: StudyRequestWithContext): string {
     : "";
   const preview = r.context.preview ? ` Preview: "${clip(r.context.preview, 120).text}".` : "";
   const note = r.context.note ? ` Note: ${r.context.note}.` : "";
-  return `- ${r.id} [${r.status}${claim}] ${r.kind} (${REQUEST_KIND_INFO[r.kind].meaning}) on ${targetPhrase(r)}.${said}${rules}${attachmentsText(r)}${preview}${note}`;
+  return `- ${r.id} [${r.status}${claim}] ${r.kind} (${REQUEST_KIND_INFO[r.kind].meaning}) on ${targetPhrase(r)}.${said}${rules}${attachmentsText(r)}${documentsText(r)}${preview}${note}`;
 }
 
 function requestItem(r: StudyRequestWithContext) {
@@ -121,6 +128,8 @@ function requestItem(r: StudyRequestWithContext) {
     instructions: r.instructions ?? null,
     // The files she attached, in order, with their state and conversion status. Read them.
     attachments: r.attachments ?? [],
+    // What in her library she pointed at to work from (nodeId, title, kind). Read them.
+    documents: r.documents ?? [],
     target: r.target,
     context: r.context,
     claimedBy: r.claimedBy,

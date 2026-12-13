@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { DialogFooter } from "../../../components/ui/dialog";
 import { Sheet } from "../../../components/ui/sheet";
 import { cn } from "../../../lib/cn";
 import { REQUEST_LABELS } from "../blocks/BlockShell";
@@ -69,7 +70,7 @@ export function RequestDialog({
             <label
               key={k}
               className={cn(
-                "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-card border px-3.5 py-2.5 text-ui transition-colors duration-(--duration-instant)",
+                "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-card border p-3 text-ui transition-colors duration-(--duration-instant)",
                 kind === k
                   ? "border-accent bg-accent-soft font-medium text-accent"
                   : "border-border hover:bg-surface-muted",
@@ -101,8 +102,8 @@ export function RequestDialog({
             className="resize-none rounded-control border border-border-strong bg-surface px-3.5 py-2.5 text-body font-normal outline-none focus:border-accent"
           />
         </label>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
+        <DialogFooter>
+          <Button data-cancel variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -113,7 +114,7 @@ export function RequestDialog({
           >
             {sending ? "Sending…" : "Send request"}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Sheet>
   );

@@ -1,13 +1,49 @@
 import { X } from "lucide-react";
 import { AlertDialog, Dialog } from "radix-ui";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, use, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../../lib/cn";
 import { Button, IconButton } from "./button";
 
 export const overlayClass = "fixed inset-0 z-(--z-overlay) bg-(--color-overlay) anim-fade";
 const overlay = overlayClass;
 
-function contentClass(sheet: "touch" | "phone") {
+/**
+ * The footer of every dialog and sheet: a bar fixed under the scrolling body, with a line above it that
+ * runs from one edge of the dialog to the other. Its padding is the same on every side (16px); the bottom
+ * is the larger of that and the device's safe area. With nothing in it, it is only the safe area.
+ */
+export const footerClass =
+  // The way out (a button marked `data-cancel`) always sits at the left end, the actions at the right.
+  "flex shrink-0 flex-wrap items-center justify-end gap-2 [&>[data-cancel]]:order-first [&>[data-cancel]]:mr-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))] empty:border-t-0 empty:p-0 empty:pb-[env(safe-area-inset-bottom)]";
+
+const FooterSlot = createContext<HTMLElement | null>(null);
+
+/** The footer bar of a dialog or sheet, and what lets a `DialogFooter` inside the body reach it. */
+export function FooterBar({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  return (
+    <FooterSlot value={slot}>
+      {children}
+      <div ref={setSlot} data-dialog-footer className={footerClass}>
+        {footer}
+      </div>
+    </FooterSlot>
+  );
+}
+
+/**
+ * The main actions of a dialog (Save, Cancel and the like), written where their state lives and shown in
+ * the dialog's footer, which stays in view however long the body is. A submit button here is outside its
+ * form on the page, so give the form an `id` and the button the same `form`. Text that belongs at the
+ * left of the bar takes `className="mr-auto"`.
+ */
+export function DialogFooter({ children }: { children: ReactNode }) {
+  const slot = use(FooterSlot);
+  return slot ? createPortal(children, slot) : null;
+}
+
+function contentClass(sheet: "touch" | "phone", wide = false) {
   const bottom =
     sheet === "touch"
       ? "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-panel xl:inset-auto xl:left-1/2 xl:top-1/2 xl:max-h-[85dvh] xl:w-[30rem] xl:-translate-x-1/2 xl:-translate-y-1/2 xl:rounded-panel"
@@ -15,6 +51,11 @@ function contentClass(sheet: "touch" | "phone") {
   return cn(
     "fixed z-(--z-modal) flex flex-col border border-border bg-surface text-text shadow-pop outline-none anim-sheet",
     bottom,
+    // A wide dialog (a tree to choose from): the same sheet on touch, a much wider box otherwise.
+    wide &&
+      (sheet === "touch"
+        ? "xl:w-[min(56rem,calc(100vw-32px))]"
+        : "md:w-[min(56rem,calc(100vw-32px))]"),
   );
 }
 
@@ -29,6 +70,8 @@ export function Modal({
   sheet = "phone",
   hideDescription,
   container,
+  wide,
+  headerExtra,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -40,17 +83,21 @@ export function Modal({
   hideDescription?: boolean;
   /** Where to mount; the document body by default. */
   container?: HTMLElement | null;
+  /** A much wider box on a computer. */
+  wide?: boolean;
+  /** A row of tools across the dialog, under the title and description (a search box, a toggle). */
+  headerExtra?: ReactNode;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal container={container ?? undefined}>
         <Dialog.Overlay className={overlay} />
         <Dialog.Content
-          className={contentClass(sheet)}
+          className={contentClass(sheet, wide)}
           aria-describedby={description ? undefined : undefined}
         >
-          <div className="flex items-start justify-between gap-3 px-5 pt-5">
-            <div className="min-w-0">
+          <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-0">
+            <div className="min-w-0 flex-1 basis-56">
               <Dialog.Title className="font-display text-title font-semibold">{title}</Dialog.Title>
               {description ? (
                 <Dialog.Description
@@ -65,17 +112,12 @@ export function Modal({
                 <X size={20} />
               </IconButton>
             </Dialog.Close>
+            {/* A bar of the dialog's own tools, the full width under the title. */}
+            {headerExtra ? <div className="w-full min-w-0">{headerExtra}</div> : null}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-          {footer ? (
-            // The bottom padding is the larger of the usual gap and the device's safe area. `pb-safe` beside `py-3`
-            // replaced the gap with the safe area, which is nothing on a computer, so the buttons sat on the edge.
-            <div className="flex flex-wrap justify-end gap-2 border-t border-border px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              {footer}
-            </div>
-          ) : (
-            <div className="pb-safe" />
-          )}
+          <FooterBar footer={footer}>
+            <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+          </FooterBar>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -112,7 +154,7 @@ export function ConfirmDialog({
       <AlertDialog.Portal container={container ?? undefined}>
         <AlertDialog.Overlay className={overlay} />
         <AlertDialog.Content className={contentClass("phone")}>
-          <div className="px-5 pt-5">
+          <div className="p-5">
             <AlertDialog.Title className="font-display text-title font-semibold">
               {title}
             </AlertDialog.Title>
@@ -120,9 +162,9 @@ export function ConfirmDialog({
               <div className="mt-2 text-ui text-text-muted">{description}</div>
             </AlertDialog.Description>
           </div>
-          <div className="mt-5 flex flex-wrap justify-end gap-2 px-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className={footerClass}>
             <AlertDialog.Cancel asChild>
-              <Button>{cancelLabel}</Button>
+              <Button data-cancel>{cancelLabel}</Button>
             </AlertDialog.Cancel>
             <Button
               variant={danger ? "danger" : "primary"}

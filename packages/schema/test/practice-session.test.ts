@@ -12,6 +12,7 @@ import {
   isMastered,
   type PoolQuestion,
   PracticeSession,
+  QuestionMix,
   questionWeight,
   sessionShortfall,
 } from "../src/practice/session.js";
@@ -702,5 +703,55 @@ describe("weak areas", () => {
       byNode: [],
       unmatchedAttempts: 0,
     });
+  });
+});
+
+describe("buildSession with a mix (an exam's exact counts)", () => {
+  const P = pool({ multiple_choice: 10, case: 3, free_response: 4, fill_blank: 6 });
+  const run = (mix: QuestionMix, history?: ReturnType<typeof attempt>[]) =>
+    buildSession({
+      id: newId("practiceSession"),
+      startedAt: T(0),
+      scope: { kind: "all" },
+      formats: [],
+      length: Object.values(mix).reduce((a: number, n) => a + (n ?? 0), 0),
+      seed: 7,
+      mix,
+      pool: P,
+      history,
+    });
+  const tally = (s: ReturnType<typeof run>) => {
+    const out: Record<string, number> = {};
+    for (const i of s.items) out[i.type] = (out[i.type] ?? 0) + 1;
+    return out;
+  };
+
+  it("asks exactly the counts given, and only those types", () => {
+    const s = run({ multiple_choice: 5, case: 2, free_response: 1, fill_blank: 0 });
+    expect(tally(s)).toEqual({ multiple_choice: 5, case: 2, free_response: 1 });
+    expect(s.formats).toEqual(["multiple_choice", "case", "free_response"]);
+    expect(PracticeSession.safeParse(s).success).toBe(true);
+  });
+
+  it("gives what a type has when it is asked for more", () => {
+    const s = run({ case: 9, multiple_choice: 2 });
+    expect(tally(s)).toEqual({ case: 3, multiple_choice: 2 });
+    expect(sessionShortfall(s)).toBe(6);
+  });
+
+  it("keeps a type's count by taking mastered questions of that type, never another type", () => {
+    const cases = P.filter((p) => p.question.type === "case").map((p) => p.question);
+    const history = cases
+      .slice(0, 2)
+      .flatMap((q, i) => [1, 2, 3].map((n) => attempt(q, true, i * 10 + n)));
+    const s = run({ case: 3, multiple_choice: 1 }, history);
+    expect(tally(s)).toEqual({ case: 3, multiple_choice: 1 });
+  });
+
+  it("the schema refuses a negative or fractional count", () => {
+    expect(QuestionMix.safeParse({ case: -1 }).success).toBe(false);
+    expect(QuestionMix.safeParse({ case: 1.5 }).success).toBe(false);
+    expect(QuestionMix.safeParse({ essay: 2 }).success).toBe(false);
+    expect(QuestionMix.safeParse({ case: 2 }).success).toBe(true);
   });
 });

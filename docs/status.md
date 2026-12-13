@@ -54,7 +54,7 @@ standing word it does what she asks, app changes and publishes included, and rec
 `routine-log.md` in the vault.
 
 On main after that build, not yet published: a folder's item count includes its source files
-(`fileCount` on a node), canvas frames and connector labels are solid.
+(`fileCount` on a node).
 
 ## File page bar, folding cards, viewer arrows (2026-11-24, on main, not deployed)
 
@@ -207,7 +207,6 @@ Browser tests run separately at phone, tablet and computer sizes, in three suite
 against the real server, and against the built app as it is deployed (`pnpm e2e:built`). `pnpm gate:full`
 runs the gate and all three; `pnpm smoke <address>` checks a live site after a redeploy. The long-failing
 canvas drag test was a fault in the test (it dragged between points off screen) and passes since 2026-11-16.
-On Beta blockers in the demo set, the "Which one" and "Safety" frames overlap each other because of pinned cards.
 
 ## Built
 
@@ -217,13 +216,12 @@ On Beta blockers in the demo set, the "Which one" and "Safety" frames overlap ea
 | Upload and inbox | B1 to B7 | Type detected from content. Converter is a locked-down container with no network. Takes PDF, PowerPoint (.pptx, .ppt), Word (.docx, .doc), OpenDocument (.odp, .odt) and JPEG, PNG, HEIC, WebP, GIF, TIFF, AVIF, BMP images; SVG and spreadsheets are refused. A multi-page TIFF is one page per image; an animated image keeps its first frame and the file details say so. |
 | Library | C1 to C6, C8 | The library home is the whole tree on one page, with her files as leaves. |
 | Documents and blocks | D1 to D13 | 16 block types, editor (Tiptap), outline, revision history. Typing shortcuts at the start of a paragraph (`# `, `- `, `1. `, `[] `, `> `, `!! `, `?? `, `---`). A lecture page lists the notes she started under it, and a new document opens ready to type. A formatting ribbon (style menu, marks, colours, lists, insert, shortcut help) shows whenever she edits, from tablet width up; on a phone the same tools sit above the keyboard. Wide tables scroll sideways. No font, size or alignment: the schema has no fields for them. |
-| Sidebars and side notes | P1 to P8 | Her private notes in a document's margin, level with their blocks, stored apart from the blocks (they never change the document, its review state or history), detached rather than lost when a block goes ([side-notes.md](side-notes.md)). Two sidebars around the page with Outline, Resources (the sources of the part she is reading) and Side notes panels she drags between them, remembered per kind of screen; a bottom sheet with tabs on a phone. Agents read them (`side_notes`, 19 tools); search finds them. Not on the canvas, not copied with a document. |
-| Notifications | W1, W2 | Short messages left for her about work done in her account ([notifications.md](notifications.md)): new, closed and cleared states, her own list, clearing marks and never deletes. Left by an agent (`notifications` tool, 20 tools), by `POST /api/notifications`, or by `admin notify` for one user or all; only her session closes or clears. Server done and tested 2026-11-28; the screen is built separately. |
+| Sidebars and side notes | P1 to P8 | Her private notes in a document's margin, level with their blocks, stored apart from the blocks (they never change the document, its review state or history), detached rather than lost when a block goes ([side-notes.md](side-notes.md)). Two sidebars around the page with Outline, Resources (the sources of the part she is reading) and Side notes panels she drags between them, remembered per kind of screen; a bottom sheet with tabs on a phone. Agents read them (`side_notes`, 18 tools); search finds them. Not on the canvas, not copied with a document. |
+| Notifications | W1, W2 | Short messages left for her about work done in her account ([notifications.md](notifications.md)): new, closed and cleared states, her own list, clearing marks and never deletes. Left by an agent (`notifications` tool, 19 tools), by `POST /api/notifications`, or by `admin notify` for one user or all; only her session closes or clears. Server done and tested 2026-11-28; the screen is built separately. |
 | References | O | Outside references tied to what she studies ([references.md](references.md)): PharmGuides built in as a trusted reference (search, section links), her own saved references linked to courses and lectures, a reference chip on blocks apart from the slide chips, agents told to check trusted references and label what comes from them (MCP tool `references`, 18 tools). The app links out and stores no outside content; "keep a copy" is not built. |
 | Preferences | I6 | Her own order for the phone's tab bar, kept per account on the server (`user_preferences`, `GET` and `PATCH /api/me/preferences`) and mirrored in the browser so the bar draws in her order on the first frame. A draggable copy of the bar in Settings; changes apply on Save. A tab added later lands at the end for a saved order that predates it. |
 | Guide | N | `/help` in the app (sidebar and Settings), written for her, with a PDF download (`pnpm guide:pdf` regenerates it). `/help/print` renders without signing in. |
 | Citations | K1 to K7 | Tap a source chip to see the page with the passage highlighted. |
-| Canvas | E1 to E6 | React Flow, automatic layout in the browser, her pins survive agent changes. |
 | Concepts | F1 to F5 | F4 (drug-name check against RxNorm) is built and **off by default**. |
 | Practice | G1 to G9, G11, G12 | Graded on the server; the answer key never reaches the device before she answers. |
 | Requests | L1 to L5 | Composer available from library items, documents, blocks, source pages, practice and concepts. |
@@ -247,21 +245,18 @@ On Beta blockers in the demo set, the "Which one" and "Safety" frames overlap ea
 - No way to build a cumulative study guide from several lectures: a block cannot be reused in another document, and nothing assembles one from an exam's coverage.
 - The guide's Figure 1 (library home) still shows the greeting card that was removed on 2026-11-16; retake the figures with `pnpm guide:figures` and regenerate the PDF.
 - Concepts cannot be filtered by course (the server does not record a concept's course).
-- Dragging a card out of a frame pins it outside the frame.
-- Side notes: canvas cards show no note markers, a duplicated document starts without its side notes, and on a phone tapping Undo after deleting a note also closes the panels sheet (the note does come back).
-- The local copy's sample canvas frames have no colour until it is reseeded (`pnpm local:reset`, then `pnpm local:seed`).
+- Side notes: a duplicated document starts without its side notes, and on a phone tapping Undo after deleting a note also closes the panels sheet (the note does come back).
 - Skipped practice questions, missed-question reasons and reply links were added late and have less test depth than the rest.
 - The sample data's transcripts are placeholder text and do not match the sample slides.
-- The "React Flow" mark on the canvas is the library's attribution; its documentation asks for a paid subscription to remove it, so it stays.
 
 ## Not verified
 
-- **Anything on a real iPad or iPhone:** touch gestures on the canvas, the on-screen keyboard in the editor and practice player, installed-app behaviour.
+- **Anything on a real iPad or iPhone:** the on-screen keyboard in the editor and practice player, installed-app behaviour.
 - **The React Bits animations playing.** They were checked only in a browser pane that draws no animation frames; the greeting and stat numbers fall back to plain text there. Not seen in a normal window.
 - **Every screen at every size in both themes by eye.** A sample was looked at on the real server; the rest rests on the browser tests.
 - **The new upload formats on a real device and with her real files:** WebP, GIF, TIFF, AVIF, BMP, Word and the old Office formats were tested with generated files only (in the converter image and in a browser against the real server), not from an iPad or phone picker, and not with scanner or camera output.
 - **Handwriting transcription accuracy** on real notes. One stand-in page showed a small model misreading `q8h` as `qsh`.
-- **The mini:** scheduled backup jobs (failing, see Known gaps), Docker starting after a power loss (reboot test not run), live canvas updates through the proxy, signing in and uploading on the live site.
+- **The mini:** scheduled backup jobs (failing, see Known gaps), Docker starting after a power loss (reboot test not run), signing in and uploading on the live site.
 - **Remote backups:** only a local backup repository was tested.
 - **A pinned-card refusal in a live agent run** (covered by tests only).
 

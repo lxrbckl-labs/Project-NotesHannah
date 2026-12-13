@@ -26,15 +26,15 @@ own table.
 - The neutrals follow Project-LucidIndex (Alex, 2026-11-17, replacing the mint whites tried earlier
   the same day): off-white `#f7f5f1` behind near-black `#181a1b` text in light, `#1e1e1e` behind
   `#f7f5f1` in dark, with warm grey borders. The faint dotted grid, rounded cards and calm motion
-  stay. The layout reference is still AFFiNE's edgeless canvas.
+  stay.
 - The accent is the University of Kansas's primary blue, `#0051ba` (lightened to `#76a7f2` in dark
   so it stays readable). It marks the main action, the current selection and focus.
 - Pill art (`components/art/pills.tsx`: `Capsule`, `Tablet`, `Caplet`, `PillCluster`, `PillMark`) is
   our own drawing, coloured from the palette, decoration only (`aria-hidden`, never tappable). It
   sits where there is room: the sign-in page, the app's mark, the library title, roomy empty
   states and the browser tab icon. Do not put it inside cards of content, toolbars or reading text.
-- Colour now carries meaning across the app. Ten named hues give courses, concept types, callouts,
-  statuses and canvas cards their own friendly colour, always soft and never loud.
+- Colour now carries meaning across the app. Ten named hues give courses, concept types, callouts
+  and statuses their own friendly colour, always soft and never loud.
 - One source of truth. A feature never picks a hex value. It names a token or a role.
 - Light and dark are tuned separately. Every text colour passes WCAG AA (4.5:1) on its backgrounds
   in both themes, and every solid shade reaches 3:1 on the surface. `apps/web/test/contrast.test.ts`
@@ -67,7 +67,7 @@ These kept their names and meanings. Features may keep using them as they are.
 
 | Token | Purpose |
 | --- | --- |
-| `--color-bg` | The page behind everything; the canvas background. |
+| `--color-bg` | The page behind everything. |
 | `--color-surface` | Cards, sheets, menus, inputs. |
 | `--color-surface-muted` | Hover fills, segmented-control tracks, skeletons. |
 | `--color-border` | Hairlines between and around things. |
@@ -79,15 +79,15 @@ These kept their names and meanings. Features may keep using them as they are.
 | `--color-accent-soft` | Accent tint: selected rows, accent badges. |
 | `--color-accent-border` | New. Border for accent tints. |
 | `--color-dot` | The dotted grid. |
-| `--color-chrome` | New. Translucent surface for floating toolbars over the canvas or a page. |
+| `--color-chrome` | New. Translucent surface for floating toolbars over a page. |
 | `--color-overlay` | The dimmed backdrop behind dialogs and sheets. |
-| `--color-selection` | New. Selection outlines on the canvas and the editor caret (blue). |
+| `--color-selection` | New. Selection outlines and the editor caret (blue). |
 
 ### Palette
 
 Ten hues, with the same names as the schema's colour tokens (`COLOR_TOKENS` in
 `packages/schema/src/blocks/tokens.ts`): `green`, `teal`, `blue`, `purple`, `pink`, `red`, `orange`,
-`yellow`, `brown` and `gray`. A colour stored on a canvas card, a frame, a mind-map node, a highlight
+`yellow`, `brown` and `gray`. A colour stored on a mind-map node, a highlight
 or a block style is already a hue name, so it needs no mapping.
 
 Each hue has five shades:
@@ -156,8 +156,6 @@ or with `data-hue`.
 | `RATING_HUE` | again red, hard orange, good green, easy blue |
 | `REQUEST_STATUS_HUE` | waiting gray, in_progress blue, done green, declined orange, cancelled gray |
 | `FILE_STATUS_HUE` | uploaded gray, converting blue, converted teal, transcribed green, filed green, failed red |
-| `CONNECTOR_HUE` | leads_to gray, causes orange, treats green, contrasts purple, part_of blue, related gray (line styles keep leads_to and related apart) |
-| `CANVAS_DEFAULT_HUE` | card none (plain surface), frame none, connecting blue |
 | `STATUS_TONE` | neutral gray, accent accent, success green, warning orange, info blue, danger red |
 
 `hues.ts` also has:
@@ -170,7 +168,7 @@ or with `data-hue`.
 - `HUE_LABEL`: plain names for pickers and screen readers.
 
 Library nodes (courses, folders, documents) do not store a colour today. Use `hueForId(node.id)`.
-Canvas cards, frames, mind-map nodes, highlights and block styles do store one (a `ColorToken`).
+Mind-map nodes, highlights and block styles do store one (a `ColorToken`).
 
 ## Scales
 
@@ -182,8 +180,8 @@ All scale tokens are plain custom properties on `:root`; most are also Tailwind 
 | --- | --- | --- | --- |
 | `--radius-inline` | `rounded-inline` | 6px | Inline code, highlights, kbd, small marks. |
 | `--radius-control` | `rounded-control` | 12px | Buttons, inputs, menu items, segments. Same as `rounded-xl`. |
-| `--radius-card` | `rounded-card` | 16px | Cards, popovers, menus, toasts, canvas cards. Same as `rounded-2xl`. |
-| `--radius-panel` | `rounded-panel` | 24px | Sheets, dialogs, empty states, canvas frames. Same as `rounded-3xl`. |
+| `--radius-card` | `rounded-card` | 16px | Cards, popovers, menus, toasts. Same as `rounded-2xl`. |
+| `--radius-panel` | `rounded-panel` | 24px | Sheets, dialogs, empty states. Same as `rounded-3xl`. |
 | `--radius-pill` | `rounded-pill` | full | Badges, chips, dots, progress bars. |
 
 Rounding of old ad hoc values: 3 to 6px become inline; 8 to 12px control; 14 to 18px card; 22 to 24px
@@ -200,7 +198,7 @@ Use Tailwind's 4px spacing scale. Page gutters are 16px on the phone and 32px fr
 | --- | --- | --- |
 | none | | Flat cards inside cards; the page. |
 | `--shadow-card` | `shadow-card` | Cards at rest. |
-| `--shadow-raised` | `shadow-raised` | New. A card lifted: hover on an interactive card, dragging, a selected canvas card. |
+| `--shadow-raised` | `shadow-raised` | New. A card lifted: hover on an interactive card, dragging. |
 | `--shadow-pop` | `shadow-pop` | Menus, popovers, dialogs, sheets, toasts. |
 
 ### Layers
@@ -209,7 +207,7 @@ Use with Tailwind's arbitrary value: `z-(--z-popover)`.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--z-raised` | 10 | A card lifted while dragged, sticky table columns, canvas chrome. |
+| `--z-raised` | 10 | A card lifted while dragged, sticky table columns. |
 | `--z-sticky` | 20 | Sticky headers inside a page. |
 | `--z-nav` | 30 | The shell's tab bar and sidebar. |
 | `--z-dock` | 40 | Docked toolbars, the editor format bar, quick find. |
@@ -307,7 +305,7 @@ with the accent fill. Wrap it in a `Tooltip` on the computer if the icon is not 
 An icon she can press is a solid square with an edge, like every other button (Alex, 2026-11-16): the default and
 `ghostDanger` are outlined on the surface colour, so a favourite star, a "..." menu or a back arrow reads as a button on
 the dotted page. `variant="bare"` (no edge, no fill) is only for an icon inside a bar that is itself the edge: the editor
-ribbon, the canvas toolbars, a block's margin handles, a side note's action row. Back arrows that are links use
+ribbon, a block's margin handles, a side note's action row. Back arrows that are links use
 `backButtonClass`.
 
 ### Action bar (`action-bar.tsx`)
@@ -544,7 +542,7 @@ it on Radix `Select` with `menuContentClass` and `menuItemClass`, and add it her
 
 ## Migration
 
-Four workers move the features onto the foundation: documents, canvas, practice, and concepts with
+Four workers move the features onto the foundation: documents, practice, and concepts with
 requests. Each table lists every private custom property and private component, and what replaces
 it. "Delete" means remove it with no replacement because the shared foundation already does the job.
 
@@ -625,68 +623,6 @@ Components in `ui/primitives.tsx`:
 | `z-40`, `z-50`, `z-[60]`, `z-[61]`, `z-[70]` | `--z-overlay`, `--z-modal`, `--z-popover`, `--z-toast`; the format bar `--z-dock` | |
 | `rounded-2xl` (popovers, menus) / `rounded-3xl` (sheets, dialogs) | `rounded-card` / `rounded-panel` | |
 | `text-[13px]`, `text-[14px]`, `text-[17px]` | `text-label`, `text-ui`, `text-title` | |
-
-### Canvas (`features/canvas/canvas.css`, `features/canvas/ui/primitives.tsx`, `ui/chrome.tsx`)
-
-The canvas switches dark mode with its own `.nc-dark` class (set from `device.dark` in
-`CanvasView.tsx`), not with the app's theme. Once its colours come from shared tokens, the canvas
-follows the app's theme by itself. Remove `.nc-dark` and the `:root[data-theme="dark"] .nc-canvas`
-block together.
-
-| Private | Replace with | Note |
-| --- | --- | --- |
-| `--nc-bg` | `--color-bg` | |
-| `--nc-dot` | `--color-dot` | |
-| `--nc-card` | `--color-surface` | |
-| `--nc-card-border` | `--color-border` | |
-| `--nc-card-shadow` | `--shadow-card` | |
-| `--nc-card-shadow-lift` | `--shadow-raised` | |
-| `--nc-text` | `--color-text` | |
-| `--nc-muted` | `--color-text-muted` | |
-| `--nc-accent` | `--color-accent` | |
-| `--nc-accent-contrast` | `--color-accent-contrast` | |
-| `--nc-select` | `--color-selection` | Also `--xy-handle-border-color`, `--xy-selection-border`. |
-| `--nc-frame-bg` | `color-mix(in srgb, var(--hue-gray-soft) 55%, transparent)` | Same mix as tinted frames. |
-| `--nc-frame-border` | `--color-border-strong` | |
-| `--nc-frame-title` | `--color-text` | |
-| `--nc-chrome` | `--color-chrome` | |
-| `--nc-chrome-border` | `--color-border` | |
-| `--nc-chrome-hover` | `--color-surface-muted` | |
-| `--nc-label-bg` | `--color-surface` | |
-| `--tint-<hue>-bg` | `--hue-<hue>-soft` | All ten hues. |
-| `--tint-<hue>-border` | `--hue-<hue>-border` | |
-| `--tint-<hue>-accent` | `--hue-<hue>-text` | |
-| `[data-tint="<hue>"]` rules and `--tint-bg`, `--tint-border`, `--tint-accent` | `data-hue="<hue>"` and `--tone-soft`, `--tone-border`, `--tone-text` | Delete the ten rules. `[data-tint]` selectors become `[data-hue]`. |
-| `--card-bg`, `--card-border`, `--frame-bg`, `--frame-border`, `--card-max`, `--edge-color` | Keep as local plumbing, but feed them from tone tokens | |
-| `--edge-<kind>` (six kinds) | `var(--hue-${CONNECTOR_HUE[kind]}-solid)` for lines; `-text` for label text and the `.nc-kind` buttons | Set `--edge-color` from `hueVar(CONNECTOR_HUE[kind], ...)`. |
-| `--st-yellow`, `--st-red`, `--st-blue`, `--st-green`, `--st-pink`, `--st-orange` | `--hue-<colour>-solid` | Sticker art. If a sticker looks dull, keep its own colour and say why in a comment. |
-| `--st-ink` | `--color-text` | |
-| `--st-paper` | `--color-surface` | |
-| `--xy-selection-background-color` (`rgb(47 111 219 / 0.08)`) | `color-mix(in srgb, var(--color-selection) 8%, transparent)` | Same for `.nc-drop-target` and `.nc-edge-label.nc-selected`. |
-| `.nc-btn.nc-danger` colours | `--color-danger` | |
-
-Rules and components:
-
-| Private | Replace with | Note |
-| --- | --- | --- |
-| `.nc-card` radius 14px | `--radius-card` | |
-| `.nc-frame` radius 22px | `--radius-panel` | |
-| `.nc-callout`, `.nc-chip`, `.nc-concept-dot`, `.nc-frame-step` | Tone tokens (`--tone-*`); callout hue from `CALLOUT_HUE` | `.nc-concept-dot` and `.nc-frame-step` already invert (text as fill); keep that. |
-| `.nc-chip` | `Badge` where it is plain React | Inside card bodies that render without React components, keep the class on tone tokens. |
-| `IconButton` (`icon`, `label`, `showLabel`, `pressed`, `danger`) | Shared `IconButton` (`label`, `pressed`, `variant="ghostDanger"`) for icon-only; `Button variant="ghost"` with icon and text when `showLabel` | Wrap icon-only ones in `Tooltip` instead of `title`. The `.nc-btn` 44px size matches. |
-| `Popover` + `PortalContext` | Shared `Popover` with `container` | With shared tokens the portal no longer has to sit inside `.nc-canvas`; drop `PortalContext` if nothing else needs it. |
-| `ConfirmDialog` (`body`, `confirm`, `onCancel`) | Shared `ConfirmDialog` (`description`, `confirmLabel`, `onOpenChange`) | Delete `.nc-dialog*`. |
-| `.nc-seg` | `SegmentedControl` | For connector direction and line style pickers. |
-| `.nc-swatch`, `.nc-swatch-none` | `HuePicker` | |
-| `.nc-kind` | `Chip hue={CONNECTOR_HUE[kind]} pressed={...}` | |
-| `.nc-toast` | Shell `useToast()` | If the toast must sit over the canvas, keep the element but use `--color-chrome`, `--radius-card`, `--z-toast`. |
-| `.nc-spinner` | `Spinner inline` | |
-| `.nc-sr` | Tailwind `sr-only` | |
-| `.nc-chrome`, `.nc-toolbar`, `.nc-topbar`, `.nc-panel`, `.nc-stepbar`, `.nc-editor`, `.nc-hint`, `.nc-arranging` | Keep the layout; use `--color-chrome`, `--color-border`, `--shadow-pop`, `--radius-card`, and `z-index: var(--z-raised)` | Their z-indexes (10 to 20) stay inside the canvas stacking context. |
-| `.nc-popover` z 50, `.nc-dialog-overlay` 60, `.nc-dialog` 61, edge labels 1000 | `--z-popover`, `--z-overlay`, `--z-modal`; edge labels stay local | |
-| Font sizes 11 to 18px | `--text-caption` (11 and 12px), `--text-label` (12.5, 13px), `--text-ui` (14px), `--text-body` (15px), `--text-title` (17, 18px) | Card text stays 14px. |
-| Transitions 0.12 to 0.25s | `--duration-fast` and `--duration-base` | |
-| `@media (prefers-reduced-motion)` block | Delete. | |
 
 ### Practice (`features/practice/practice.css`, `features/practice/ui/primitives.tsx`)
 
@@ -778,7 +714,6 @@ Rules and components:
 Not part of the four migrations, but worth doing when someone is nearby:
 
 - `app/ThemeSwitch.tsx` becomes a `SegmentedControl look="pill"` (its look already matches).
-- `mounts/DocScreen.tsx` Page/Canvas links use `segmentItemClass`.
 - `sources/SourceViewer.tsx` Page/Transcript tabs use `SegmentedControl` or `Tabs`.
 - `library/LibraryTree.tsx` `FileStatusBadge` uses `Badge hue={FILE_STATUS_HUE[status]}`.
 - `settings/SettingsPage.tsx` local `Card` uses `Card` and `CardTitle`.
@@ -858,7 +793,7 @@ Not part of the four migrations, but worth doing when someone is nearby:
 - **No app-level key outside the registry.** Every key that runs an app action is an entry in
   `apps/web/src/features/hotkeys/registry.ts` and is wired with `useHotkey(id, handler)` by the
   screen that owns the action. Never add a window keydown listener for an app action. The keys a
-  screen already read itself before the registry (the document editor, the canvas, the practice
+  screen already read itself before the registry (the document editor, the practice
   player, the library tree, the viewer's Escape) stay where they are; a new key on those screens goes
   through the registry, and anything those screens list is marked `selfHandled` there.
 - **Choosing keys.** Plain letters for a screen's actions, Command (Ctrl) and a letter for going places (shown bunched, `⌘L`),

@@ -230,9 +230,7 @@ test("the Resources panel follows the reading position and jumps to a block", as
     await page.getByTestId("outline-button").click();
     await page.getByTestId("sheet-tab-resources").click();
   } else if (!(await page.getByTestId("resources").isVisible())) {
-    await page.getByTestId("panels-button").click();
-    await page.getByTestId("panels-toggle-resources").click();
-    await page.keyboard.press("Escape");
+    await page.keyboard.press("Alt+r");
   }
   const resources = page.getByTestId("resources");
   await expect(resources).toBeVisible();
@@ -343,9 +341,7 @@ test("drags a panel to the other sidebar with mouse and with touch", async ({ pa
   await noSidewaysScroll(page);
 });
 
-test("moves, closes and reopens panels from the keyboard and menus, and remembers it", async ({
-  page,
-}) => {
+test("moves panels from the keyboard and menus, and remembers it", async ({ page }) => {
   test.skip(isPhone(), "the phone has no sidebars");
   await open(page);
   await showNotes(page);
@@ -354,24 +350,13 @@ test("moves, closes and reopens panels from the keyboard and menus, and remember
   await page.keyboard.press("Enter");
   await page.getByTestId("panel-move-left").click();
   await expect(page.getByTestId("sidebar-left").getByTestId("panel-notes")).toBeVisible();
-  // Close it, and bring it back from the Panels button.
-  await page.getByTestId("panel-grip-notes").click();
-  await page.getByTestId("panel-close-notes").click();
-  await expect(page.getByTestId("panel-notes")).toHaveCount(0);
-  await page.getByTestId("panels-button").click();
-  await page.getByTestId("panels-toggle-notes").click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("panel-notes")).toBeVisible();
-  // It came back to its home, the right sidebar; move it left again and reload: remembered.
-  await page.getByTestId("panel-grip-notes").click();
-  await page.getByTestId("panel-move-left").click();
-  await expect(page.getByTestId("sidebar-left").getByTestId("panel-notes")).toBeVisible();
+  // Reload: the move is remembered.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Beta blockers", level: 1 })).toBeVisible();
   if (isComputer())
     await expect(page.getByTestId("sidebar-left").getByTestId("panel-notes")).toBeVisible();
   else {
-    await page.getByTestId("notes-button").click();
+    await page.getByTestId("outline-button").click();
     await expect(page.getByTestId("sidebar-left").getByTestId("panel-notes")).toBeVisible();
   }
 });

@@ -6,6 +6,8 @@ export type GradeResult = practice.GradeResult;
 export type QuestionType = practice.QuestionType;
 export type ReviewRating = practice.ReviewRating;
 export type SessionScope = practice.SessionScope;
+/** An exact number of questions per type, for a session shaped like a real exam. */
+export type QuestionMix = practice.QuestionMix;
 export type NotebookEntry = practice.NotebookEntry;
 export type AreaStat = practice.AreaStat;
 export type Rounding = practice.Rounding;
@@ -207,6 +209,8 @@ export interface StartRequest {
   scope: SessionScope;
   formats: QuestionType[];
   length: number;
+  /** Exact counts per type; when given it replaces `formats` and `length`. */
+  mix?: QuestionMix;
   /** Only flashcards that are due (plus a few new ones). */
   dueOnly?: boolean;
   /** Restrict to these questions (retry one from the notebook). */

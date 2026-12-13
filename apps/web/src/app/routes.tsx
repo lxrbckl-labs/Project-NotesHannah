@@ -5,6 +5,7 @@ import {
   Link,
   Navigate,
   type RouteObject,
+  useParams,
 } from "react-router";
 import { Page } from "../components/Page";
 import { Button } from "../components/ui/button";
@@ -77,11 +78,13 @@ const mount =
   };
 
 /** The mounted feature modules, each loaded on first use (Tiptap, React Flow and ELK stay out of the first load). */
-const doc: Record<"page" | "canvas", RouteObject["lazy"]> = {
+function CanvasGone() {
+  const { nodeId = "" } = useParams();
+  return <Navigate to={`/doc/${nodeId}`} replace />;
+}
+
+const doc: Record<"page", RouteObject["lazy"]> = {
   page: async () => ({ Component: (await import("../features/mounts/DocScreen")).DocPageRoute }),
-  canvas: async () => ({
-    Component: (await import("../features/mounts/DocScreen")).DocCanvasRoute,
-  }),
 };
 const practice: Record<"practice" | "exams" | "session", RouteObject["lazy"]> = {
   practice: async () => ({
@@ -131,7 +134,8 @@ export const routes: RouteObject[] = [
             HydrateFallback: Loading,
           },
           { path: "doc/:nodeId", lazy: doc.page },
-          { path: "doc/:nodeId/canvas", lazy: doc.canvas },
+          // The canvas is gone (2026-12-13): an old link to one opens the page.
+          { path: "doc/:nodeId/canvas", element: <CanvasGone /> },
           { path: "practice", lazy: practice.practice },
           { path: "practice/session/:id", lazy: practice.session },
           { path: "exams", lazy: practice.exams },

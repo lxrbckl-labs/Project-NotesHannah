@@ -50,7 +50,7 @@ function ChoiceRow({
           : "";
   return (
     <label
-      className={`relative flex min-h-14 cursor-pointer items-center gap-3 rounded-card border px-3.5 py-3 transition-colors duration-(--duration-instant) has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${tone} ${disabled ? "cursor-default" : ""}`}
+      className={`relative flex min-h-14 cursor-pointer items-center gap-3 rounded-card border p-3.5 transition-colors duration-(--duration-instant) has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${tone} ${disabled ? "cursor-default" : ""}`}
       data-state={state}
       data-checked={checked}
       data-hue={hue}

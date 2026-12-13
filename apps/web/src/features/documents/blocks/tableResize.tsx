@@ -244,9 +244,11 @@ export function useTableResize({
 
   const handles =
     on && geometry ? (
-      // The edges to drag: over the table, out of its flow, so they move nothing.
+      // The edges to drag: over the table, out of its flow, so they move nothing. Clipped to the
+      // table: the last column's and last row's strips reach past it, and unclipped they gave the box
+      // a few pixels to scroll into with nothing there.
       <div
-        className="pointer-events-none absolute"
+        className="pointer-events-none absolute overflow-hidden"
         style={{
           top: geometry.top,
           left: geometry.left,

@@ -5,8 +5,8 @@ import { credentials, dataDir, type Ids } from "./built";
 
 /**
  * Seed what the converter would otherwise make possible. The server's seed (`tools/dev/seed.mjs`) builds the
- * library and uploads files, but its study guide, questions and canvas wait for converted pages, and the built
- * suite runs without the converter. A document, concepts, practice questions and a canvas can all be written
+ * library and uploads files, but its study guide, questions wait for converted pages, and the built
+ * suite runs without the converter. A document, concepts, and practice questions can all be written
  * without citations when they are marked as general knowledge, so this writes them through the API.
  */
 export default async function globalSetup(config: { projects: { use: { baseURL?: string } }[] }) {
@@ -148,19 +148,11 @@ export default async function globalSetup(config: { projects: { use: { baseURL?:
     nodeIds: [lecture.id],
   });
 
-  // One request waiting for an agent, and a canvas built from the guide's blocks.
+  // One request waiting for an agent.
   await call("POST", "/requests", {
     target: { type: "block", documentId: guide.documentId, blockId: guide.blockIds[1] },
     kind: "unclear",
     message: "Why do beta blockers lower blood pressure?",
-  });
-  await asAgent("PUT", `/documents/${guide.documentId}/canvas/structure`, {
-    documentId: guide.documentId,
-    cards: [
-      { ref: "a", content: { kind: "block", blockIds: [guide.blockIds[1]] } },
-      { ref: "b", content: { kind: "block", blockIds: [guide.blockIds[2]] } },
-    ],
-    connectors: [{ from: "a", to: "b", label: "two groups", kind: "leads_to" }],
   });
 
   const out: Ids = {

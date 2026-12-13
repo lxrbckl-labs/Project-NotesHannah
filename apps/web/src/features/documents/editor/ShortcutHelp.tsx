@@ -1,4 +1,4 @@
-import { Keyboard } from "lucide-react";
+import { CircleHelp } from "lucide-react";
 import { Popover as RadixPopover } from "radix-ui";
 import type { ReactNode } from "react";
 import { floatingPanelClass } from "../../../components/ui/popover";
@@ -137,7 +137,7 @@ export function ShortcutHelp({
           "text-text-muted hover:bg-surface-muted hover:text-text data-[state=open]:bg-surface-muted",
         )}
       >
-        <Keyboard />
+        <CircleHelp />
       </button>
     </RadixPopover.Trigger>
   );

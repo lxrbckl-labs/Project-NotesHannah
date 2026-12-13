@@ -314,7 +314,7 @@ export function Neighbourhood({ conceptId }: { conceptId: string }) {
           ) : result.status === "error" ? (
             <ErrorState error={result.error} onRetry={result.reload} />
           ) : shown && shown.nodes.length <= 1 ? (
-            <p className="rounded-card bg-surface-muted px-4 py-6 text-center text-ui text-text-muted">
+            <p className="rounded-card bg-surface-muted p-5 text-center text-ui text-text-muted">
               {hidden.size > 0
                 ? "Nothing is connected with those types."
                 : "Nothing is connected to this yet."}

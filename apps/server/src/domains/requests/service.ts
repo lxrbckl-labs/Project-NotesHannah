@@ -15,6 +15,7 @@ import {
   type RequestAction,
   type RequestAttachment,
   type RequestCounts,
+  RequestDocument,
   type RequestInstructions,
   type RequestReopen,
   type RequestReply,
@@ -100,6 +101,7 @@ interface Row {
   kind: StudyRequest["kind"];
   message: string;
   instructions: string | null;
+  documents: string | null;
   status: RequestStatus;
   claimed_by: string | null;
   claimed_at: number | null;
@@ -181,9 +183,12 @@ export function createRequestsService(
     byId: db.prepare("SELECT * FROM requests WHERE id = ? AND user_id = ?"),
     insert: db.prepare(
       `INSERT INTO requests (id, user_id, target_type, node_id, document_id, block_id, file_id, page_id,
-         question_id, scope_node_id, kind, message, instructions, status, reopens, created_at, updated_at)
+         question_id, scope_node_id, kind, message, instructions, documents, status, reopens, created_at, updated_at)
        VALUES (@id, @user_id, @target_type, @node_id, @document_id, @block_id, @file_id, @page_id,
-         @question_id, @scope_node_id, @kind, @message, @instructions, 'waiting', '[]', @t, @t)`,
+         @question_id, @scope_node_id, @kind, @message, @instructions, @documents, 'waiting', '[]', @t, @t)`,
+    ),
+    pointedAt: db.prepare(
+      "SELECT id, name, kind, trashed_at FROM nodes WHERE id = ? AND user_id = ?",
     ),
     sweep: db.prepare(
       `UPDATE requests SET status = 'waiting', claimed_by = NULL, claimed_at = NULL,
@@ -301,6 +306,7 @@ export function createRequestsService(
       message: r.message,
       instructions: r.instructions ? (JSON.parse(r.instructions) as RequestInstructions) : null,
       attachments: attachmentsOf(r),
+      documents: r.documents ? (JSON.parse(r.documents) as RequestDocument[]) : [],
       status: r.status,
       createdBy: { type: "user", userId: r.user_id },
       claimedBy: claimed ? (JSON.parse(r.claimed_by as string) as Actor) : null,
@@ -435,6 +441,7 @@ export function createRequestsService(
       });
     }
     const attached = (input.attachments ?? []).map((fileId) => attachable(auth.userId, fileId));
+    const pointedAt = (input.documents ?? []).map((nodeId) => pointable(auth.userId, nodeId));
     const t = now();
     const target = input.target;
     const id = newId("request", t);
@@ -461,6 +468,8 @@ export function createRequestsService(
         message: input.message,
         // A copy of the instructions as they are now; later edits in Settings never reach this request.
         instructions: input.instructions ? JSON.stringify(input.instructions) : null,
+        // Named as they are now; a later rename or move never rewrites this request.
+        documents: pointedAt.length > 0 ? JSON.stringify(pointedAt) : null,
         t,
       });
       attached.forEach((file, position) => {
@@ -484,6 +493,31 @@ export function createRequestsService(
   }
 
   /** A file she may attach: hers, and not in the trash. */
+  /** Something of hers the request points at: a document, lecture, folder or course, not in the trash. */
+  function pointable(userId: string, nodeId: string): RequestDocument {
+    const node = q.pointedAt.get(nodeId, userId) as
+      | { id: string; name: string; kind: string; trashed_at: string | null }
+      | undefined;
+    if (!node) {
+      throw new AppError("not_found", `No such document to point at: ${nodeId}.`, {
+        hint: 'Send the "id" of a document, lecture, folder or course in the library (nod_…).',
+      });
+    }
+    const kind = RequestDocument.shape.kind.safeParse(node.kind);
+    if (!kind.success) {
+      throw new AppError(
+        "invalid_input",
+        `${node.name} is a ${node.kind}: point at a document, lecture, folder or course.`,
+      );
+    }
+    if (node.trashed_at !== null) {
+      throw new AppError("conflict", `${node.name} is in the trash, so it cannot be chosen.`, {
+        hint: "Restore it first, or choose something else.",
+      });
+    }
+    return { nodeId: node.id, title: node.name, kind: kind.data };
+  }
+
   function attachable(
     userId: string,
     fileId: string,

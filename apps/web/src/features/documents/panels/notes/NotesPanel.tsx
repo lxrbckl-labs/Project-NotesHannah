@@ -159,7 +159,7 @@ export const NotesPanel = memo(function NotesPanel({
   // On the phone the tools sit on top; beside the page they sit at the foot, so the top of the
   // panel stays level with the top of the page.
   const toolbar = (
-    <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-2 py-1.5">
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border p-2">
       <Button size="sm" onClick={add} data-testid="notes-add">
         <Plus aria-hidden className="size-4 text-accent" strokeWidth={2.5} />
         Note here
@@ -254,7 +254,7 @@ export const NotesPanel = memo(function NotesPanel({
         </section>
       )}
       {(resolvedCount > 0 || detached.length > 0) && (
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-border px-2 py-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-border p-2">
           {toggles}
         </div>
       )}
@@ -270,6 +270,7 @@ export function AddNoteHere() {
   return (
     <IconButton
       label="Add a side note here"
+      variant="bare"
       size="sm"
       data-testid="notes-add"
       onClick={() => {

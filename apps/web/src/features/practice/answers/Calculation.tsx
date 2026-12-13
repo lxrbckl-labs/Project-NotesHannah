@@ -137,7 +137,7 @@ export function Calculation({
       )}
       {result && fb && (
         <p
-          className={`flex items-start gap-2 rounded-card border px-4 py-3 text-body ${tone}`}
+          className={`flex items-start gap-2 rounded-card border p-4 text-body ${tone}`}
           data-testid="calc-feedback"
           data-hue={hue}
           data-feedback={result.correct ? "correct" : "incorrect"}

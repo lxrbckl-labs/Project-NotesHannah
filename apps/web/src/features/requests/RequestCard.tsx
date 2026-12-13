@@ -110,7 +110,7 @@ export function RequestCard({
       {/* The saved instructions she attached, as they read when she left the request. */}
       {request.instructions ? (
         <details
-          className="mt-2 rounded-control bg-surface-muted px-3 py-2 text-ui"
+          className="mt-2 rounded-control bg-surface-muted p-3 text-ui"
           data-testid="request-instructions"
         >
           <summary className="cursor-pointer font-medium">
@@ -122,12 +122,29 @@ export function RequestCard({
         </details>
       ) : null}
       <AttachmentList attachments={request.attachments ?? []} />
+      {/* What in her library she pointed at, named as it was when she left the request. */}
+      {(request.documents ?? []).length > 0 ? (
+        <p className="mt-2 text-ui text-text-muted" data-testid="request-documents">
+          <span className="font-medium text-text">Documents: </span>
+          {(request.documents ?? []).map((d, i) => (
+            <span key={d.nodeId}>
+              {i > 0 ? ", " : ""}
+              <a
+                href={d.kind === "document" ? `/doc/${d.nodeId}` : `/library/${d.nodeId}`}
+                className="underline underline-offset-2 hover:text-text"
+              >
+                {d.title}
+              </a>
+            </span>
+          ))}
+        </p>
+      ) : null}
 
       {answered && reply ? (
         <section
           aria-label={request.status === "done" ? "The agent's reply" : "Why it was not done"}
           data-testid="reply"
-          className="mt-3 rounded-card bg-surface-muted px-4 py-3.5"
+          className="mt-3 rounded-card bg-surface-muted p-4"
         >
           <p className="mb-1.5 text-caption font-semibold uppercase tracking-wide text-text-muted">
             {request.status === "done" ? "Reply" : "Why not"}
@@ -139,7 +156,7 @@ export function RequestCard({
           {reply.unsourcedFigures ? (
             <p
               data-testid="unsourced-figures"
-              className="mt-2.5 flex items-start gap-2 rounded-control border border-border bg-surface px-3 py-2 text-ui text-text-muted"
+              className="mt-2.5 flex items-start gap-2 rounded-control border border-border bg-surface p-3 text-ui text-text-muted"
             >
               <TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0 text-accent" />
               <span>

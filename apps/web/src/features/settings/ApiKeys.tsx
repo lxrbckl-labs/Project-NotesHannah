@@ -1,11 +1,11 @@
 import type { ApiKey, CreatedApiKey } from "@notes/schema";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, KeyRound, Plus } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardTitle } from "../../components/ui/card";
-import { ConfirmDialog, Modal } from "../../components/ui/dialog";
+import { ConfirmDialog, DialogFooter, Modal } from "../../components/ui/dialog";
 import { Field, TextInput } from "../../components/ui/field";
 import { Notice } from "../../components/ui/notice";
 import { EmptyState, ErrorState, LoadingList } from "../../components/ui/states";
@@ -155,6 +155,7 @@ function CreateKeyForm({
   const [scope, setScope] = useState<"read" | "write">("read");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -171,7 +172,7 @@ function CreateKeyForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form id={formId} onSubmit={submit} className="grid gap-4">
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <Field label="Name" hint="For example, Claude Code on the MacBook.">
         {(p) => (
@@ -216,12 +217,14 @@ function CreateKeyForm({
           </label>
         ))}
       </fieldset>
-      <div className="flex justify-end gap-2">
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
+      <DialogFooter>
+        <Button data-cancel onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" form={formId} variant="primary" disabled={busy || !name.trim()}>
           Create key
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
@@ -259,7 +262,7 @@ function SecretView({ created, onDone }: { created: CreatedApiKey; onDone: () =>
           </p>
         ) : null}
       </div>
-      <div className="flex flex-wrap justify-end gap-2">
+      <DialogFooter>
         <Button onClick={copy}>
           {copied === "yes" ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
           {copied === "yes" ? "Copied" : "Copy key"}
@@ -267,7 +270,7 @@ function SecretView({ created, onDone }: { created: CreatedApiKey; onDone: () =>
         <Button variant="primary" onClick={onDone}>
           I have saved it
         </Button>
-      </div>
+      </DialogFooter>
     </div>
   );
 }

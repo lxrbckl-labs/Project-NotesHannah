@@ -100,11 +100,6 @@ export const SHOWCASE: Showcase[] = [
     why: "A lecture does not have to be a wall of text. The right shape for the material is one tap away.",
   },
   {
-    title: "A canvas for every lecture",
-    what: "Any document can be viewed as cards, arrows and frames on a dotted grid. You can step through the frames one at a time. Anything you move stays where you put it.",
-    why: "It is a way to see how a topic fits together, and a guided review the night before an exam.",
-  },
-  {
     title: "A map of your drugs and concepts",
     what: "Every drug and concept has its own page that gathers everything about it from all your courses. A small graph shows what it connects to. There is a brand and generic drill and a side by side compare.",
     why: "Lopressor and metoprolol are one thing in your notes, not two entries to look up.",
@@ -126,7 +121,7 @@ export const SHOWCASE: Showcase[] = [
   },
   {
     title: "Your work is protected",
-    what: "A block you wrote or edited and a canvas card you pinned are not overwritten by an assistant. The one exception is when you ask it, in a request, to change that exact thing.",
+    what: "A block you wrote or edited is not overwritten by an assistant. The one exception is when you ask it, in a request, to change that exact thing.",
     why: "You can let an assistant loose on a course and know your own notes will still be there afterward.",
   },
   {
@@ -267,7 +262,7 @@ export const SECTIONS: GuideSection[] = [
       { kind: "h3", text: "What an assistant is here" },
       {
         kind: "p",
-        text: "An assistant (the app calls it an agent) is an AI such as Claude Code or Codex that works inside your library on your behalf. It reads your slides and handwritten notes, turns them into text, files them under the right lecture, and writes study guides, practice questions, concept maps and canvases. It also answers the requests you leave.",
+        text: "An assistant (the app calls it an agent) is an AI such as Claude Code or Codex that works inside your library on your behalf. It reads your slides and handwritten notes, turns them into text, files them under the right lecture, and writes study guides, practice questions and concept maps. It also answers the requests you leave.",
       },
       {
         kind: "p",
@@ -282,8 +277,8 @@ export const SECTIONS: GuideSection[] = [
         kind: "list",
         items: [
           "**Divide.** Add each final as an exam, with its date and the lectures or folders it covers. The home screen now shows three countdowns and how many practice questions you have worked through for each.",
-          "**Delegate.** Leave requests where the need is. On the Pharmacology II course: “write a cumulative study guide for the final”. On a lecture: “make 20 questions on this”. On a single block: “explain this more simply” or “this is wrong”. Different assistants can work on different courses at the same time, and your own blocks and pinned canvas cards stay as they are.",
-          "**Conquer.** Practice one exam at a time. Work through the missed questions notebook, run the flashcards, drill brand and generic names, and use the canvas step-through the night before.",
+          "**Delegate.** Leave requests where the need is. On the Pharmacology II course: “write a cumulative study guide for the final”. On a lecture: “make 20 questions on this”. On a single block: “explain this more simply” or “this is wrong”. Different assistants can work on different courses at the same time, and your own blocks stay as they are.",
+          "**Conquer.** Practice one exam at a time. Work through the missed questions notebook, run the flashcards, drill brand and generic names, and read the study guide through the night before.",
         ],
       },
       {
@@ -321,8 +316,8 @@ export const SECTIONS: GuideSection[] = [
           ["Learn brand and generic names", "The drill", "Concepts, then Drill"],
           [
             "Do a final read-through",
-            "The canvas, stepped frame by frame",
-            "A document, then Canvas",
+            "The study guide, read top to bottom",
+            "The lecture or study guide, in Read mode",
           ],
         ],
       },
@@ -336,7 +331,7 @@ export const SECTIONS: GuideSection[] = [
           "Read what came back. Tap the source chips on anything that seems odd, and fix or flag what is wrong.",
           "Each day, start a practice session limited to the next exam. Clear the missed questions notebook before you stop.",
           "Do the flashcards that are due, and a few minutes of the brand and generic drill.",
-          "The night before, step through the canvas for that exam’s main lectures. Stop there and sleep.",
+          "The night before, read through the study guide for that exam’s main lectures. Stop there and sleep.",
         ],
       },
       {
@@ -541,7 +536,7 @@ export const SECTIONS: GuideSection[] = [
             "Insert",
             "Add a table, callout, divider or any other kind of block where your cursor is.",
           ],
-          ["Keyboard button", "A reminder of every typing shortcut and key combination."],
+          ["Help button", "A reminder of every typing shortcut and key combination."],
         ],
       },
       {
@@ -643,34 +638,7 @@ export const SECTIONS: GuideSection[] = [
         kind: "note",
         tone: "limit",
         title: "Not there yet",
-        text: "Side notes do not show on the canvas, and a copy of a document starts without them.",
-      },
-    ],
-  },
-  {
-    id: "canvas",
-    title: "The canvas",
-    lead: "The same document, drawn as a map.",
-    blocks: [
-      {
-        kind: "p",
-        text: "Any lecture or document can be viewed as a canvas as well as a page. At the top of the document, switch between Page and Canvas. It is the same content either way. Changing a block changes it in both.",
-      },
-      { kind: "figure", id: "canvas" },
-      {
-        kind: "list",
-        items: [
-          "**Cards** hold the blocks. **Arrows** join them, and can carry a label such as “causes” or “blocks”. **Frames** group cards, for example one frame for cardioselective and one for non-selective beta blockers.",
-          "The cards are laid out automatically. If you drag a card somewhere, it stays there, even when an assistant rearranges everything else. Use Release to automatic layout if you want the tidy version back.",
-          "Add your own cards, arrows and frames, and edit or delete any of them. You can add stickers too.",
-          "Pan by dragging the background. Zoom with a pinch, the scroll wheel or the zoom buttons. Use the whole map button to see everything at once.",
-          "**Step through frames** takes you one frame at a time, zooming in on each. It works well as a guided review the night before an exam. Use Exit step-through to go back.",
-        ],
-      },
-      {
-        kind: "note",
-        tone: "limit",
-        text: "The canvas has not yet been tried on a real iPad. If a gesture feels wrong there, tell Alex.",
+        text: "A copy of a document starts without its side notes.",
       },
     ],
   },
@@ -773,9 +741,9 @@ export const SECTIONS: GuideSection[] = [
       {
         kind: "list",
         items: [
-          "Open Practice, then Exams, and choose Add an exam. Give it a title, the course, the date, and choose the lectures or folders it covers. An example is “Exam 3”, in Pharmacology II, covering lectures 5 to 9.",
+          "Open Practice, then Exams, and press + Exam. Give it a title, the course, the date, and choose the lectures or folders it covers. An example is “Exam 3”, in Pharmacology II, covering lectures 5 to 9.",
           "Your next exams appear on the library home with the days remaining and your progress: how many of its practice questions you have practiced, how many are in your notebook, and how many cards are due.",
-          "To work on one exam, press Practice for this exam. The session draws only from what it covers. The notebook and flashcards can be limited the same way.",
+          "To work on one exam, press Practice on its card. The session draws only from what it covers. The notebook and flashcards can be limited the same way.",
           "Change coverage on an exam at any time. Deleting an exam does not delete your notes, questions or answers.",
         ],
       },
@@ -980,7 +948,7 @@ export const SECTIONS: GuideSection[] = [
           "**Badges:** on a computer, a small badge at the edge of a button shows its key, and a button that is only an icon shows its key when you point at it. To hide the badges, open Settings, then Keyboard shortcuts, and turn off Show keyboard shortcut badges. The keys keep working.",
           "**Only where it makes sense:** a key works only on the screen that has its button. `P` practices the item you have open on a library page, and on a source file it goes back a page.",
           "**Never while you type:** single keys and the going-places keys do nothing while you are typing in a box or writing on a page, and while a dialog or a menu is open, so copy, bold and the rest work as usual there. Quick find (`⌘K`) and the sidebar key work everywhere.",
-          "**Writing keys:** bold, headings, lists and the rest are on the Keyboard button in a page’s toolbar, and on the quick reference at the end of this guide.",
+          "**Writing keys:** bold, headings, lists and the rest are on the help button in a page’s toolbar, and on the quick reference at the end of this guide.",
           "**Phones:** a phone has no keyboard shortcuts.",
         ],
       },
@@ -1002,7 +970,6 @@ export const SECTIONS: GuideSection[] = [
           "An exam covers one course.",
           "Concepts cannot be filtered by course yet.",
           "A wide table can run past the edge of the page on a narrow screen. Scroll sideways on it if it does.",
-          "On the canvas, a card dragged out of a frame stays pinned where you dropped it, and dragging a card into a frame can be unreliable on tablet and computer.",
           "On a tablet the row of Practice tabs can run off the right edge. Scroll it sideways.",
           "The app cannot yet be installed to the home screen, and it needs a connection to work. There is no offline mode.",
           "The app has not yet been tried on a real iPad or iPhone. If something feels off there, tell Alex.",
@@ -1034,8 +1001,8 @@ export const PARTS: GuidePart[] = [
     id: "part-study-tools",
     label: "Part three",
     title: "Study tools",
-    lead: "The canvas, concepts, practice, exams and references: five ways to learn from what is in your library.",
-    sections: ["canvas", "concepts", "practice", "exams", "calendar", "references"],
+    lead: "Concepts, practice, exams and references: four ways to learn from what is in your library.",
+    sections: ["concepts", "practice", "exams", "calendar", "references"],
   },
   {
     id: "part-help-and-housekeeping",
@@ -1087,12 +1054,6 @@ export const FIGURES: Record<FigureId, GuideFigure> = {
     alt: "A note being edited: the toolbar across the top and the style menu open, listing Text, three headings, Quote, lists, Checklist and Callout with their typing shortcuts.",
     caption:
       "Writing a note. The toolbar sits across the top, and the style menu shows the kind of line you are on, with the typing shortcut for each style.",
-  }),
-  canvas: figure("canvas", {
-    shape: "compact",
-    alt: "The Beta blockers lecture as a canvas, stepping through its first frame, How they work, with cards joined by a labeled arrow.",
-    caption:
-      "The Beta blockers lecture drawn as a canvas, stepping through its frames one at a time.",
   }),
   concept: figure("concept", {
     shape: "square",

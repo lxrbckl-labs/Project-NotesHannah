@@ -148,6 +148,11 @@ export function createMockRequestsStore(options: MockRequestsOptions = {}): Mock
         message: input.message.trim(),
         instructions: input.instructions ?? null,
         attachments,
+        documents: (input.documents ?? []).map((nodeId) => ({
+          nodeId,
+          title: "A document",
+          kind: "document" as const,
+        })),
         status: "waiting",
         createdBy: { type: "user", userId: "usr_00000000000000000000000001" },
         claimedBy: null,

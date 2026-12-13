@@ -21,15 +21,10 @@ import {
 import { createPortal } from "react-dom";
 import { SideSlide } from "../../../../app/SideSlide";
 import { IconButton } from "../../../../components/ui/button";
-import {
-  menuContentClass,
-  menuItemClass,
-  menuSeparatorClass,
-} from "../../../../components/ui/menu";
+import { menuContentClass, menuItemClass } from "../../../../components/ui/menu";
 import { Tooltip } from "../../../../components/ui/tooltip";
 import { cn } from "../../../../lib/cn";
 import {
-  closePanel,
   DEFAULT_PANEL_SHARE,
   MIN_PANEL_HEIGHT,
   movePanel,
@@ -367,8 +362,8 @@ function PanelFrame({
         dragging === id && "opacity-50",
       )}
     >
-      {/* Like the app's own sidebar: the fold arrow first, then the name with its + beside it, and the
-          grip that moves the panel at the far right. */}
+      {/* The fold arrow first, then the name; at the far right the panel's own button (Side notes' +)
+          and, last, the grip that moves the panel. */}
       <header
         className={cn(
           "flex min-h-11 shrink-0 items-center gap-0.5 px-1",
@@ -395,8 +390,8 @@ function PanelFrame({
           <span className="truncate">{def.title}</span>
           {def.badge}
         </button>
-        {def.actions}
         <span className="min-w-0 flex-1" />
+        {def.actions}
         <DropdownMenu.Root modal={false} open={menu} onOpenChange={setMenu}>
           <Tooltip content={`Move the ${def.title} panel: drag, or open for choices`}>
             <DropdownMenu.Trigger asChild>
@@ -460,17 +455,6 @@ function PanelFrame({
                   <ArrowDown />
                 </span>
                 Move down
-              </DropdownMenu.Item>
-              <DropdownMenu.Separator className={menuSeparatorClass} />
-              <DropdownMenu.Item
-                className={menuItemClass()}
-                data-testid={`panel-close-${id}`}
-                onSelect={() => dock.commit(closePanel(dock.state, id))}
-              >
-                <span className="flex size-5 items-center justify-center text-text-muted [&_svg]:size-4">
-                  <X />
-                </span>
-                Close panel
               </DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>

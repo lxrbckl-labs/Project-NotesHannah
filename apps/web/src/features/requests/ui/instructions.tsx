@@ -87,7 +87,7 @@ export function InstructionPicker({
           {chosen ? (
             <div
               data-testid="instruction-preview"
-              className="flex gap-2.5 rounded-control bg-surface-muted px-3 py-2.5 text-ui"
+              className="flex gap-2.5 rounded-control bg-surface-muted p-3 text-ui"
             >
               <ScrollText size={16} aria-hidden className="mt-0.5 shrink-0 text-text-muted" />
               <p className="max-h-32 min-w-0 overflow-y-auto whitespace-pre-wrap text-text-muted [overflow-wrap:anywhere]">

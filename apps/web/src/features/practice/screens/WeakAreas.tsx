@@ -1,13 +1,16 @@
 import { Check, Minus, TriangleAlert } from "lucide-react";
+import { useState } from "react";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Notice } from "../../../components/ui/notice";
 import { PageHeader } from "../../../components/ui/page-header";
 import { ProgressBar } from "../../../components/ui/progress";
+import { SectionTools } from "../../../components/ui/section-bar";
 import { Tab, TabList, TabPanel, Tabs } from "../../../components/ui/segmented";
 import { EmptyState, Spinner } from "../../../components/ui/states";
 import { FEEDBACK_HUE } from "../../../lib/roles";
+import { matchesWords } from "../../../lib/search";
 import { useAsync } from "../lib/hooks";
 import { percent } from "../lib/results";
 import type { AreaRow, PracticeStore, SessionScope, SessionState, WeakAreasView } from "../types";
@@ -25,6 +28,8 @@ export function WeakAreas({
     () => store.getWeakAreas(),
     [store, refreshKey],
   );
+  const [query, setQuery] = useState("");
+  const found = (rows: AreaRow[]) => rows.filter((r) => matchesWords([r.label], query));
   if (loading && !data) return <Spinner label="Looking at your answers" />;
   if (error)
     return (
@@ -60,6 +65,7 @@ export function WeakAreas({
 
   return (
     <div className="space-y-6" data-testid="weak-areas">
+      <SectionTools search={{ value: query, onChange: setQuery, label: "Search areas" }} />
       <PageHeader
         title="Weak areas"
         description={`Accuracy by topic, from ${data.totalAttempts} answers so far. We only say something once there is enough to go on: at least ${data.thresholds.minAttempts} answers across ${data.thresholds.minQuestions} different questions.`}
@@ -71,13 +77,13 @@ export function WeakAreas({
           <Tab value="node">Lectures</Tab>
         </TabList>
         <TabPanel value="concept">
-          <AreaList rows={data.byConcept} view={data} onPractise={practise} />
+          <AreaList rows={found(data.byConcept)} view={data} onPractise={practise} />
         </TabPanel>
         <TabPanel value="tag">
-          <AreaList rows={data.byTag} view={data} onPractise={practise} />
+          <AreaList rows={found(data.byTag)} view={data} onPractise={practise} />
         </TabPanel>
         <TabPanel value="node">
-          <AreaList rows={data.byNode} view={data} onPractise={practise} />
+          <AreaList rows={found(data.byNode)} view={data} onPractise={practise} />
         </TabPanel>
       </Tabs>
     </div>

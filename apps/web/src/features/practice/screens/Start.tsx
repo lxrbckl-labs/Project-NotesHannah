@@ -6,8 +6,10 @@ import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Notice } from "../../../components/ui/notice";
 import { PageHeader } from "../../../components/ui/page-header";
+import { IN_BAR, SectionTools } from "../../../components/ui/section-bar";
 import { StatTile } from "../../../components/ui/stat";
 import { Spinner } from "../../../components/ui/states";
+import { matchesWords } from "../../../lib/search";
 import { useHotkey } from "../../hotkeys";
 import { FILTER_KEYS, starredFirst, useExamStars, useStarFilter } from "../lib/favourites";
 import { useAsync } from "../lib/hooks";
@@ -67,6 +69,7 @@ export function Start({
   const [problem, setProblem] = useState<string | null>(null);
   const [filter, setFilter] = useStarFilter(FILTER_KEYS.start);
   const examStars = useExamStars();
+  const [query, setQuery] = useState("");
   // Stars she changed here, shown at once while the library saves them (node id -> starred).
   const [nodeStars, setNodeStars] = useState<Record<string, boolean>>({});
 
@@ -80,7 +83,9 @@ export function Start({
   // Starred rows lead; with Favorites chosen they are the only rows.
   const visible = data
     ? starredFirst(
-        data.scopes.filter((s) => filter === "all" || starred(s)),
+        data.scopes.filter(
+          (s) => (filter === "all" || starred(s)) && matchesWords([s.label, s.detail], query),
+        ),
         starred,
       )
     : [];
@@ -175,6 +180,10 @@ export function Start({
 
   return (
     <div className="space-y-8" data-testid="start">
+      <SectionTools
+        search={{ value: query, onChange: setQuery, label: "Search what to practice" }}
+        filter={<FavoritesFilter value={filter} onChange={setFilter} className={IN_BAR} />}
+      />
       <PageHeader
         art={<HeaderArt kind="practice" />}
         title="Practice"
@@ -237,14 +246,12 @@ export function Start({
       </div>
 
       <div className="space-y-3">
-        {/* The filter sits beside the heading, so the radio group's name stays "What to practice". */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div id="scope-title" className="text-body font-semibold">
-            What to practice
-          </div>
-          <FavoritesFilter value={filter} onChange={setFilter} />
+        <div id="scope-title" className="text-body font-semibold">
+          What to practice
         </div>
-        {visible.length === 0 && filter === "favorites" ? (
+        {visible.length === 0 && query.trim() ? (
+          <NoFavorites>{`Nothing to practice matches "${query.trim()}".`}</NoFavorites>
+        ) : visible.length === 0 && filter === "favorites" ? (
           <NoFavorites>
             Nothing starred yet. Choose All, then tap the star on a lecture, course or exam to keep
             it here.

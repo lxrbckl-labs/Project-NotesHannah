@@ -21,7 +21,6 @@ import { referencesTool } from "./tools/references.js";
 import { requestsTool } from "./tools/requests.js";
 import { sideNotesTool } from "./tools/side-notes.js";
 import { SERVER_INSTRUCTIONS, startHere } from "./tools/start-here.js";
-import { studyMap } from "./tools/study-map.js";
 
 export const SERVER_NAME = "notes";
 export const SERVER_VERSION = "1.0.0";
@@ -44,7 +43,6 @@ export function toolsFor(backend: Omit<McpBackend, "library">): ToolDef[] {
     ...(backend.requests ? [requestsTool] : []),
     ...(backend.files ? [sourceFiles, getPage, saveTranscript] : []),
     ...(backend.documents ? [writeDocument, editBlocks] : []),
-    ...(backend.canvas ? [studyMap] : []),
     ...(backend.concepts ? [conceptsTool] : []),
     ...(backend.practice ? [practiceQuestions, studyProgress] : []),
     ...(backend.exams ? [examsTool] : []),

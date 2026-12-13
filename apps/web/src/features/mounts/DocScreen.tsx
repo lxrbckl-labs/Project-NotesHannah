@@ -1,12 +1,10 @@
 import { type DocumentKind, lectureLabel } from "@notes/schema";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, GraduationCap, Layers, Paperclip, PenLine, Sparkles } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { BookOpen, GraduationCap, Paperclip, PenLine, Sparkles } from "lucide-react";
+import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
-import { segmentItemClass } from "../../components/ui/segmented";
 import { EmptyState, ErrorState, Skeleton } from "../../components/ui/states";
-import { Tooltip } from "../../components/ui/tooltip";
 import { appHttp, isApiError } from "../../lib/api";
 import { DocumentView } from "../documents";
 import { useHotkey } from "../hotkeys";
@@ -15,8 +13,6 @@ import { ReferencesButton } from "../references/ReferencesStrip";
 import { AskButton, useAsk } from "./ask";
 import { DocBack } from "./DocBack";
 import { useStores } from "./services";
-
-const CanvasScreen = lazy(() => import("./CanvasScreen"));
 
 interface LightDocument {
   document: { id: string; title: string; kind: DocumentKind };
@@ -30,7 +26,7 @@ const kindFor = (nodeKind: string, section: string | null): DocumentKind =>
  * A lecture or document node opened as its document. The server holds one document per node and
  * refuses a second one, so the first open creates it (the node's name is its title).
  */
-function DocScreen({ mode }: { mode: "page" | "canvas" }) {
+function DocScreen() {
   const { nodeId = "" } = useParams();
   const [search] = useSearchParams();
   const node = useNode(nodeId);
@@ -71,7 +67,7 @@ function DocScreen({ mode }: { mode: "page" | "canvas" }) {
       if (documentIdNow)
         ask({ target: { type: "document", documentId: documentIdNow }, label: titleNow });
     },
-    { enabled: mode === "page" && !!documentIdNow },
+    { enabled: !!documentIdNow },
   );
 
   if (node.isPending || (node.data && doc.isPending)) {
@@ -115,7 +111,7 @@ function DocScreen({ mode }: { mode: "page" | "canvas" }) {
   const blank = light.blocks.length === 0;
   const empty = blank && !writing && n.kind === "lecture";
   const title = n.kind === "lecture" ? lectureLabel(n.name, n.lecture) : n.name;
-  const base = `/doc/${nodeId}`;
+  const _base = `/doc/${nodeId}`;
 
   const askAgent = () =>
     ask({
@@ -126,95 +122,61 @@ function DocScreen({ mode }: { mode: "page" | "canvas" }) {
     });
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="doc-screen" data-mode={mode}>
-      {mode === "page" ? (
-        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-3 py-2 md:pl-5 md:pr-2">
-          {/* Back is where she came from in this tab (a search, the lecture, a source), not always the
+    <div className="flex h-full min-h-0 flex-col" data-testid="doc-screen">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface p-2">
+        {/* Back is where she came from in this tab (a search, the lecture, a source), not always the
               library; with nowhere to go back to it is the place this lecture is filed. */}
-          <DocBack fallback={n.parentId ? `/library/${n.parentId}` : "/library"} />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-lg font-semibold md:text-xl">{title}</h1>
-            <p className="truncate text-xs text-text-muted">{n.path}</p>
-          </div>
-          {/* One bar for the lecture's actions, so they read as a set: the view switch, then where its
+        <DocBack fallback={n.parentId ? `/library/${n.parentId}` : "/library"} />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-display text-lg font-semibold md:text-xl">{title}</h1>
+          <p className="truncate text-xs text-text-muted">{n.path}</p>
+        </div>
+        {/* One bar for the lecture's actions, so they read as a set: the view switch, then where its
               material is (sources, references, ask), then Practice. Every control is the same height
               (44px on touch, 32px on a computer; `.doc-head-bar` in styles.css) with no edge of its own
               inside the bar. It stays on one line on a phone (down to 375 wide) and on a tablet with
               the sidebar open: only the current view keeps its word, and Sources and Practice are
               icons (names kept) until the computer layout. */}
-          <div
-            role="toolbar"
-            aria-label="This page"
-            data-testid="doc-head-bar"
-            className="doc-head-bar order-last flex basis-full items-center gap-0.5 rounded-card border border-border-strong bg-surface p-1 shadow-card md:order-none md:basis-auto"
+        <div
+          role="toolbar"
+          aria-label="This page"
+          data-testid="doc-head-bar"
+          className="doc-head-bar order-last flex basis-full items-center gap-0.5 rounded-card border border-border-strong bg-surface p-1 shadow-card md:order-none md:basis-auto"
+        >
+          <Link
+            to={`/library/${n.id}`}
+            aria-label="Sources"
+            className="flex min-w-11 items-center justify-center gap-1.5 rounded-control px-2 text-ui font-medium text-text transition-colors duration-(--duration-instant) hover:bg-surface-muted xl:px-3"
           >
-            <div
-              role="tablist"
-              aria-label="View"
-              className="inline-flex gap-0.5 rounded-control bg-surface-muted p-0.5 max-sm:p-0"
-            >
-              {[
-                { label: "Page", to: base, on: true, icon: BookOpen },
-                { label: "Canvas", to: `${base}/canvas`, on: false, icon: Layers },
-              ].map((t) => (
-                <Link
-                  key={t.label}
-                  role="tab"
-                  aria-selected={t.on}
-                  to={t.to}
-                  // The same visit in another view: Back leaves the lecture, it does not flip views.
-                  replace
-                  aria-label={t.label}
-                  className={`${segmentItemClass(t.on)} max-sm:px-2.5 xl:min-h-7!`}
-                >
-                  <t.icon size={15} aria-hidden />
-                  {/* On a phone only the current view keeps its word: five actions share this row. */}
-                  <span className={t.on ? undefined : "max-sm:hidden"}>{t.label}</span>
-                </Link>
-              ))}
-            </div>
-            <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-border max-sm:hidden" />
-            <Link
-              to={`/library/${n.id}`}
-              aria-label="Sources"
-              className="flex min-w-11 items-center justify-center gap-1.5 rounded-control px-2 text-ui font-medium text-text transition-colors duration-(--duration-instant) hover:bg-surface-muted xl:px-3"
-            >
-              <Paperclip size={15} aria-hidden />
-              <span className="hidden xl:inline">Sources</span>
-            </Link>
-            <ReferencesButton place={{ nodeId: n.id, name: title, path: n.path }} />
-            <AskButton
-              target={{ type: "document", documentId }}
-              label={title}
-              iconOnly
-              hotkey="app.ask"
-              text="Ask an agent"
-            />
-            <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-border max-sm:hidden" />
-            <Button
-              variant="primary"
-              onClick={() => navigate(`/practice?node=${n.id}`)}
-              aria-label="Practice this"
-              className="doc-head-main ml-auto max-xl:w-11 max-xl:px-0"
-            >
-              <GraduationCap size={16} aria-hidden />
-              <span className="hidden xl:inline">Practice this</span>
-            </Button>
-          </div>
-        </header>
-      ) : null}
+            <Paperclip size={15} aria-hidden />
+            <span className="hidden xl:inline">Sources</span>
+          </Link>
+          <ReferencesButton place={{ nodeId: n.id, name: title, path: n.path }} />
+          <AskButton
+            target={{ type: "document", documentId }}
+            label={title}
+            iconOnly
+            hotkey="app.ask"
+            text="Ask an agent"
+          />
+          <span
+            aria-hidden
+            className="-my-1 mx-0.5 w-px shrink-0 self-stretch bg-border-strong max-sm:hidden"
+          />
+          <Button
+            variant="primary"
+            onClick={() => navigate(`/practice?node=${n.id}`)}
+            aria-label="Practice this"
+            className="doc-head-main ml-auto max-xl:w-11 max-xl:px-0"
+          >
+            <GraduationCap size={16} aria-hidden />
+            <span className="hidden xl:inline">Practice this</span>
+          </Button>
+        </div>
+      </header>
 
       <div className="min-h-0 flex-1">
-        {mode === "canvas" ? (
-          <Suspense fallback={<Skeleton className="m-6 h-64" />}>
-            <CanvasScreen
-              documentId={documentId}
-              nodeId={nodeId}
-              title={title}
-              parentId={n.parentId}
-            />
-          </Suspense>
-        ) : empty ? (
+        {empty ? (
           <div className="mx-auto max-w-xl p-6">
             <EmptyState icon={<Sparkles size={26} />} title="Nothing written here yet">
               An agent such as Claude Code can write this from your slides and notes, with every
@@ -255,7 +217,6 @@ function DocScreen({ mode }: { mode: "page" | "canvas" }) {
   );
 }
 
-export const DocPageRoute = () => <DocScreen mode="page" />;
-export const DocCanvasRoute = () => <DocScreen mode="canvas" />;
+export const DocPageRoute = () => <DocScreen />;
 
 export default DocScreen;

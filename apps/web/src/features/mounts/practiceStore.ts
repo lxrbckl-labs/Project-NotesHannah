@@ -1,6 +1,12 @@
 import { practice } from "@notes/schema";
 import type { AppHttp } from "../../lib/api";
-import type { ExamInput, ExamProgress, ExamSummary } from "../exams/types";
+import type {
+  ExamInProgress,
+  ExamInput,
+  ExamProgress,
+  ExamSetup,
+  ExamSummary,
+} from "../exams/types";
 import {
   type AreaRow,
   type DueByDay,
@@ -520,11 +526,13 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
         if (request.scope.kind === "exam") scope = { kind: "due", examId: request.scope.examId };
         if (request.scope.kind === "nodes") scope = { kind: "due", nodeIds: request.scope.nodeIds };
       }
-      const r = await http.post<{ session: SessionView }>("/practice/sessions", {
-        scope,
-        formats: request.formats,
-        length: request.length,
-      });
+      const r = await http.post<{ session: SessionView }>(
+        "/practice/sessions",
+        // A mix names the types and the length itself.
+        request.mix
+          ? { scope, mix: request.mix }
+          : { scope, formats: request.formats, length: request.length },
+      );
       return sessionState(r.session.id);
     },
 
@@ -700,8 +708,30 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
 
     // ---------------------------------------------------------------------------------- exams
     async listExams() {
-      const list = await http.get<{ items: Array<{ id: string }> }>("/exams", { limit: 50 });
-      return Promise.all(list.items.map(async (e) => toSummary(await examDetail(e.id))));
+      const [list, active] = await Promise.all([
+        http.get<{ items: Array<{ id: string }> }>("/exams", { limit: 50 }),
+        // The practice exams left unfinished, newest first: one per exam is offered to continue.
+        http
+          .get<{ items: SessionView[] }>("/practice/sessions", { status: "active", limit: 50 })
+          .catch(() => ({ items: [] as SessionView[] })),
+      ]);
+      const inProgress = new Map<string, ExamInProgress>();
+      for (const s of active.items) {
+        const examId = s.scope.kind === "exam" ? (s.scope.examId as string) : null;
+        if (!examId || inProgress.has(examId) || s.total === 0) continue;
+        inProgress.set(examId, {
+          sessionId: s.id,
+          total: s.total,
+          answered: s.answered,
+          startedAt: s.startedAt,
+        });
+      }
+      return Promise.all(
+        list.items.map(async (e) => ({
+          ...(await toSummary(await examDetail(e.id))),
+          inProgress: inProgress.get(e.id) ?? null,
+        })),
+      );
     },
     async createExam(input: ExamInput) {
       const courseId = await courseOf(input.nodeIds, input.course);
@@ -726,6 +756,22 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
     },
     async examProgress(id) {
       return progressOf(await examDetail(id));
+    },
+    async examCounts(id) {
+      return countsOf(await listQuestions({ examId: id }));
+    },
+    async listSetups(examId) {
+      const { courseId } = await examDetail(examId);
+      const r = await http.get<{ items: ExamSetup[] }>("/exams/setups", { courseId });
+      return r.items.map((s) => ({ id: s.id, name: s.name, mix: s.mix }));
+    },
+    async saveSetup(examId, name, mix) {
+      const { courseId } = await examDetail(examId);
+      const r = await http.put<{ setup: ExamSetup }>("/exams/setups", { courseId, name, mix });
+      return { id: r.setup.id, name: r.setup.name, mix: r.setup.mix };
+    },
+    async deleteSetup(setupId) {
+      await http.del(`/exams/setups/${setupId}`);
     },
   };
 }

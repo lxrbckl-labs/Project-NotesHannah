@@ -10,7 +10,7 @@ import { MapPin, X } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { Badge, Chip } from "../../components/ui/badge";
 import { Button, IconButton } from "../../components/ui/button";
-import { Modal } from "../../components/ui/dialog";
+import { DialogFooter, Modal } from "../../components/ui/dialog";
 import { Field, TextArea, TextInput } from "../../components/ui/field";
 import { Switch } from "../../components/ui/switch";
 import { useToast } from "../../components/ui/toast";
@@ -123,6 +123,7 @@ function FormBody({ subject, onClose }: { subject: FormSubject; onClose: () => v
   const mutations = useReferenceMutations();
   const toast = useToast();
   const kindLabel = useId();
+  const formId = useId();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const site = webAddressProblem(url.trim()) === null ? resourceForUrl(url.trim()) : undefined;
 
@@ -176,7 +177,7 @@ function FormBody({ subject, onClose }: { subject: FormSubject; onClose: () => v
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4" noValidate>
+    <form id={formId} onSubmit={submit} className="grid gap-4" noValidate>
       <Field
         label="Web address"
         hint="Paste the address of the page. Only http and https addresses."
@@ -283,12 +284,14 @@ function FormBody({ subject, onClose }: { subject: FormSubject; onClose: () => v
           {formError}
         </p>
       ) : null}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-        <Button onClick={onClose}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={busy}>
+      <DialogFooter>
+        <Button data-cancel onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" form={formId} variant="primary" disabled={busy}>
           {editing ? "Save changes" : "Save reference"}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

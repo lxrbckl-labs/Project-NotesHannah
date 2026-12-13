@@ -99,7 +99,7 @@ export interface DocumentsPorts {
   onDocumentsDeleted?: (userId: string, documentIds: readonly string[]) => void;
   /**
    * Told, inside the write's own transaction, after a document's blocks are saved, with the blocks
-   * as they now are. The canvas follows the document through this; documents never import it.
+   * as they now are. Her side notes follow the document through this; documents never import them.
    */
   onBlocksChanged?: (change: {
     userId: string;
