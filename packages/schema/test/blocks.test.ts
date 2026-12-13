@@ -812,3 +812,37 @@ describe("table sizes (her request of 2026-12-12)", () => {
     ).not.toHaveLength(0);
   });
 });
+
+describe("comparison sizes (her request of 2026-12-13)", () => {
+  const base = FULL.comparison_table as { type: string; content: Record<string, unknown> };
+  it("keeps column widths (drug column first) and row heights set by dragging", () => {
+    const content = valid(
+      {
+        ...base,
+        content: { ...base.content, columnWidths: [140, 220, null], rowHeights: [null, 72] },
+      },
+      "user",
+    ).content as { columnWidths?: unknown; rowHeights?: unknown };
+    expect(content.columnWidths).toEqual([140, 220, null]);
+    expect(content.rowHeights).toEqual([null, 72]);
+  });
+  it("leaves them out when not set", () => {
+    const content = valid(base, "user").content as Record<string, unknown>;
+    expect(content.columnWidths).toBeUndefined();
+    expect(content.rowHeights).toBeUndefined();
+  });
+  it("refuses a width or height outside the bounds", () => {
+    expect(
+      problems({
+        ...base,
+        content: { ...base.content, columnWidths: [BLOCK_LIMITS.tableColumnMaxPx + 1] },
+      }),
+    ).not.toHaveLength(0);
+    expect(
+      problems({
+        ...base,
+        content: { ...base.content, rowHeights: [BLOCK_LIMITS.tableRowMinPx - 1] },
+      }),
+    ).not.toHaveLength(0);
+  });
+});

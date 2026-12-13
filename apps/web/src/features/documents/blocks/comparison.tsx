@@ -1,21 +1,36 @@
 import { BLOCK_LIMITS, type BlockOf, type CitedText, type RichText } from "@notes/schema";
+import type { RefObject } from "react";
 import { cn } from "../../../lib/cn";
 import { useActions } from "../context";
+import { addColumnWidth, removeColumnWidth, removeRowHeight } from "../model/tableSize";
 import { CitedEntry } from "./cited";
 import { AddButton, PlainInput, RemoveButton, useBlockEdit } from "./common";
+import { useTableResize } from "./tableResize";
 
 type Comparison = BlockOf<"comparison_table">;
 const empty = (): CitedText => ({ text: [], citations: [], flags: [] });
 
 /**
  * Comparison table (D5): drugs down the side, attributes across. On a phone
- * it scrolls sideways with the drug column pinned.
+ * it scrolls sideways with the drug column pinned. In Edit mode its column and row edges drag to
+ * resize, like a table's (Hannah, 2026-12-13: most of her tables are comparisons).
  */
 export function ComparisonBlock({ block }: { block: Comparison }) {
   const { editing, tools, patch } = useBlockEdit(block);
   const { openConcept } = useActions();
-  const { title, attributes, rows } = block.content;
+  const { title, attributes, rows, columnWidths, rowHeights } = block.content;
   const tone = block.style?.color ?? "blue";
+  // The drug column, then one column per attribute.
+  const columns = attributes.length + 1;
+  const resize = useTableResize({
+    on: editing,
+    columns,
+    rows: rows.length,
+    columnWidths,
+    rowHeights,
+    patch,
+  });
+  const { widths, heights, sized, fitColumns } = resize;
 
   const setCell = (r: number, c: number, text: RichText) =>
     patch(
@@ -37,12 +52,20 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
       { rows: [...rows, { subject: `Drug ${rows.length + 1}`, cells: attributes.map(empty) }] },
       "Add row",
     );
-  const removeRow = (r: number) => patch({ rows: rows.filter((_, i) => i !== r) }, "Remove row");
+  const removeRow = (r: number) =>
+    patch(
+      {
+        rows: rows.filter((_, i) => i !== r),
+        ...(rowHeights ? { rowHeights: removeRowHeight(rowHeights, r) } : {}),
+      },
+      "Remove row",
+    );
   const addAttribute = () =>
     patch(
       {
         attributes: [...attributes, `Attribute ${attributes.length + 1}`],
         rows: rows.map((row) => ({ ...row, cells: [...row.cells, empty()] })),
+        ...(columnWidths ? { columnWidths: addColumnWidth(columnWidths, columns) } : {}),
       },
       "Add attribute",
     );
@@ -51,6 +74,8 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
       {
         attributes: attributes.filter((_, j) => j !== c),
         rows: rows.map((row) => ({ ...row, cells: row.cells.filter((_, j) => j !== c) })),
+        // Column 0 is the drug column: attribute c is column c + 1.
+        ...(columnWidths ? { columnWidths: removeColumnWidth(columnWidths, c + 1) } : {}),
       },
       "Remove attribute",
     );
@@ -72,15 +97,39 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
         </figcaption>
       )}
       <div
-        className="doc-scroll-x rounded-card border border-border bg-surface"
+        ref={resize.scroller as RefObject<HTMLDivElement | null>}
+        className="doc-scroll-x relative rounded-card border border-border bg-surface"
         data-testid="comparison-scroll"
       >
-        <table className="doc-compare w-full min-w-max border-separate border-spacing-0 text-ui leading-snug">
+        <table
+          ref={resize.table}
+          data-sized={sized ? "true" : undefined}
+          style={
+            sized && widths
+              ? { tableLayout: "fixed", width: widths.reduce((sum, w) => sum + w, 0) }
+              : undefined
+          }
+          className={cn(
+            "doc-compare border-separate border-spacing-0 text-ui leading-snug",
+            !sized && "w-full min-w-max",
+          )}
+        >
+          {widths && (
+            <colgroup>
+              {widths.map((w, c) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: columns are positional
+                <col key={c} style={{ width: w }} />
+              ))}
+            </colgroup>
+          )}
           <thead>
             <tr>
               <th
                 scope="col"
-                className="doc-sticky-col doc-compare-head min-w-32 border-b border-tone-border bg-tone-soft px-3.5 py-2.5 text-left text-caption font-semibold uppercase tracking-wide text-tone-text"
+                className={cn(
+                  "doc-sticky-col doc-compare-head border-b border-tone-border bg-tone-soft px-3.5 py-2.5 text-left text-caption font-semibold uppercase tracking-wide text-tone-text",
+                  !sized && "min-w-32",
+                )}
               >
                 <span className="sr-only">Drug</span>
               </th>
@@ -89,7 +138,10 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                   // biome-ignore lint/suspicious/noArrayIndexKey: attributes are positional
                   key={c}
                   scope="col"
-                  className="doc-compare-head min-w-36 max-w-64 border-b border-l border-tone-border border-l-border/60 bg-tone-soft px-3.5 py-2.5 text-left text-caption font-semibold uppercase tracking-wide text-tone-text"
+                  className={cn(
+                    "doc-compare-head border-b border-l border-tone-border border-l-border/60 bg-tone-soft px-3.5 py-2.5 text-left text-caption font-semibold uppercase tracking-wide text-tone-text",
+                    !sized && "min-w-36 max-w-64",
+                  )}
                 >
                   {tools ? (
                     <span className="flex items-center gap-1">
@@ -115,8 +167,13 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
           </thead>
           <tbody>
             {rows.map((row, r) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional
-              <tr key={r} className="group/row">
+              <tr
+                // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional
+                key={r}
+                className="group/row"
+                data-testid="comparison-row"
+                style={heights?.[r] ? { height: heights[r] ?? undefined } : undefined}
+              >
                 <th
                   scope="row"
                   className={cn(
@@ -156,7 +213,8 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                     // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional
                     key={c}
                     className={cn(
-                      "doc-cell max-w-64 border-l border-border/60 px-3.5 py-3 align-top",
+                      "doc-cell border-l border-border/60 px-3.5 py-3 align-top",
+                      !sized && "max-w-64",
                       r > 0 && "border-t border-t-border/60",
                     )}
                   >
@@ -174,6 +232,7 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
             ))}
           </tbody>
         </table>
+        {resize.handles}
       </div>
       {tools && (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -186,6 +245,16 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
             <AddButton onClick={addAttribute} testId="add-attribute">
               Attribute
             </AddButton>
+          )}
+          {columnWidths && (
+            <button
+              type="button"
+              data-testid="fit-columns"
+              onClick={fitColumns}
+              className="inline-flex min-h-9 items-center rounded-control px-3 text-label font-medium text-text-muted hover:bg-surface-muted hover:text-text pointer-coarse:min-h-11"
+            >
+              Fit columns to text
+            </button>
           )}
         </div>
       )}

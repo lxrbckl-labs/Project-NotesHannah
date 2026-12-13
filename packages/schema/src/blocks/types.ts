@@ -238,6 +238,19 @@ export const ComparisonTableContent = z
       )
       .min(2, { error: "A comparison needs at least two rows." })
       .max(L.comparisonRows, { error: `At most ${L.comparisonRows} rows; split the comparison.` }),
+    /**
+     * Column widths in CSS pixels, set by dragging a column's edge, as on a table: the drug column
+     * first, then one per attribute. Absent: the columns size to their text.
+     */
+    columnWidths: z
+      .array(z.number().int().min(L.tableColumnMinPx).max(L.tableColumnMaxPx).nullable())
+      .max(L.comparisonColumns + 1)
+      .optional(),
+    /** Row heights in CSS pixels, one per row (not the attribute row); null: as tall as its text. */
+    rowHeights: z
+      .array(z.number().int().min(L.tableRowMinPx).max(L.tableRowMaxPx).nullable())
+      .max(L.comparisonRows)
+      .optional(),
   })
   .superRefine((table, ctx) => {
     table.rows.forEach((row, index) => {

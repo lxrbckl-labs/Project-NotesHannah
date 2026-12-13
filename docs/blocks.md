@@ -84,7 +84,7 @@ The examples are the registry's own minimal examples; `EXAMPLE_CITATION` is
 | `image` | An uploaded page or a region of one | `source { fileId, pageId?, region? }`, `alt` (required), `caption` | no |
 | `callout` | Boxed note | `kind` info, tip, warning, important, definition, exam_tip; `title`; `text` (5,000) | yes |
 | `drug_card` | One drug | `name`, `concept`, `brandNames` (10), `drugClass`, `mechanism`, and lists of up to 20: `indications`, `adverseEffects`, `contraindications`, `interactions`, `monitoring`, `counselling`, `dosingNotes` | yes |
-| `comparison_table` | Drugs or concepts compared | `title`, `attributes` 1–10, `rows` 2–20 of `{ subject, concept?, cells }` with one cell per attribute | yes |
+| `comparison_table` | Drugs or concepts compared | `title`, `attributes` 1–10, `rows` 2–20 of `{ subject, concept?, cells }` with one cell per attribute, optional `columnWidths` (px, 48–1,200 or null; the drug column first, then one per attribute) and `rowHeights` (px, 24–800 or null, one per row), set when she drags an edge; leave them out unless asked | yes |
 | `mnemonic` | Memory device | `device`, `topic`, `parts` 1–26 of `{ key, meaning }`, `note` | yes |
 | `labelled_image` | Image with tappable hotspots | `image` (as image source), `alt`, `hotspots` 1–30 of `{ x, y, label, detail?, concept? }` | yes |
 | `mind_map` | Tree of short labels | `root` node `{ label, concept?, color?, children? }`; at most 4 levels below the root, 12 children per node, 100 nodes | yes |

@@ -165,6 +165,89 @@ test.describe("computer", () => {
   });
 });
 
+/**
+ * Hannah's request of 2026-12-13: "i am still not able to resize the rows and columns in tables".
+ * Most of her tables are comparisons, which had no edges to drag; and the edges showed only once a
+ * table had been clicked. Now every table in Edit mode shows them, comparisons included.
+ */
+test.describe("computer: comparisons and finding the edges", () => {
+  test.beforeEach(({ browserName: _b }, info) => {
+    test.skip(info.project.name !== "computer", "mouse gestures");
+  });
+
+  const comparison = (page: Page) =>
+    page.locator('[data-testid="block"][data-type="comparison_table"]').first();
+
+  test("a table in Edit mode shows its edges before it is clicked", async ({ page }) => {
+    await open(page);
+    const t = table(page);
+    await t.scrollIntoViewIfNeeded();
+    await expect(t.getByTestId("column-resize").first()).toBeAttached();
+    await expect(t.getByTestId("row-resize").first()).toBeAttached();
+    // Read mode has none.
+    await page.getByRole("button", { name: "Read", exact: true }).click();
+    await expect(t.getByTestId("column-resize")).toHaveCount(0);
+  });
+
+  test("a comparison's column and row edges drag to resize, and the sizes are saved", async ({
+    page,
+  }) => {
+    await open(page);
+    const t = comparison(page);
+    await t.scrollIntoViewIfNeeded();
+    const attributes = (await saved(page, "comparison_table")).attributes as string[];
+    const handles = t.getByTestId("column-resize");
+    // The drug column, then one per attribute; shown without clicking the comparison first.
+    await expect(handles).toHaveCount(attributes.length + 1);
+
+    const firstAttribute = t.getByTestId("comparison-row").first().locator("td").first();
+    const before = (await steadyBox(firstAttribute)).width;
+    const edge = await steadyBox(handles.nth(1));
+    await page.mouse.move(edge.x + edge.width / 2, edge.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(edge.x + edge.width / 2 + 40, edge.y + 20, { steps: 5 });
+    await page.mouse.move(edge.x + edge.width / 2 + 80, edge.y + 20, { steps: 5 });
+    await page.mouse.up();
+    await expect
+      .poll(
+        async () =>
+          ((await saved(page, "comparison_table")).columnWidths as number[] | undefined)?.[1],
+      )
+      .toBeGreaterThan(before + 60);
+    await expect
+      .poll(async () => (await firstAttribute.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(before + 60);
+
+    const row = t.getByTestId("comparison-row").first();
+    const rowBefore = (await steadyBox(row)).height;
+    const rowEdge = await steadyBox(t.getByTestId("row-resize").first());
+    await page.mouse.move(rowEdge.x + 30, rowEdge.y + rowEdge.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(rowEdge.x + 30, rowEdge.y + rowEdge.height / 2 + 50, { steps: 6 });
+    await page.mouse.up();
+    await expect
+      .poll(
+        async () =>
+          (
+            (await saved(page, "comparison_table")).rowHeights as (number | null)[] | undefined
+          )?.[0],
+      )
+      .toBeGreaterThan(rowBefore + 30);
+
+    // Read mode keeps the sizes; "Fit columns to text" in Edit lets them size to their text again.
+    await page.getByRole("button", { name: "Read", exact: true }).click();
+    await expect
+      .poll(async () => (await firstAttribute.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(before + 60);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await t.getByTestId("comparison-row").first().locator("th").first().click();
+    await t.getByTestId("fit-columns").click();
+    await expect
+      .poll(async () => (await saved(page, "comparison_table")).columnWidths)
+      .toBeUndefined();
+  });
+});
+
 test.describe("tablet", () => {
   test.beforeEach(({ browserName: _b }, info) => {
     test.skip(info.project.name !== "tablet", "touch");

@@ -39,6 +39,15 @@ resize by dragging column and row edges (D2), and a press in a cell's padding ty
 `e2e/highlight-and-tables.spec.ts` (the drag and the table tap fail on the old code), `tableSize.test.ts`,
 schema tests for `columnWidths` and `rowHeights`.
 
+Published 2026-12-13: 1.0.19, after Hannah said she still could not resize rows and columns. 1.0.18 gave the
+edges only to plain `table` blocks, and only once a table had been clicked in Edit mode; most of her tables
+are comparison tables (about 2,070 against 1,150 plain ones, none of which had ever been resized). Now the
+edges are shared (`blocks/tableResize.tsx`), comparisons have them and save `columnWidths` and `rowHeights`
+like a table (schema, blocks.md), and every table shows them whenever the document is in Edit mode. A press
+on an edge that does not drag is handed to what is under it. Tests: two new cases in
+`e2e/highlight-and-tables.spec.ts` (comparison drag and save; edges without clicking), schema tests for
+comparison sizes; the old padding-click test caught and now guards the pass-through.
+
 Since 2026-12-04 the Mac mini checks for her requests every 15 minutes (LaunchAgent
 `com.lxrbckl.notes-hannah-requests`, files in `skill/`, deploy.md "The requests routine"). On Alex's
 standing word it does what she asks, app changes and publishes included, and records each run in

@@ -479,6 +479,20 @@ img.ProseMirror-separator {
 .doc-table[data-sized="true"] .doc-cell-text {
   max-width: none;
 }
+/* A comparison whose columns she sized (blocks/comparison.tsx): the same, over the View button's
+   densities, which otherwise stretch it to the page and set each column's narrowest. */
+.doc-compare[data-sized="true"],
+:is([data-doc-tables="compact"], [data-doc-tables="dense"]) .doc-compare[data-sized="true"] {
+  min-width: 0;
+}
+.doc-compare[data-sized="true"] :is(.doc-cell, .doc-compare-head),
+:is([data-doc-tables="compact"], [data-doc-tables="dense"])
+  .doc-compare[data-sized="true"]
+  .doc-compare-head.doc-sticky-col {
+  min-width: 0;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
 
 /* The edges to drag in a table being edited: a wide invisible strip on each column's right edge
    and each row's bottom edge, with a thin accent line when pointed at, focused or dragged. */
