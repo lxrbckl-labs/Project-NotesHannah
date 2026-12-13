@@ -1,10 +1,17 @@
 import { X } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button, IconButton } from "../../components/ui/button";
-import { Field, TextInput } from "../../components/ui/field";
+import { Field, inputClass, TextInput } from "../../components/ui/field";
 import { Notice } from "../../components/ui/notice";
 import { Sheet } from "../../components/ui/sheet";
-import type { CoverageNode, ExamInput, ExamSummary, PickedNode, PickNodes } from "./types";
+import type {
+  CourseOption,
+  CoverageNode,
+  ExamInput,
+  ExamSummary,
+  PickedNode,
+  PickNodes,
+} from "./types";
 
 /** Create or edit an exam: course, title, date and which lectures/folders it covers. */
 export function ExamForm(props: ExamFormProps) {
@@ -18,13 +25,48 @@ interface ExamFormProps {
   /** The exam being edited; omitted when creating. */
   exam?: ExamSummary | undefined;
   courses: string[];
+  /** Her library's courses by term. When given, a new exam's course is chosen from them. */
+  loadCourses?: (() => Promise<CourseOption[]>) | undefined;
   pickNodes: PickNodes;
   onSave: (input: ExamInput) => Promise<void>;
 }
 
-function ExamFormSheet({ onOpenChange, exam, courses, pickNodes, onSave }: ExamFormProps) {
+function ExamFormSheet({
+  onOpenChange,
+  exam,
+  courses,
+  loadCourses,
+  pickNodes,
+  onSave,
+}: ExamFormProps) {
   const uid = useId();
   const [course, setCourse] = useState(exam?.course ?? courses[0] ?? "");
+  // A new exam picks its term and course from the library; an exam being edited keeps its course.
+  const [options, setOptions] = useState<CourseOption[]>([]);
+  const [courseId, setCourseId] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the sheet opens
+  useEffect(() => {
+    if (exam || !loadCourses) return;
+    let live = true;
+    loadCourses().then(
+      (list) => {
+        if (!live) return;
+        setOptions(list);
+        // Start on the course she last added an exam to, when it is still there.
+        const first = list.find((o) => o.name === courses[0]) ?? list[0];
+        if (first) {
+          setCourseId(first.id);
+          setCourse(first.name);
+        }
+      },
+      () => undefined, // the typed field stays
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const choosing = !exam && options.length > 0;
+  const terms = [...new Set(options.map((o) => o.term))];
   const [title, setTitle] = useState(exam?.title ?? "");
   const [date, setDate] = useState(exam?.date ?? "");
   const [coverage, setCoverage] = useState<PickedNode[]>((exam?.coverage ?? []).map(toPicked));
@@ -56,6 +98,7 @@ function ExamFormSheet({ onOpenChange, exam, courses, pickNodes, onSave }: ExamF
     try {
       await onSave({
         course: course.trim(),
+        ...(choosing && courseId ? { courseId } : {}),
         title: title.trim(),
         date,
         nodeIds: coverage.map((c) => c.id),
@@ -101,23 +144,50 @@ function ExamFormSheet({ onOpenChange, exam, courses, pickNodes, onSave }: ExamF
         }}
       >
         <Field label="Course" error={err(problems.course)}>
-          {(p) => (
-            <>
-              <TextInput
+          {(p) =>
+            choosing ? (
+              // Her terms, each with its courses.
+              <select
                 {...p}
-                list={`${uid}-courses`}
-                value={course}
-                onChange={(e) => setCourse(e.target.value)}
-                autoComplete="off"
-                data-testid="exam-course"
-              />
-              <datalist id={`${uid}-courses`}>
-                {courses.map((c) => (
-                  <option key={c} value={c} />
+                value={courseId}
+                data-testid="exam-course-select"
+                className={inputClass}
+                onChange={(e) => {
+                  setCourseId(e.target.value);
+                  setCourse(options.find((o) => o.id === e.target.value)?.name ?? "");
+                }}
+              >
+                {terms.map((term) => (
+                  <optgroup key={term} label={term}>
+                    {options
+                      .filter((o) => o.term === term)
+                      .map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                  </optgroup>
                 ))}
-              </datalist>
-            </>
-          )}
+              </select>
+            ) : (
+              <>
+                <TextInput
+                  {...p}
+                  disabled={Boolean(exam) && Boolean(loadCourses)}
+                  list={`${uid}-courses`}
+                  value={course}
+                  onChange={(e) => setCourse(e.target.value)}
+                  autoComplete="off"
+                  data-testid="exam-course"
+                />
+                <datalist id={`${uid}-courses`}>
+                  {courses.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </>
+            )
+          }
         </Field>
         <Field label="Title" error={err(problems.title)}>
           {(p) => (

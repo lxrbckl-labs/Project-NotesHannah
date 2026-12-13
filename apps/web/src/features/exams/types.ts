@@ -6,6 +6,8 @@ export interface ExamInput {
   /** The course the exam belongs to, e.g. "Cardiovascular Pharmacology". Exams are grouped by it. */
   course: string;
   title: string;
+  /** The course chosen from the library, when the store can list them (see `listCourses`). */
+  courseId?: string;
   /** Local calendar date, YYYY-MM-DD. */
   date: string;
   /** The lectures and folders the exam covers. A folder covers everything inside it. */
@@ -84,7 +86,19 @@ export type PickNodes = (options: {
   allowNone?: boolean;
 }) => Promise<PickedNode[] | null>;
 
+/** A course of her library, with the term it is in, for the form's chooser. */
+export interface CourseOption {
+  id: string;
+  name: string;
+  term: string;
+}
+
 export interface ExamsApi {
+  /**
+   * The courses of her library by term, for choosing where a new exam belongs. A store without it
+   * leaves the form with a typed course name.
+   */
+  listCourses?(): Promise<CourseOption[]>;
   listExams(): Promise<ExamSummary[]>;
   createExam(input: ExamInput): Promise<ExamSummary>;
   updateExam(id: string, patch: Partial<ExamInput>): Promise<ExamSummary>;

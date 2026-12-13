@@ -5,6 +5,7 @@ import { Card, CardTitle } from "../../components/ui/card";
 import { ConfirmDialog } from "../../components/ui/dialog";
 import { Notice } from "../../components/ui/notice";
 import { PageHeader } from "../../components/ui/page-header";
+import { ProgressBar } from "../../components/ui/progress";
 import { Spinner } from "../../components/ui/states";
 import { cn } from "../../lib/cn";
 import { type QuestionMix, type QuestionType, TYPE_LABELS } from "../practice/types";
@@ -24,12 +25,15 @@ export function ExamSetup({
   exam,
   onBack,
   onStart,
+  onContinue,
 }: {
   api: ExamsApi;
   exam: ExamSummary;
   onBack: () => void;
   /** Start a practice exam with this mix (replacing the one in progress, if there is one). */
   onStart: (mix: QuestionMix) => Promise<void> | void;
+  /** Go back into the practice exam she left unfinished, instead of starting a new one. */
+  onContinue?: (sessionId: string) => void;
 }) {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [saved, setSaved] = useState<SavedSetup[]>([]);
@@ -40,6 +44,7 @@ export function ExamSetup({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<SavedSetup | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -109,7 +114,19 @@ export function ExamSetup({
 
   return (
     <div className="space-y-6" data-testid="exam-setup">
-      <BackButton onBack={onBack} />
+      {/* One row at the top: back on the left, start on the right. */}
+      <div className="flex items-center justify-between gap-3">
+        <BackButton onBack={onBack} />
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={busy || sum === 0}
+          onClick={() => void run(async () => void (await onStart(mix)), "Could not start.")}
+          data-testid="start-exam"
+        >
+          <Play size={16} aria-hidden /> Start ({sum})
+        </Button>
+      </div>
       <PageHeader
         eyebrow={exam.course}
         title={exam.title}
@@ -117,11 +134,30 @@ export function ExamSetup({
       />
       {problem && <Notice tone="danger">{problem}</Notice>}
       {exam.inProgress && (
-        <div data-testid="setup-replaces">
-          <Notice tone="warning">
-            This replaces your exam in progress ({exam.inProgress.answered} of{" "}
-            {exam.inProgress.total} answered).
-          </Notice>
+        // The one left unfinished: a link back into it, with how far along it is. Starting a new
+        // one below replaces it.
+        <div className="space-y-1.5" data-testid="setup-replaces">
+          <p className="text-ui text-text-muted">
+            {onContinue ? (
+              <button
+                type="button"
+                data-testid="setup-continue"
+                onClick={() => setLeaving(true)}
+                className="font-medium text-accent underline underline-offset-2 hover:brightness-110"
+              >
+                Continue your exam in progress
+              </button>
+            ) : (
+              "An exam is in progress"
+            )}{" "}
+            · {exam.inProgress.answered} of {exam.inProgress.total} answered
+          </p>
+          <ProgressBar
+            size="sm"
+            value={exam.inProgress.answered}
+            max={Math.max(1, exam.inProgress.total)}
+            label={`${exam.inProgress.answered} of ${exam.inProgress.total} answered`}
+          />
         </div>
       )}
 
@@ -286,18 +322,19 @@ export function ExamSetup({
         )}
       </Card>
 
-      {/* On its own under the card: the one thing the page is for. */}
-      <div className="flex justify-end">
-        <Button
-          variant="primary"
-          disabled={busy || sum === 0}
-          onClick={() => void run(async () => void (await onStart(mix)), "Could not start.")}
-          data-testid="start-exam"
-        >
-          <Play size={16} aria-hidden /> Start ({sum})
-        </Button>
-      </div>
-
+      {/* Leaving for the exam in progress: asked first, since this page's counts are not kept. */}
+      <ConfirmDialog
+        open={leaving}
+        onOpenChange={setLeaving}
+        title="Leave this page?"
+        description={`You will go back into the exam in progress (${exam.inProgress?.answered ?? 0} of ${exam.inProgress?.total ?? 0} answered). The counts set here are not kept.`}
+        confirmLabel="Continue"
+        cancelLabel="Cancel"
+        onConfirm={() => {
+          setLeaving(false);
+          if (exam.inProgress) onContinue?.(exam.inProgress.sessionId);
+        }}
+      />
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(o) => !o && setRemoving(null)}
@@ -323,7 +360,7 @@ export function ExamSetup({
 
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
-    <Button variant="ghost" size="sm" onClick={onBack} data-testid="setup-back" className="mb-2">
+    <Button variant="ghost" size="sm" onClick={onBack} data-testid="setup-back">
       <ArrowLeft size={16} aria-hidden /> Exams
     </Button>
   );

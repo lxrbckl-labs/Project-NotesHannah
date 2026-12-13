@@ -733,8 +733,22 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
         })),
       );
     },
+    async listCourses() {
+      type Listed = { items: Array<{ id: string; kind: string; name: string }> };
+      const terms = (await http.get<Listed>("/nodes", { limit: 200 })).items.filter(
+        (n) => n.kind === "term",
+      );
+      const perTerm = await Promise.all(
+        terms.map(async (t) =>
+          (await http.get<Listed>("/nodes", { parentId: t.id, limit: 200 })).items
+            .filter((n) => n.kind === "course")
+            .map((c) => ({ id: c.id, name: c.name, term: t.name })),
+        ),
+      );
+      return perTerm.flat();
+    },
     async createExam(input: ExamInput) {
-      const courseId = await courseOf(input.nodeIds, input.course);
+      const courseId = input.courseId ?? (await courseOf(input.nodeIds, input.course));
       const r = await http.post<{ exam: ExamDetail }>("/exams", {
         courseId,
         title: input.title,

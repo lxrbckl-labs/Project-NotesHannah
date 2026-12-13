@@ -155,6 +155,9 @@ export function ExamPlanner({
   if (!exams) return <Spinner label="Loading exams" />;
 
   const courses = [...new Set(exams.map((e) => e.course))];
+  const loadCourses = api.listCourses
+    ? () => api.listCourses?.() ?? Promise.resolve([])
+    : undefined;
   const starred = (e: ExamSummary) => examStars.stars.has(e.id);
   // Starred exams lead their course, and a course with a starred exam leads the page.
   const shown = starredFirst(
@@ -391,6 +394,7 @@ export function ExamPlanner({
         onOpenChange={(o) => !o && setEditing(null)}
         exam={editing && editing !== "new" ? editing : undefined}
         courses={courses}
+        loadCourses={loadCourses}
         pickNodes={pickNodes}
         onSave={save}
       />

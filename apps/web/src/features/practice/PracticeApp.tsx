@@ -160,6 +160,7 @@ export function PracticeApp({
           api={store}
           exam={exam}
           onBack={() => setMode({ kind: "browse" })}
+          onContinue={play}
           onStart={async (mix) => {
             const s = await store.startSession({
               scope: { kind: "exam", examId: exam.id },

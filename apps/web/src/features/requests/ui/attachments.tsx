@@ -1,5 +1,5 @@
 import { REQUEST_LIMITS, type RequestAttachment } from "@notes/schema";
-import { CircleAlert, CircleCheck, FileImage, Paperclip, RotateCw, X } from "lucide-react";
+import { CircleAlert, CircleCheck, FileImage, Paperclip, RotateCw, Upload, X } from "lucide-react";
 import { type DragEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Chip } from "../../../components/ui/badge";
 import { Button, IconButton } from "../../../components/ui/button";
@@ -107,10 +107,20 @@ export function AttachFiles({
         }}
       />
       {items.length === 0 ? (
-        <p className="rounded-control border border-dashed border-border-strong px-3 py-2.5 text-ui text-text-muted">
-          Slides, PDFs, Word files or photos for the agent to work from. Drop them here or attach
-          them, up to {REQUEST_LIMITS.attachments}.
-        </p>
+        // The whole dashed box is a button too: pressing it opens the same file chooser as
+        // "Attach files", so dropping is never the only way in.
+        <button
+          type="button"
+          data-testid="attach-zone"
+          onClick={() => input.current?.click()}
+          className="flex items-center gap-2.5 rounded-control border border-dashed border-border-strong px-3 py-2.5 text-left text-ui text-text-muted hover:border-accent hover:bg-surface-muted hover:text-text"
+        >
+          <Upload size={18} aria-hidden className="shrink-0" />
+          <span>
+            <span className="font-medium text-text">Choose files from your computer</span>, or drop
+            them here. Slides, PDFs, Word files or photos, up to {REQUEST_LIMITS.attachments}.
+          </span>
+        </button>
       ) : (
         <ul aria-labelledby={`${id}-label`} className="grid gap-2">
           {items.map((item) => (
