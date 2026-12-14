@@ -5,7 +5,9 @@ import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
 import { EmptyState, ErrorState, Skeleton } from "../../components/ui/states";
+import { useToast } from "../../components/ui/toast";
 import { appHttp, isApiError } from "../../lib/api";
+import { AddToSet, type CardSet } from "../cards";
 import { DocumentView } from "../documents";
 import { useHotkey } from "../hotkeys";
 import { useNode } from "../library/queries";
@@ -33,6 +35,13 @@ function DocScreen() {
   const stores = useStores();
   const navigate = useNavigate();
   const ask = useAsk();
+  const toast = useToast();
+  // The card dialog she opened from a block, with the words it starts from.
+  const [card, setCard] = useState<{ back: string } | null>(null);
+  // The course this page is inside: the node's ancestors run term, course, section, so the second.
+  const courseCandidate = useNode(node.data?.ancestors[1]);
+  const courseId = courseCandidate.data?.kind === "course" ? courseCandidate.data.id : null;
+  const cardSets = stores.practice.cardSets;
   // `?write=1` comes from "New document": she just made it to write in it.
   const [writing, setWriting] = useState(search.get("write") === "1");
 
@@ -207,12 +216,28 @@ function DocScreen() {
                 kind,
               })
             }
+            {...(cardSets
+              ? { onMakeCard: ({ text }: { text: string }) => setCard({ back: text }) }
+              : {})}
             onOpenQuestion={(id) => navigate(`/question/${id}`)}
             onOpenConcept={(id) => navigate(`/concepts/${id}`)}
             className="h-full"
           />
         )}
       </div>
+      {card && cardSets && (
+        <AddToSet
+          api={cardSets}
+          cards={[{ front: "", back: card.back }]}
+          courseId={courseId}
+          nodeId={nodeId}
+          onClose={() => setCard(null)}
+          onAdded={(set: CardSet) => {
+            setCard(null);
+            toast.success(`Added to "${set.name}"`);
+          }}
+        />
+      )}
     </div>
   );
 }

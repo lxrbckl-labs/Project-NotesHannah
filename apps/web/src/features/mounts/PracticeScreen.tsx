@@ -83,6 +83,17 @@ function PracticeScreen({ route }: { route: "practice" | "exams" | "session" }) 
         onAskQuestion={(questionId) =>
           ask({ target: { type: "question", questionId }, label: "this question" })
         }
+        onGenerateCards={(set) =>
+          ask({
+            target:
+              set.nodeId || set.courseId
+                ? { type: "node", nodeId: (set.nodeId ?? set.courseId) as string }
+                : { type: "library" },
+            label: `the set "${set.name}"`,
+            kind: "other",
+            message: `Write flashcards for my set "${set.name}"${set.course ? ` (${set.course})` : ""} from the documents I chose below. One fact per card: a short term on the front, its answer on the back.\n\nAdd them to the set with POST /api/card-sets/${set.id}/cards, each with its sources, so they arrive as drafts for me to keep or discard.`,
+          })
+        }
         initialSessionId={sessionId}
         autoStart={autoStart}
       />

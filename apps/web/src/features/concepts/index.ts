@@ -14,6 +14,8 @@ export {
   type MockConceptsStore,
 } from "./store/mock";
 export type {
+  ConceptCardsInput,
+  ConceptsExtras,
   ConceptsMountContext,
   ConceptsNavigation,
   ConceptsStore,

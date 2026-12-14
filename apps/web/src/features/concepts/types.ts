@@ -97,5 +97,17 @@ export interface ConceptsNavigation {
   onOpenPath?: (path: string) => void;
 }
 
+/** Flashcards made from a concept's page, on their way to the shell's "add to a set" dialog. */
+export interface ConceptCardsInput {
+  name: string;
+  cards: { front: string; back: string }[];
+}
+
+/** Capabilities the shell may lend the concept page. Without them the buttons are not offered. */
+export interface ConceptsExtras {
+  onMakeCards?: (input: ConceptCardsInput) => void;
+}
+
 export type ConceptsViewProps = { store: ConceptsStore } & ConceptsMountContext &
-  ConceptsNavigation;
+  ConceptsNavigation &
+  ConceptsExtras;

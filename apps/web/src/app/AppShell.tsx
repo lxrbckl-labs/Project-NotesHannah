@@ -3,6 +3,8 @@ import {
   BookOpen,
   Bot,
   CalendarDays,
+  ChevronDown,
+  ChevronRight,
   GraduationCap,
   Inbox,
   LifeBuoy,
@@ -237,6 +239,8 @@ function Shell() {
                 variant="bare"
                 tooltip="bottom"
                 hotkey="app.sidebar"
+                pressed={showSidebar}
+                className={LIT}
                 onClick={() => setSidebarOpen((open) => !open)}
               >
                 {showSidebar ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
@@ -303,6 +307,8 @@ function Shell() {
                     variant="bare"
                     tooltip="bottom"
                     hotkey="app.details"
+                    pressed={panelOpen}
+                    className={LIT}
                     onClick={() => setPanelOpen((open) => !open)}
                   >
                     {panelOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
@@ -380,6 +386,10 @@ function Shell() {
     </div>
   );
 }
+
+/** A side-panel toggle while its panel is open: the soft accent used for chosen things, not IconButton's filled one. */
+const LIT =
+  "aria-pressed:bg-accent-soft! aria-pressed:text-accent! aria-pressed:hover:bg-accent-soft!";
 
 /** A thin line between the groups of the header bar. */
 function BarLine() {
@@ -499,6 +509,38 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? "bg-accent-soft text-accent" : "text-text hover:bg-surface-muted",
   );
 
+const MENU_KEY = "notes-sidebar-menu-collapsed";
+const TERMS_KEY = "notes-sidebar-terms-collapsed";
+
+/** A sidebar section's header, in the look of "Terms and courses": a button that opens and closes its body. */
+function SectionToggle({
+  testId,
+  open,
+  controls,
+  onToggle,
+  children,
+}: {
+  testId: string;
+  open: boolean;
+  controls: string;
+  onToggle: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      className="flex items-center gap-1 justify-self-start rounded-inline px-3 pt-1 pb-1.5 font-sans text-caption font-semibold uppercase tracking-wide text-text-muted hover:text-text"
+    >
+      {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+      {children}
+    </button>
+  );
+}
+
 function Sidebar() {
   const me = useMe();
   const signOut = useSignOut();
@@ -507,6 +549,10 @@ function Sidebar() {
   const newTermKeys = useHotkeyAria("library.newTerm");
   const terms = useRef<HTMLElement>(null);
   const split = useSidebarSplit(terms);
+  const [menuCollapsed, setMenuCollapsed] = useState(() => readFlag(MENU_KEY, false));
+  const [termsCollapsed, setTermsCollapsed] = useState(() => readFlag(TERMS_KEY, false));
+  // Her dragged height only holds while both parts are open: a closed part leaves its room to the other.
+  const sized = split.height !== null && !menuCollapsed && !termsCollapsed;
   return (
     <aside
       data-testid="sidebar"
@@ -518,57 +564,71 @@ function Sidebar() {
       <nav
         aria-label="Main"
         // Once she has sized the section below, these links take what is left and scroll if they must.
-        className={cn(
-          "grid content-start gap-0.5 p-2",
-          split.height !== null && "min-h-0 flex-1 overflow-y-auto",
-        )}
+        className={cn("grid content-start gap-0.5 p-2", sized && "min-h-0 flex-1 overflow-y-auto")}
       >
-        <NavItem to="/library" end icon={<BookOpen size={18} aria-hidden />} hotkey="go.library">
-          Library
-        </NavItem>
-        <NavItem
-          to="/practice"
-          icon={<GraduationCap size={18} aria-hidden />}
-          hotkey="go.practice"
-          extra={<NavBadge count={badges.practice} label="cards due" />}
+        <SectionToggle
+          testId="sidebar-menu-toggle"
+          open={!menuCollapsed}
+          controls="sidebar-menu-body"
+          onToggle={() => {
+            writeFlag(MENU_KEY, !menuCollapsed);
+            setMenuCollapsed(!menuCollapsed);
+          }}
         >
-          Practice
-        </NavItem>
-        <NavItem to="/calendar" icon={<CalendarDays size={18} aria-hidden />} hotkey="go.calendar">
-          Calendar
-        </NavItem>
-        <NavItem
-          to="/inbox"
-          icon={<Inbox size={18} aria-hidden />}
-          hotkey="go.inbox"
-          extra={<NavBadge count={badges.inbox} label="files in the inbox" />}
-        >
-          Inbox
-        </NavItem>
-        <NavItem to="/concepts" icon={<Lightbulb size={18} aria-hidden />} hotkey="go.concepts">
-          Concepts
-        </NavItem>
-        <NavItem
-          to="/references"
-          icon={<BookMarked size={18} aria-hidden />}
-          hotkey="go.references"
-        >
-          References
-        </NavItem>
-        <NavItem
-          to="/requests"
-          icon={<MessageCirclePlus size={18} aria-hidden />}
-          hotkey="go.requests"
-          extra={<NavBadge count={badges.requests} label="open requests" />}
-        >
-          Requests
-        </NavItem>
-        <NavItem to="/activity" icon={<Bot size={18} aria-hidden />} hotkey="go.activity">
-          Activity
-        </NavItem>
-        <NavItem to="/trash" icon={<Trash2 size={18} aria-hidden />} hotkey="go.trash">
-          Trash
-        </NavItem>
+          Menu
+        </SectionToggle>
+        <div id="sidebar-menu-body" hidden={menuCollapsed} className="grid content-start gap-0.5">
+          <NavItem to="/library" end icon={<BookOpen size={18} aria-hidden />} hotkey="go.library">
+            Library
+          </NavItem>
+          <NavItem
+            to="/practice"
+            icon={<GraduationCap size={18} aria-hidden />}
+            hotkey="go.practice"
+            extra={<NavBadge count={badges.practice} label="cards due" />}
+          >
+            Practice
+          </NavItem>
+          <NavItem
+            to="/calendar"
+            icon={<CalendarDays size={18} aria-hidden />}
+            hotkey="go.calendar"
+          >
+            Calendar
+          </NavItem>
+          <NavItem
+            to="/inbox"
+            icon={<Inbox size={18} aria-hidden />}
+            hotkey="go.inbox"
+            extra={<NavBadge count={badges.inbox} label="files in the inbox" />}
+          >
+            Inbox
+          </NavItem>
+          <NavItem to="/concepts" icon={<Lightbulb size={18} aria-hidden />} hotkey="go.concepts">
+            Concepts
+          </NavItem>
+          <NavItem
+            to="/references"
+            icon={<BookMarked size={18} aria-hidden />}
+            hotkey="go.references"
+          >
+            References
+          </NavItem>
+          <NavItem
+            to="/requests"
+            icon={<MessageCirclePlus size={18} aria-hidden />}
+            hotkey="go.requests"
+            extra={<NavBadge count={badges.requests} label="open requests" />}
+          >
+            Requests
+          </NavItem>
+          <NavItem to="/activity" icon={<Bot size={18} aria-hidden />} hotkey="go.activity">
+            Activity
+          </NavItem>
+          <NavItem to="/trash" icon={<Trash2 size={18} aria-hidden />} hotkey="go.trash">
+            Trash
+          </NavItem>
+        </div>
       </nav>
 
       {/* Terms and courses is a part of its own, with a top edge to drag: taller for a long term,
@@ -577,14 +637,16 @@ function Sidebar() {
         ref={terms}
         aria-label="Terms and courses"
         data-testid="terms-section"
-        style={split.height !== null ? { height: split.height } : undefined}
+        style={sized ? { height: split.height ?? undefined } : undefined}
         className={cn(
-          "flex min-h-32 flex-col border-t border-border",
-          split.height !== null ? "shrink-0" : "flex-1",
+          "flex flex-col border-t border-border",
+          termsCollapsed ? "shrink-0" : "min-h-32",
+          !termsCollapsed && (sized ? "shrink-0" : "flex-1"),
         )}
       >
         {/* biome-ignore lint/a11y/useSemanticElements: a draggable splitter, not a rule */}
         <div
+          hidden={termsCollapsed || menuCollapsed}
           role="separator"
           aria-orientation="horizontal"
           aria-label="Resize Terms and courses"
@@ -597,8 +659,25 @@ function Sidebar() {
           className="-mt-1 h-2 shrink-0 cursor-row-resize touch-none transition-colors duration-(--duration-instant) hover:bg-accent/40 focus-visible:bg-accent/60 focus-visible:outline-none"
         />
         <div className="flex shrink-0 items-center justify-between px-5 pt-2 pb-1.5">
-          <h2 className="font-sans text-caption font-semibold uppercase tracking-wide text-text-muted">
-            Terms and courses
+          <h2 className="min-w-0 font-sans text-caption font-semibold uppercase tracking-wide text-text-muted">
+            <button
+              type="button"
+              data-testid="sidebar-terms-toggle"
+              aria-expanded={!termsCollapsed}
+              aria-controls="sidebar-terms-body"
+              onClick={() => {
+                writeFlag(TERMS_KEY, !termsCollapsed);
+                setTermsCollapsed(!termsCollapsed);
+              }}
+              className="flex items-center gap-1 rounded-inline uppercase tracking-wide hover:text-text"
+            >
+              {termsCollapsed ? (
+                <ChevronRight size={14} aria-hidden />
+              ) : (
+                <ChevronDown size={14} aria-hidden />
+              )}
+              Terms and courses
+            </button>
           </h2>
           <Tooltip content="New term" hotkey="library.newTerm">
             <button
@@ -613,7 +692,11 @@ function Sidebar() {
           </Tooltip>
         </div>
         {/* At least a few rows tall, so the tree is never squeezed to nothing. */}
-        <div className="min-h-0 flex-1 overflow-y-auto pb-3">
+        <div
+          id="sidebar-terms-body"
+          hidden={termsCollapsed}
+          className="min-h-0 flex-1 overflow-y-auto pb-3"
+        >
           <LibraryTree />
         </div>
       </section>

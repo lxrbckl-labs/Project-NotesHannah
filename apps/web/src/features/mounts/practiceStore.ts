@@ -1,6 +1,8 @@
 import { practice } from "@notes/schema";
 import type { AppHttp } from "../../lib/api";
+import type { CardSet, SetCard } from "../cards/types";
 import type {
+  CourseOption,
   ExamInProgress,
   ExamInput,
   ExamProgress,
@@ -191,6 +193,22 @@ function placeholder(
   const prompt = text ?? "This question was deleted.";
   if (type === "flashcard") return { ...base, type: "flashcard", front: prompt };
   return { ...base, type: "free_response", prompt, rubricSize: 0 };
+}
+
+/** Her courses with the term each is in, for choosing where an exam or a card set belongs. */
+async function listLibraryCourses(http: AppHttp): Promise<CourseOption[]> {
+  type Listed = { items: Array<{ id: string; kind: string; name: string }> };
+  const terms = (await http.get<Listed>("/nodes", { limit: 200 })).items.filter(
+    (n) => n.kind === "term",
+  );
+  const perTerm = await Promise.all(
+    terms.map(async (t) =>
+      (await http.get<Listed>("/nodes", { parentId: t.id, limit: 200 })).items
+        .filter((n) => n.kind === "course")
+        .map((c) => ({ id: c.id, name: c.name, term: t.name })),
+    ),
+  );
+  return perTerm.flat();
 }
 
 export function createRealPracticeStore(http: AppHttp): PracticeStore {
@@ -733,20 +751,32 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
         })),
       );
     },
-    async listCourses() {
-      type Listed = { items: Array<{ id: string; kind: string; name: string }> };
-      const terms = (await http.get<Listed>("/nodes", { limit: 200 })).items.filter(
-        (n) => n.kind === "term",
-      );
-      const perTerm = await Promise.all(
-        terms.map(async (t) =>
-          (await http.get<Listed>("/nodes", { parentId: t.id, limit: 200 })).items
-            .filter((n) => n.kind === "course")
-            .map((c) => ({ id: c.id, name: c.name, term: t.name })),
-        ),
-      );
-      return perTerm.flat();
+    cardSets: {
+      listSets: () => http.get<{ items: CardSet[] }>("/card-sets").then((r) => r.items),
+      getSet: (id) => http.get<{ set: CardSet; cards: SetCard[] }>(`/card-sets/${id}`),
+      createSet: (input) => http.post<{ set: CardSet }>("/card-sets", input).then((r) => r.set),
+      renameSet: (id, name) =>
+        http.patch<{ set: CardSet }>(`/card-sets/${id}`, { name }).then((r) => r.set),
+      deleteSet: (id) => http.del(`/card-sets/${id}`).then(() => undefined),
+      addCards: (id, cards, nodeId) =>
+        http
+          .post<{ cards: SetCard[] }>(`/card-sets/${id}/cards`, {
+            cards,
+            ...(nodeId ? { nodeId } : {}),
+          })
+          .then((r) => r.cards),
+      updateCard: (id, cardId, patch) =>
+        http
+          .patch<{ card: SetCard }>(`/card-sets/${id}/cards/${cardId}`, patch)
+          .then((r) => r.card),
+      deleteCard: (id, cardId) =>
+        http.del(`/card-sets/${id}/cards/${cardId}`).then(() => undefined),
+      reorderCards: (id, ids) => http.put(`/card-sets/${id}/order`, { ids }).then(() => undefined),
+      acceptDrafts: (id, ids) =>
+        http.post(`/card-sets/${id}/accept`, ids ? { ids } : {}).then(() => undefined),
+      listCourses: () => listLibraryCourses(http),
     },
+    listCourses: () => listLibraryCourses(http),
     async createExam(input: ExamInput) {
       const courseId = input.courseId ?? (await courseOf(input.nodeIds, input.course));
       const r = await http.post<{ exam: ExamDetail }>("/exams", {

@@ -67,11 +67,15 @@ function markdownIssues(value: unknown, path: Path): Issue[] {
 export interface EnvelopeLike {
   sources?: unknown[];
   generalKnowledge?: boolean;
+  handmade?: boolean;
 }
 
 /** Every question cites a source, or says it is general knowledge. */
 export function citationIssues(q: EnvelopeLike): Issue[] {
   const n = q.sources?.length ?? 0;
+  // Her own card: a source is welcome (a card made from a note cites nothing, but may) and never
+  // required.
+  if (q.handmade) return [];
   if (n === 0 && !q.generalKnowledge) {
     return [
       {

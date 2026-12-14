@@ -1,6 +1,7 @@
 import { type Actor, newId, practice } from "@notes/schema";
 import { Hono } from "hono";
 import { createTestDatabase } from "../src/db/client.js";
+import { cardSetsRoutes } from "../src/domains/cards/index.js";
 import { createFakeSourceLookup } from "../src/domains/documents/index.js";
 import { createExamsService, examsRoutes } from "../src/domains/exams/index.js";
 import { createLibraryService, libraryRoutes } from "../src/domains/library/index.js";
@@ -68,6 +69,7 @@ export function setupPractice() {
   app.route("/", libraryRoutes(db));
   app.route("/api", practiceRoutes(deps, service));
   app.route("/api", examsRoutes(deps, exams));
+  app.route("/api", cardSetsRoutes(deps, service));
   app.onError(handleError);
 
   const alice = newId("user");

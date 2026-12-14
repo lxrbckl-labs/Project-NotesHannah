@@ -298,6 +298,33 @@ are 600 or fewer, otherwise the corners plus a seeded sample), zero tolerance on
 on an answer that can be 0, units outside the table or not equivalent, missing sources, markdown the app does not render.
 `z.toJSONSchema(QuestionInput, { io: "input" })` works for the whole union and for each type.
 
+## Flashcard sets
+
+A set is a named pile of flashcards for one course (the Cards screen). A card in a set is an ordinary
+`flashcard` question, so its review schedule, search and trash are the ones above; the set only records
+which cards are in it, their order, a star, and whether a card is a draft.
+
+| Call | Who | What |
+|---|---|---|
+| `GET /api/card-sets` | any sign-in | her sets with counts (`cards`, `due`, `starred`, `drafts`) |
+| `GET /api/card-sets/:id` | any sign-in | the set and its cards (`front`, `back`, `starred`, `draft`, `by`, `sources`) |
+| `POST /api/card-sets` `{ name, courseId, nodeId? }` | her session | make a set |
+| `PATCH /api/card-sets/:id` `{ name }` | her session | rename |
+| `DELETE /api/card-sets/:id` | her session | remove the set; its cards go to the trash |
+| `POST /api/card-sets/:id/cards` `{ cards: [{ front, back, explanation?, sources? }], nodeId? }` | her session or a write key | add cards to the end |
+| `PATCH /api/card-sets/:id/cards/:cardId` `{ front?, back?, starred? }` | her session | edit or star |
+| `DELETE /api/card-sets/:id/cards/:cardId` | her session | the card goes to the trash |
+| `PUT /api/card-sets/:id/order` `{ ids }` | her session | reorder |
+| `POST /api/card-sets/:id/accept` `{ ids? }` | her session | keep drafts (all when `ids` is left out) |
+
+- **Her own cards need no source.** A card she types, pastes, or makes from a note is stored with
+  `handmade: true`: no citation is required and it carries no "not from your notes" label.
+- **An agent's cards must cite her notes and arrive as drafts.** Each card needs `sources` exactly as any
+  question does. `handmade: true` from an agent is refused. The cards wait in the set's Drafts section until
+  she keeps or discards them; drafts are not counted in the set and are left out of Study.
+- Without a `nodeId`, new cards are filed in the course's Practice section.
+- Flashcards that existed before sets (migration `1000_card_sets.sql`) were grouped into one set per lecture.
+
 ## Decisions and reasons
 
 - **FSRS-6, not SM-2.** Faithful to the published formulas and defaults, deterministic with fuzz off, better

@@ -260,6 +260,11 @@ const sharedFields = {
   sources: z.array(Citation).max(10, "at most 10 sources").default([]),
   /** True only for a question that is not from her notes; it is labelled as such. */
   generalKnowledge: z.boolean().default(false),
+  /**
+   * True for a card she typed herself: it is hers, so it needs no source and carries no
+   * "not from your notes" label. The app refuses it from an agent.
+   */
+  handmade: z.boolean().default(false),
   difficulty: QuestionDifficulty.default(2),
   tags: z.array(QuestionTag).max(20, "at most 20 tags").default([]),
   /** Concepts (drugs, classes, ...) this question is about. */

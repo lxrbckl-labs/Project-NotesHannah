@@ -94,6 +94,8 @@ export interface DocumentViewProps {
   initialMode?: "read" | "edit";
   /** Ask about a block: the shell opens its request composer. Without it the module has its own small dialog. */
   onAskAboutBlock?: ((target: { blockId: string; kind: RequestKind }) => void) | undefined;
+  /** Make a flashcard from a block: the shell opens its card dialog. Without it the action is not offered. */
+  onMakeCard?: ((input: { text: string; blockId: string }) => void) | undefined;
   /** Scroll to this block and flash it once the document has loaded (a search hit, a link). */
   focusBlockId?: string | undefined;
   /** Open the side notes at this note once they have loaded (a search hit). */
@@ -141,6 +143,7 @@ function DocumentScreen({
   focusBlockId,
   focusNoteId,
   onAskAboutBlock,
+  onMakeCard,
   startWriting,
   className,
 }: DocumentViewProps) {
@@ -446,6 +449,12 @@ function DocumentScreen({
         onOpenQuestion ? onOpenQuestion(id) : toast.show("Practice questions open in Practice."),
       askAbout: (blockId, kind = "wrong") =>
         onAskAboutBlock ? onAskAboutBlock({ blockId, kind }) : setRequest({ blockId, kind }),
+      ...(onMakeCard
+        ? {
+            makeCard: (blockId: string) =>
+              onMakeCard({ blockId, text: cardText(scroller.current, blockId) }),
+          }
+        : {}),
       startDrag,
       justDragged: () => Date.now() - lastDragEnd.current < 250,
       pickPage: (type, afterId, replaceId) =>
@@ -509,6 +518,7 @@ function DocumentScreen({
       signals,
       startDrag,
       onAskAboutBlock,
+      onMakeCard,
       tracker,
       notes,
     ],
@@ -1380,6 +1390,7 @@ function TopBar({
               label="Outline, resources and side notes"
               hotkey="doc.outline"
               pressed={outlineOpen}
+              className="aria-pressed:bg-accent-soft! aria-pressed:text-accent! aria-pressed:hover:bg-accent-soft!"
               onClick={onOutline}
               data-testid="outline-button"
             >
@@ -1494,4 +1505,17 @@ function selectedQuote(scroller: HTMLElement | null, blockId: string): string | 
   if (!block || !node || !block.contains(node)) return null;
   const text = selection.toString().replace(/\s+/g, " ").trim();
   return text ? text.slice(0, 300) : null;
+}
+
+/** The text a flashcard starts from: her selected words in the block, else the block's own text (at most 2000 characters). */
+function cardText(scroller: HTMLElement | null, blockId: string): string {
+  const selection = typeof window === "undefined" ? null : window.getSelection();
+  const block = scroller?.querySelector(`[data-block-id="${blockId}"]`);
+  if (!block) return "";
+  const node = selection?.anchorNode;
+  if (selection && !selection.isCollapsed && node && block.contains(node)) {
+    const picked = selection.toString().replace(/\s+/g, " ").trim();
+    if (picked) return picked.slice(0, 2000);
+  }
+  return (block.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 2000);
 }

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice } from "../../components/ui/notice";
 import { SectionBar, SectionBarScope, TABS_IN_BAR } from "../../components/ui/section-bar";
 import { ScrollCue, segmentItemClass } from "../../components/ui/segmented";
+import { CardSets, SetPage, Study } from "../cards";
+import type { CardSet } from "../cards/types";
 import { ExamPlanner, ExamSetup, UpcomingExamsCard } from "../exams";
 import type { ExamSummary, PickNodes } from "../exams/types";
 import "./practice.css";
@@ -34,6 +36,8 @@ export interface PracticeAppProps {
   onOpenSource?: (citation: SourceCitation) => void;
   /** Ask an agent about the question on screen (the shell opens its request composer). */
   onAskQuestion?: ((questionId: string) => void) | undefined;
+  /** Ask an agent to write cards for a flashcard set (the shell opens its request composer). */
+  onGenerateCards?: ((set: CardSet) => void) | undefined;
   /** Controlled view; omit to let the module keep it. */
   view?: PracticeView;
   onViewChange?: (view: PracticeView) => void;
@@ -51,6 +55,10 @@ type Mode =
   | { kind: "play"; sessionId: string }
   /** The page before a practice exam: what it asks, type by type. */
   | { kind: "setup"; exam: ExamSummary }
+  /** One flashcard set: its cards, written and edited in place. */
+  | { kind: "set"; setId: string }
+  /** Flipping through a set. */
+  | { kind: "study"; setId: string; starredOnly: boolean }
   | { kind: "results"; results: SessionResults };
 
 /**
@@ -63,6 +71,7 @@ export function PracticeApp({
   pickNodes,
   onOpenSource,
   onAskQuestion,
+  onGenerateCards,
   view: controlledView,
   onViewChange,
   onActiveChange,
@@ -184,6 +193,40 @@ export function PracticeApp({
     );
   }
 
+  if ((mode.kind === "set" || mode.kind === "study") && store.cardSets) {
+    const { setId } = mode;
+    return (
+      <div
+        className={`pr-root mx-auto w-full max-w-4xl px-4 pb-16 pt-5 md:px-8 md:pt-8 ${className}`}
+        data-testid="practice-app"
+      >
+        {mode.kind === "set" ? (
+          <SetPage
+            api={store.cardSets}
+            setId={setId}
+            onBack={() => {
+              bump();
+              setMode({ kind: "browse" });
+            }}
+            onStudy={(set, starredOnly) => setMode({ kind: "study", setId: set.id, starredOnly })}
+            onGenerate={onGenerateCards}
+            onDeleted={() => {
+              bump();
+              setMode({ kind: "browse" });
+            }}
+          />
+        ) : (
+          <Study
+            api={store.cardSets}
+            setId={setId}
+            starredOnly={mode.starredOnly}
+            onBack={() => setMode({ kind: "set", setId })}
+          />
+        )}
+      </div>
+    );
+  }
+
   const results = mode.kind === "results" ? mode.results : null;
   const setUp = (exam: ExamSummary) => {
     setProblem(null);
@@ -260,7 +303,24 @@ export function PracticeApp({
             />
           </div>
         ) : view === "cards" ? (
-          <Cards store={store} refreshKey={refresh} onStarted={(s) => play(s.id)} />
+          <div className="space-y-10">
+            {store.cardSets && (
+              <CardSets
+                api={store.cardSets}
+                refreshKey={refresh}
+                onOpen={(set) => {
+                  setProblem(null);
+                  setMode({ kind: "set", setId: set.id });
+                }}
+              />
+            )}
+            <Cards
+              store={store}
+              refreshKey={refresh}
+              onStarted={(s) => play(s.id)}
+              heading={store.cardSets ? "Due for review" : undefined}
+            />
+          </div>
         ) : view === "notebook" ? (
           <Notebook store={store} refreshKey={refresh} onStarted={(s) => play(s.id)} />
         ) : view === "weak" ? (

@@ -9,6 +9,7 @@ import { PasswordHasher } from "./domains/accounts/passwords.js";
 import { accountRoutes, keyRoutes } from "./domains/accounts/routes.js";
 import { activityRoutes } from "./domains/activity/index.js";
 import { calendarRoutes } from "./domains/calendar/index.js";
+import { cardSetsRoutes } from "./domains/cards/index.js";
 import { conceptsRoutes } from "./domains/concepts/index.js";
 import { documentsRoutes } from "./domains/documents/index.js";
 import { examsRoutes } from "./domains/exams/index.js";
@@ -91,6 +92,7 @@ export function createApp(config: Config, options: AppOptions = {}): Hono<AppEnv
   app.route("/api", activityRoutes(deps, services));
   app.route("/api", practiceRoutes(deps, services.practice));
   app.route("/api", examsRoutes(deps, services.exams));
+  app.route("/api", cardSetsRoutes(deps, services.practice));
   app.route("/api", requestsRoutes(deps, {}, services.requests));
   app.route("/api", referencesRoutes(services.references));
   app.route("/api", marginNotesRoutes(services.marginNotes));

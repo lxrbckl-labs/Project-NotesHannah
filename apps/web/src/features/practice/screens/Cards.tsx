@@ -66,10 +66,13 @@ export function Cards({
   store,
   onStarted,
   refreshKey = 0,
+  heading,
 }: {
   store: PracticeStore;
   onStarted: (s: SessionState) => void;
   refreshKey?: number;
+  /** A title above it, when it shares the screen with her sets. */
+  heading?: string | undefined;
 }) {
   const { data, error, loading, reload } = useAsync(
     () => store.getDueByDay(14),
@@ -102,10 +105,16 @@ export function Cards({
     );
   return (
     <div className="space-y-6" data-testid="cards">
-      <PageHeader
-        title="Flashcards"
-        description="Cards come back just before you would forget them. No need to catch up on a missed day."
-      />
+      {heading ? (
+        <h2 className="text-label font-semibold uppercase tracking-wide text-text-muted">
+          {heading}
+        </h2>
+      ) : (
+        <PageHeader
+          title="Flashcards"
+          description="Cards come back just before you would forget them. No need to catch up on a missed day."
+        />
+      )}
       <Card
         padding="lg"
         className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between"

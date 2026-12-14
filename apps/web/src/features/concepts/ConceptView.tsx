@@ -11,6 +11,7 @@ import {
   BadgeCheck,
   CircleHelp,
   FileText,
+  Layers,
   ListChecks,
   ScrollText,
   Sparkles,
@@ -26,6 +27,7 @@ import { cn } from "../../lib/cn";
 import { SEVERITY_HUE } from "../../lib/roles";
 import { ExternalLink } from "../references/ExternalLink";
 import { lookupLabel, SEARCHABLE_RESOURCES, type SearchableResource } from "../references/registry";
+import { conceptFlashcards } from "./model/flashcards";
 import { relationSections, SEVERITY_LABEL } from "./model/relations";
 import { pluralise } from "./model/text";
 import { Neighbourhood } from "./Neighbourhood";
@@ -42,11 +44,17 @@ export function ConceptView({
   params,
   openSource,
   openNode,
+  onMakeCards,
   ...navigation
 }: ConceptsViewProps) {
   const id = params.id ?? "";
   return (
-    <ConceptsProvider store={store} context={{ openSource, openNode }} navigation={navigation}>
+    <ConceptsProvider
+      store={store}
+      context={{ openSource, openNode }}
+      navigation={navigation}
+      onMakeCards={onMakeCards}
+    >
       <ConceptPageScreen id={id} />
     </ConceptsProvider>
   );
@@ -178,8 +186,9 @@ function lookups(data: ConceptPage): Array<{ site: SearchableResource; words: st
 }
 
 function Header({ data, statuses }: { data: ConceptPage; statuses: Map<string, CitationStatus> }) {
-  const { store } = useConcepts();
+  const { store, makeCards } = useConcepts();
   const c = data.concept;
+  const cards = useMemo(() => conceptFlashcards(data), [data]);
   const check = nameCheckLine(c.drug?.nameCheck);
   const outside = lookups(data);
   return (
@@ -262,6 +271,18 @@ function Header({ data, statuses }: { data: ConceptPage; statuses: Map<string, C
           defaultMessage={`About the concept "${c.name}": `}
           label="Ask about this"
         />
+        {makeCards ? (
+          <Button
+            variant="ghostAccent"
+            data-testid="concept-make-cards"
+            disabled={cards.length === 0}
+            onClick={() => makeCards({ name: c.name, cards })}
+            className="gap-1.5 px-3"
+          >
+            <Layers size={17} aria-hidden />
+            <span>Make flashcards</span>
+          </Button>
+        ) : null}
       </div>
       {outside.length > 0 ? (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-ui">

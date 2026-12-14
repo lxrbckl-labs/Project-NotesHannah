@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Page } from "../../components/Page";
 import { EmptyState, Skeleton } from "../../components/ui/states";
+import { useToast } from "../../components/ui/toast";
 import { appHttp } from "../../lib/api";
+import { AddToSet, type CardSet } from "../cards";
 import { setFirstLoadCountsAsSeen } from "../requests/model/wording";
 import { SourceViewer } from "../sources/SourceViewer";
 import {
@@ -15,6 +17,7 @@ import {
   type MountContext,
 } from "./modules";
 import { useModuleNavigation } from "./navigation";
+import { useStores } from "./services";
 
 const BLURB: Record<FeatureKey, string> = {
   documents: "Study guides and notes you can read and edit will open here.",
@@ -55,16 +58,25 @@ export function Mount({ feature }: { feature: FeatureKey }) {
     );
   }
 
-  return <Loaded feature={loaded.data.feature} />;
+  return <Loaded feature={loaded.data.feature} concepts={feature === "concepts"} />;
 }
 
-function Loaded({ feature }: { feature: LoadedFeature }) {
+/** Flashcards a concept page made, waiting in the "add to a set" dialog. */
+interface PendingCards {
+  name: string;
+  cards: { front: string; back: string }[];
+}
+
+function Loaded({ feature, concepts }: { feature: LoadedFeature; concepts: boolean }) {
   const params = useParams();
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const { Root, createStore } = feature;
   const store = useMemo(() => createStore(appHttp), [createStore]);
   const moduleNavigation = useModuleNavigation();
+  const cardSets = useStores().practice.cardSets;
+  const toast = useToast();
+  const [pending, setPending] = useState<PendingCards | null>(null);
   const context: MountContext = {
     params,
     search,
@@ -77,7 +89,29 @@ function Loaded({ feature }: { feature: LoadedFeature }) {
     openNode: (nodeId) => navigate(`/library/${nodeId}`),
     SourceViewer,
   };
-  return <Root store={store} {...context} {...moduleNavigation} />;
+  const offerCards = concepts && cardSets;
+  return (
+    <>
+      <Root
+        store={store}
+        {...context}
+        {...moduleNavigation}
+        {...(offerCards ? { onMakeCards: setPending } : {})}
+      />
+      {cardSets && pending && (
+        <AddToSet
+          api={cardSets}
+          cards={pending.cards}
+          suggestedName={pending.name}
+          onClose={() => setPending(null)}
+          onAdded={(set: CardSet, count: number) => {
+            setPending(null);
+            toast.success(`Added ${count} ${count === 1 ? "card" : "cards"} to "${set.name}"`);
+          }}
+        />
+      )}
+    </>
+  );
 }
 
 export const DocumentsMount = () => <Mount feature="documents" />;

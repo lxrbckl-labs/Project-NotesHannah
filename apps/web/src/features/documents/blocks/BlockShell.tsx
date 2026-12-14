@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Copy,
   GripVertical,
+  Layers,
   MessageCircleQuestion,
   MessageSquarePlus,
   Palette,
@@ -108,15 +109,18 @@ function MenuItem({
   icon,
   danger,
   disabled,
+  testId,
 }: {
   children: ReactNode;
   onSelect?: () => void;
   icon?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
+  testId?: string;
 }) {
   return (
     <DropdownMenu.Item
+      {...(testId ? { "data-testid": testId } : {})}
       {...(disabled ? { disabled } : {})}
       {...(onSelect ? { onSelect } : {})}
       className={menuItemClass(danger)}
@@ -468,6 +472,15 @@ function BlockMenu({
             >
               Add a side note
             </MenuItem>
+            {actions.makeCard && (
+              <MenuItem
+                icon={<Layers />}
+                testId="make-flashcard"
+                onSelect={() => actions.makeCard?.(block.id)}
+              >
+                Make a flashcard
+              </MenuItem>
+            )}
             {block.type !== "divider" && (
               <MenuItem icon={<BookMarked />} onSelect={() => setAddingRef(true)}>
                 Add a reference…

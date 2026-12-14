@@ -1,5 +1,10 @@
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import type { ConceptsMountContext, ConceptsNavigation, ConceptsStore } from "../types";
+import type {
+  ConceptCardsInput,
+  ConceptsMountContext,
+  ConceptsNavigation,
+  ConceptsStore,
+} from "../types";
 
 export interface ConceptsEnv {
   store: ConceptsStore;
@@ -11,6 +16,8 @@ export interface ConceptsEnv {
   openQuestion: (target: { questionId: string; nodeId: string | null }) => void;
   /** Open an app address, as the header search's links do. */
   openPath: (path: string) => void;
+  /** Hand flashcards to the shell; absent when the shell cannot take them. */
+  makeCards?: (input: ConceptCardsInput) => void;
 }
 
 const Env = createContext<ConceptsEnv | null>(null);
@@ -32,11 +39,13 @@ export function ConceptsProvider({
   store,
   context,
   navigation,
+  onMakeCards,
   children,
 }: {
   store: ConceptsStore;
   context: Pick<ConceptsMountContext, "openSource" | "openNode">;
   navigation: ConceptsNavigation;
+  onMakeCards?: ((input: ConceptCardsInput) => void) | undefined;
   children: ReactNode;
 }) {
   const { openSource, openNode } = context;
@@ -54,6 +63,7 @@ export function ConceptsProvider({
           blockId ? pushPath(`/doc/${nodeId}?block=${blockId}`) : openNode(nodeId)),
       openQuestion: onOpenQuestion ?? (({ nodeId }) => (nodeId ? openNode(nodeId) : undefined)),
       openPath: onOpenPath ?? pushPath,
+      ...(onMakeCards ? { makeCards: onMakeCards } : {}),
     }),
     [
       store,
@@ -64,6 +74,7 @@ export function ConceptsProvider({
       onOpenDocument,
       onOpenQuestion,
       onOpenPath,
+      onMakeCards,
     ],
   );
   return <Env.Provider value={env}>{children}</Env.Provider>;

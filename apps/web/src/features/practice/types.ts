@@ -320,6 +320,8 @@ export interface PracticeStore extends ExamsApi {
    * here shows in the library and the other way round. A store without it shows no star on those rows.
    */
   setNodeFavourite?(nodeId: string, favourite: boolean): Promise<void>;
+  /** Flashcard sets. Without it the Cards screen shows only what is due. */
+  cardSets?: import("../cards/types").CardSetsApi;
 }
 
 /** Thrown by the HTTP store for a failed request. */

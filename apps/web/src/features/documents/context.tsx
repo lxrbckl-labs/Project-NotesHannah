@@ -59,6 +59,8 @@ export interface DocActions {
   openConcept: (conceptId: string) => void;
   openQuestion: (questionId: string) => void;
   askAbout: (blockId: string, kind?: RequestKind) => void;
+  /** Make a flashcard from a block's selected words (or its text); absent when the app offers none. */
+  makeCard?: (blockId: string) => void;
   /** Start dragging a block (mouse at once; touch after a long press). */
   startDrag: (blockId: string, event: PointerEvent, touch: boolean) => void;
   /** True for a moment after a drag ends, so the click that ends it opens nothing. */

@@ -693,6 +693,20 @@ export function createPracticeService(
         problems.push({ index, problems: result.problems });
         return;
       }
+      if (result.question.handmade && auth.actor.type !== "user") {
+        problems.push({
+          index,
+          problems: [
+            {
+              path: "$.handmade",
+              message:
+                "handmade: true marks a card she typed herself; an agent cannot set it. Remove it and cite sources: [{ fileId, pageId, quote }].",
+              example: practice.exampleFor(result.question.type),
+            },
+          ],
+        });
+        return;
+      }
       const bad = sourceProblems(auth.userId, result.question);
       if (bad.length > 0) problems.push({ index, problems: bad });
       else valid.push({ index, question: result.question });
