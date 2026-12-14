@@ -213,7 +213,7 @@ function ExamFormSheet({
           )}
         </Field>
         <div>
-          <p className="mb-1.5 text-ui font-medium">Covers</p>
+          <p className="mb-1.5 text-ui font-medium">Content</p>
           {coverage.length > 0 && (
             <ul className="mb-3 flex flex-wrap gap-2" aria-label="Covered lectures and folders">
               {coverage.map((c) => (

@@ -318,7 +318,7 @@ export function ExamPlanner({
                           />
                         </div>
                       </div>
-                      <ul className="flex flex-wrap gap-2" aria-label="Covers">
+                      <ul className="flex flex-wrap gap-2" aria-label="Content">
                         {e.coverage.map((c) => (
                           <li key={c.id}>
                             <Badge tone="neutral">

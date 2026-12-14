@@ -115,6 +115,9 @@ export function Modal({
             {/* A bar of the dialog's own tools, the full width under the title. */}
             {headerExtra ? <div className="w-full min-w-0">{headerExtra}</div> : null}
           </div>
+          {/* A line under the header (title, description, and its tools when it has them), so it is
+              plain where the header ends and the content begins. */}
+          {children ? <div aria-hidden className="mt-4 h-px shrink-0 bg-border" /> : null}
           <FooterBar footer={footer}>
             <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
           </FooterBar>

@@ -104,11 +104,13 @@ export function Sheet({
               </IconButton>
             </Dialog.Close>
           </div>
+          {/* A line under the header, so it is plain where the content begins. */}
+          <div aria-hidden className="h-px shrink-0 bg-border" />
           <FooterBar footer={footer}>
             <div
               className={cn(
                 "min-h-0 flex-1 overflow-y-auto overscroll-contain",
-                !flush && "px-5 pb-5",
+                !flush && "px-5 pb-5 pt-4",
               )}
             >
               {children}
