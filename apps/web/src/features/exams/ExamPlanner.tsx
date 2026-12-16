@@ -145,7 +145,7 @@ export function ExamPlanner({
         tone="danger"
         action={
           <Button size="sm" onClick={() => void reload()}>
-            Try again
+            Retry
           </Button>
         }
       >

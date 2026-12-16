@@ -1111,6 +1111,10 @@ export function createMockBackend(options: MockOptions = {}) {
       const today = new Date().toISOString().slice(0, 10);
       return ok({ from: today, to: today, today, exams: [], days: [], streak: 0 });
     }
+    // Push notifications for updates need keys a real server holds: the mock has none, so the switch stays hidden.
+    if (path === "/push" && method === "GET") {
+      return ok({ available: false, publicKey: null });
+    }
     if (path === "/notifications" && method === "GET") {
       return ok({
         items: notifications,

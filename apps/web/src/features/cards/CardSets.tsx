@@ -48,7 +48,7 @@ export function CardSets({
         tone="danger"
         action={
           <Button size="sm" onClick={() => void reload()}>
-            Try again
+            Retry
           </Button>
         }
       >

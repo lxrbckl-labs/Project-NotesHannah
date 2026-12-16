@@ -1,7 +1,7 @@
 import { DEFAULT_TAB_ORDER, type TabId } from "@notes/schema";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, useId, useRef, useState } from "react";
 import { moveTab, sameOrder, slotAt, TAB_DEFS } from "../../app/tabs";
+import { Actions } from "../../components/ui/actions";
 import { Button } from "../../components/ui/button";
 import { Card, CardTitle } from "../../components/ui/card";
 import { useToast } from "../../components/ui/toast";
@@ -61,15 +61,6 @@ export function TabBarCard() {
 
   function announce(id: TabId, next: readonly TabId[]) {
     setAnnouncement(`${TAB_DEFS[id].label} moved to position ${next.indexOf(id) + 1} of ${count}.`);
-  }
-
-  function moveBy(id: TabId, delta: number) {
-    const from = order.indexOf(id);
-    const to = Math.max(0, Math.min(count - 1, from + delta));
-    if (to === from) return;
-    const next = moveTab(order, id, to);
-    place(next);
-    announce(id, next);
   }
 
   function onKeyDown(event: KeyboardEvent, id: TabId) {
@@ -146,8 +137,6 @@ export function TabBarCard() {
     });
   }
 
-  const selectedIndex = selected ? order.indexOf(selected) : -1;
-
   return (
     <Card as="section" aria-labelledby="card-tab-bar" padding="lg" data-testid="tab-bar-card">
       <CardTitle
@@ -156,7 +145,7 @@ export function TabBarCard() {
         description={`Drag the icons into the order you want, then save. This is the bar along the bottom of your phone; on a tablet or a computer the sidebar stays as it is. ${
           selected
             ? `${TAB_DEFS[selected].label} is picked. The arrow keys move it too.`
-            : "Pick an icon to move it with the buttons or the arrow keys."
+            : "The arrow keys move a picked icon too."
         }`}
       />
 
@@ -226,36 +215,19 @@ export function TabBarCard() {
         {announcement}
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          disabled={selectedIndex <= 0}
-          onClick={() => selected && moveBy(selected, -1)}
-          aria-label={selected ? `Move ${TAB_DEFS[selected].label} left` : "Move left"}
-        >
-          <ChevronLeft size={16} aria-hidden /> Move left
-        </Button>
-        <Button
-          size="sm"
-          disabled={selectedIndex < 0 || selectedIndex >= count - 1}
-          onClick={() => selected && moveBy(selected, 1)}
-          aria-label={selected ? `Move ${TAB_DEFS[selected].label} right` : "Move right"}
-        >
-          Move right <ChevronRight size={16} aria-hidden />
-        </Button>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-        <Button variant="primary" disabled={!dirty || save.isPending} onClick={onSave}>
-          Save
-        </Button>
-        <Button disabled={!dirty} onClick={() => setDraft(null)}>
+      {/* No Move left and Move right buttons: the icons drag (Alex, 2026-12-15). The arrow keys on a picked
+          icon still move it, for the keyboard and for screen readers. */}
+      <Actions className="mt-4 border-t border-border pt-4">
+        <Button data-cancel disabled={!dirty} onClick={() => setDraft(null)}>
           Cancel
         </Button>
         <Button disabled={isDefault} onClick={() => setDraft(DEFAULT_TAB_ORDER)}>
           Reset
         </Button>
-      </div>
+        <Button variant="primary" disabled={!dirty || save.isPending} onClick={onSave}>
+          Save
+        </Button>
+      </Actions>
     </Card>
   );
 }

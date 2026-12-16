@@ -61,6 +61,16 @@ const ReviewManyInput = z.strictObject({
 const ValidateInput = z.strictObject({ questions: z.array(z.unknown()).min(1).max(100) });
 const ScheduleInput = z.strictObject({ enabled: z.boolean() });
 const RevealInput = z.strictObject({ position: z.number().int().min(0).max(99) });
+// `index` is accepted as another name for `position`, the word the web player uses.
+const GiveUpInput = z
+  .strictObject({
+    position: z.number().int().min(0).max(99).optional(),
+    index: z.number().int().min(0).max(99).optional(),
+    timeTakenMs: z.number().int().min(0).max(86_400_000).optional(),
+  })
+  .refine((v) => (v.position === undefined) !== (v.index === undefined), {
+    error: "Send the question's `position` (or `index`), once.",
+  });
 const CitedQuery = z.object({ cursor: Cursor, limit: Limit });
 
 const EXAMPLE_QUESTION = practice.exampleFor("multiple_choice");
@@ -115,8 +125,8 @@ async function readBody(
 /**
  * Practice routes: questions, sessions, the notebook, weak areas and the
  * review schedule. Mount at "/api". Reads need any sign-in; changes need a
- * session or a write key; taking a session (start, answer, reveal, finish,
- * abandon), reviewing and deleting need her browser session.
+ * session or a write key; taking a session (start, answer, give up, reveal,
+ * finish, abandon), saving a question, reviewing and deleting need her browser session.
  */
 export function practiceRoutes(
   deps: Pick<ServerDeps, "db" | "now">,
@@ -233,6 +243,19 @@ export function practiceRoutes(
     return c.json(service.submitAnswer(getAuth(c), sid(c.req.param("id")), body));
   });
 
+  app.post("/practice/sessions/:id/give-up", requireWrite, requireSession, async (c) => {
+    const example = { position: 0, timeTakenMs: 30000 };
+    const body = parse(GiveUpInput, await readBody(c, example), example);
+    return c.json(
+      service.giveUp(
+        getAuth(c),
+        sid(c.req.param("id")),
+        (body.position ?? body.index) as number,
+        body.timeTakenMs,
+      ),
+    );
+  });
+
   app.post("/practice/sessions/:id/reveal", requireWrite, requireSession, async (c) => {
     const body = parse(RevealInput, await readBody(c, { position: 0 }), { position: 0 });
     return c.json({
@@ -264,6 +287,18 @@ export function practiceRoutes(
 
   app.get("/practice/notebook", requireAuth, (c) => {
     return c.json(service.notebook(getAuth(c), parse(NotebookQuery, c.req.query())));
+  });
+
+  app.get("/practice/saved", requireAuth, (c) => {
+    return c.json(service.listSaved(getAuth(c)));
+  });
+
+  app.put("/practice/saved/:questionId", requireWrite, requireSession, (c) => {
+    return c.json(service.setSaved(getAuth(c), qid(c.req.param("questionId")), true));
+  });
+
+  app.delete("/practice/saved/:questionId", requireWrite, requireSession, (c) => {
+    return c.json(service.setSaved(getAuth(c), qid(c.req.param("questionId")), false));
   });
 
   app.get("/practice/weak-areas", requireAuth, (c) => {

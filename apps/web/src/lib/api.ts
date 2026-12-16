@@ -13,6 +13,8 @@ import {
   Page as PageSchema,
   type PreferencesPatch,
   PreferencesResponse,
+  PushStatus,
+  type PushSubscriptionInput,
   pageOf,
   SearchHit,
   SourceFile,
@@ -243,11 +245,25 @@ export const api = {
     request("POST", `/notifications/${id}/dismiss`, {
       schema: z.object({ notification: Notification }),
     }).then((r) => r.notification),
-  /** Remove one from her list ("Clear all" for a single one). */
+  /** Remove one from her list ("Clear" for a single one). */
   removeNotification: (id: string) =>
     request("POST", `/notifications/${id}/clear`, { schema: z.object({ cleared: z.number() }) }),
   clearNotifications: () =>
     request("POST", "/notifications/clear", { schema: z.object({ cleared: z.number() }) }),
+  /** Whether this server can send push notifications for updates, and the key a browser signs up with. */
+  pushStatus: () => request("GET", "/push", { schema: PushStatus }),
+  /** Sign this browser up for update notifications (the browser's subscription.toJSON()). */
+  subscribePush: (subscription: PushSubscriptionInput) =>
+    request("POST", "/push/subscribe", {
+      body: subscription,
+      schema: z.object({ subscribed: z.literal(true) }),
+    }),
+  /** Sign this browser off. */
+  unsubscribePush: (endpoint: string) =>
+    request("POST", "/push/unsubscribe", {
+      body: { endpoint },
+      schema: z.object({ removed: z.number() }),
+    }),
   changePassword: (input: ChangePasswordInput) =>
     request("POST", "/me/password", { body: input, keepSession: true }),
 

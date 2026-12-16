@@ -6,12 +6,16 @@
  *   GET    /api/practice/sessions/unfinished                -> UnfinishedSession | null
  *   GET    /api/practice/sessions/:id                       -> SessionState
  *   POST   /api/practice/sessions/:id/answers               body { index, answer, timeTakenMs } -> QuestionOutcome
+ *   POST   /api/practice/sessions/:id/give-up               body { index, timeTakenMs } -> QuestionOutcome
  *   POST   /api/practice/sessions/:id/reveal                body { index, partIndex? } -> Reveal
  *   POST   /api/practice/sessions/:id/skip                  body { index } -> SessionState
  *   POST   /api/practice/sessions/:id/finish                -> SessionResults
  *   POST   /api/practice/sessions/:id/abandon               -> 204
  *   GET    /api/practice/sessions/:id/results               -> SessionResults
  *   GET    /api/practice/notebook                           -> NotebookItem[]
+ *   GET    /api/practice/saved                              -> SavedItem[]
+ *   PUT    /api/practice/saved/:questionId                  -> 200
+ *   DELETE /api/practice/saved/:questionId                  -> 200
  *   GET    /api/practice/weak-areas                         -> WeakAreasView
  *   GET    /api/practice/cards/due?days=14                  -> DueByDay
  *   GET    /api/exams                                       -> ExamSummary[]
@@ -32,6 +36,7 @@ import {
   type PracticeStore,
   type QuestionOutcome,
   type Reveal,
+  type SavedItem,
   type SessionResults,
   type SessionState,
   type StartRequest,
@@ -101,6 +106,8 @@ export function createHttpStore(options: HttpStoreOptions = {}): PracticeStore {
     getSession: (id) => call<SessionState>("GET", s(id)),
     submitAnswer: (id, index, answer: Answer, timeTakenMs) =>
       call<QuestionOutcome>("POST", `${s(id)}/answers`, { index, answer, timeTakenMs }),
+    giveUp: (id, index, timeTakenMs) =>
+      call<QuestionOutcome>("POST", `${s(id)}/give-up`, { index, timeTakenMs }),
     reveal: (id, index, partIndex) =>
       call<Reveal>("POST", `${s(id)}/reveal`, {
         index,
@@ -111,6 +118,9 @@ export function createHttpStore(options: HttpStoreOptions = {}): PracticeStore {
     abandonSession: (id) => call<void>("POST", `${s(id)}/abandon`),
     getResults: (id) => call<SessionResults>("GET", `${s(id)}/results`),
     listNotebook: () => call<NotebookItem[]>("GET", "/api/practice/notebook"),
+    listSaved: () => call<SavedItem[]>("GET", "/api/practice/saved"),
+    setSaved: (questionId, saved) =>
+      call<void>(saved ? "PUT" : "DELETE", `/api/practice/saved/${enc(questionId)}`),
     getWeakAreas: () => call<WeakAreasView>("GET", "/api/practice/weak-areas"),
     getDueByDay: (days = 14) => call<DueByDay>("GET", `/api/practice/cards/due?days=${days}`),
     listExams: () => call<ExamSummary[]>("GET", "/api/exams"),

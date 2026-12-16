@@ -636,7 +636,7 @@ export function DesignPage() {
             <Notice tone="warning" title="Not checked yet">
               An agent added this concept. Check it against your notes.
             </Notice>
-            <Notice tone="danger" action={<Button size="sm">Try again</Button>}>
+            <Notice tone="danger" action={<Button size="sm">Retry</Button>}>
               The answer could not be saved.
             </Notice>
             <Notice tone="accent" icon={<Sparkles size={18} />}>

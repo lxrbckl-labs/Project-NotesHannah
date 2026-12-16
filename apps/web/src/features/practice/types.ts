@@ -121,6 +121,8 @@ export type ServedQuestion = ServedBody & {
   difficulty: number;
   /** True for a question that is not from her notes. */
   generalKnowledge: boolean;
+  /** She saved it to come back to later (the Saved list in the notebook). */
+  saved: boolean;
 };
 
 // ------------------------------------------------------ revealed on request
@@ -213,8 +215,10 @@ export interface StartRequest {
   mix?: QuestionMix;
   /** Only flashcards that are due (plus a few new ones). */
   dueOnly?: boolean;
-  /** Restrict to these questions (retry one from the notebook). */
+  /** Restrict to these questions (retry one from the notebook, practise saved ones). */
   questionIds?: string[];
+  /** The session's name when `questionIds` picks the questions ("Saved questions"). */
+  label?: string;
 }
 
 // ----------------------------------------------------------------- overview
@@ -252,6 +256,20 @@ export interface NotebookItem {
   leaveRule: string;
   /** Where it came from, for the row ("Lecture 7"). */
   origin: string;
+}
+
+// ------------------------------------------------------------------- saved
+
+/** A question she saved for later. The same fields the notebook row shows, where they apply. */
+export interface SavedItem {
+  questionId: string;
+  type: QuestionType;
+  /** The question as she reads it (prompt, vignette or front). Light markdown. */
+  promptText: string;
+  tags: string[];
+  /** Where it came from, for the row ("Lecture 7"). */
+  origin: string;
+  savedAt: string;
 }
 
 // -------------------------------------------------------------- weak areas
@@ -304,6 +322,12 @@ export interface PracticeStore extends ExamsApi {
     answer: Answer,
     timeTakenMs: number,
   ): Promise<QuestionOutcome>;
+  /**
+   * She gives up on the current question: it is recorded as a wrong answer with no answer of hers,
+   * and the outcome carries the correct answer, as after a wrong answer. Not for flashcards or
+   * free responses, which have their own reveal.
+   */
+  giveUp(sessionId: string, index: number, timeTakenMs: number): Promise<QuestionOutcome>;
   /** Back of a card, or the model answer and rubric of a free response (or of a case part). */
   reveal(sessionId: string, index: number, partIndex?: number): Promise<Reveal>;
   skip(sessionId: string, index: number): Promise<SessionState>;
@@ -313,6 +337,10 @@ export interface PracticeStore extends ExamsApi {
   abandonSession(sessionId: string): Promise<void>;
   getResults(sessionId: string): Promise<SessionResults>;
   listNotebook(): Promise<NotebookItem[]>;
+  /** The questions she saved for later, newest first. */
+  listSaved(): Promise<SavedItem[]>;
+  /** Save a question for later, or take it off the list. Doing either twice is fine. */
+  setSaved(questionId: string, saved: boolean): Promise<void>;
   getWeakAreas(): Promise<WeakAreasView>;
   getDueByDay(days?: number): Promise<DueByDay>;
   /**

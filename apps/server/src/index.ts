@@ -4,6 +4,7 @@ import { createApp } from "./app.js";
 import { ConfigError, loadConfig } from "./config.js";
 import { migrate, openDatabase, snapshotBeforeMigration } from "./db/client.js";
 import { startQueueWatcher, stopQueueWatcher } from "./domains/files/index.js";
+import { readVersion } from "./domains/health/routes.js";
 import { AppError } from "./http/errors.js";
 import { createServices } from "./services.js";
 import { bindStorage } from "./storage/binding.js";
@@ -35,6 +36,17 @@ try {
   const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
     console.log(`notes server listening on :${info.port} (${config.NODE_ENV})`);
     console.log(`storage ${storage.root} (id ${storage.marker.storageId})`);
+    // Tell the browsers she signed up that a newer version is live. Only once per version; never stops the server.
+    void services.push.announce(readVersion()).then(
+      (result) => {
+        if (result.skipped !== "unavailable" && result.skipped !== "not_newer") {
+          console.log(
+            `push: update notice ${result.skipped ?? "sent"} (sent ${result.sent}, removed ${result.removed}, failed ${result.failed})`,
+          );
+        }
+      },
+      (error: unknown) => console.warn(`[push] announce failed: ${String(error)}`),
+    );
   });
   const shutdown = () => {
     stopQueueWatcher(queueWatcher);

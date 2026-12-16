@@ -488,6 +488,35 @@ export function grade(question: Gradable, answer: unknown, ctx: GradeContext = {
   return gradeAny(question, answer, ctx);
 }
 
+/** The feedback code of a question she gave up on. */
+export const GAVE_UP_CODE = "gave_up";
+
+/**
+ * The result when she gives up: incorrect, no points, and the correct answer to show. It is a
+ * plain wrong answer for the notebook and weak areas (she did not know it), with no answer of hers
+ * behind it. A case gives each sub-question the same result, so its parts show their answers too.
+ */
+export function gaveUpResult(question: Gradable, ctx: GradeContext = {}): GradeResult {
+  const seed = ctx.variantSeed ?? 0;
+  const parts =
+    question.type === "case"
+      ? question.questions.map((p, i) =>
+          gaveUpResult(p as Gradable, { variantSeed: deriveSeed(seed, "part", i) }),
+        )
+      : undefined;
+  return result({
+    correct: false,
+    score: 0,
+    points: 0,
+    maxPoints: maxPointsOf(question),
+    correctAnswer: correctAnswerOf(question, seed),
+    feedback: [
+      fb("Answer", false, GAVE_UP_CODE, "You gave up on this one, so it counts as missed."),
+    ],
+    ...(parts ? { parts } : {}),
+  });
+}
+
 /** Can the app grade this question without her help? (A case is app-graded only if all its parts are.) */
 export function isAppGraded(question: Gradable): boolean {
   if (question.type === "flashcard" || question.type === "free_response") return false;

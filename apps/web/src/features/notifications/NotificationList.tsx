@@ -48,7 +48,7 @@ export function NotificationText({
 
 /**
  * Every notification she has not cleared, newest first, each one a card of its own with an X that removes
- * it from the list, and "Clear all" for the lot. Shown behind the notifications button and on the Settings
+ * it from the list, and "Clear" for the lot. Shown behind the notifications button and on the Settings
  * page. A new one has the accent's edge and says "New"; opening its link closes its corner card.
  */
 export function NotificationList({
@@ -78,7 +78,7 @@ export function NotificationList({
           disabled={items.length === 0 || clear.isPending}
           onClick={() => clear.mutate()}
         >
-          Clear all
+          Clear
         </Button>
       </div>
       {items.length === 0 ? (

@@ -8,6 +8,16 @@ interface Stored {
 }
 
 const key = (userId: string) => `notes-tree-v1:${userId}`;
+/** The one term she chose to find open (Alex, 2026-12-15), on this device. Nothing stored: no choice. */
+const defaultKey = (userId: string) => `notes-tree-default:${userId}`;
+
+function loadDefault(userId: string): string | null {
+  try {
+    return localStorage.getItem(defaultKey(userId)) || null;
+  } catch {
+    return null;
+  }
+}
 
 function load(userId: string): Stored {
   try {
@@ -33,6 +43,11 @@ interface TreeStateApi {
   collapseAll: () => void;
   /** Apply the first-time default once. */
   seed: (ids: string[]) => void;
+  /** The term she chose to find open, with every other term closed. Null: the tree is left as it was. */
+  defaultTerm: string | null;
+  setDefaultTerm: (id: string | null) => void;
+  /** Open only this term among these terms. What is open inside a term is left alone. */
+  openOnly: (id: string, terms: string[]) => void;
   getScroll: () => number;
   saveScroll: (top: number) => void;
 }
@@ -51,6 +66,7 @@ export function useTreeState(): TreeStateApi {
  */
 export function TreeStateProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [stored, setStored] = useState(() => load(userId));
+  const [defaultTerm, setDefault] = useState(() => loadDefault(userId));
   const scrollRef = useRef(stored.scroll);
   const storedRef = useRef(stored);
   storedRef.current = stored;
@@ -94,6 +110,20 @@ export function TreeStateProvider({ userId, children }: { userId: string; childr
           for (const id of ids) set.add(id);
         }),
       collapseAll: () => update((set) => set.clear()),
+      openOnly: (id: string, terms: string[]) =>
+        update((set) => {
+          for (const term of terms) set.delete(term);
+          set.add(id);
+        }),
+      setDefaultTerm: (id: string | null) => {
+        setDefault(id);
+        try {
+          if (id) localStorage.setItem(defaultKey(userId), id);
+          else localStorage.removeItem(defaultKey(userId));
+        } catch {
+          // storage unavailable: the choice lasts for this session only
+        }
+      },
       seed: (ids: string[]) => {
         if (storedRef.current.seeded) return;
         update((set) => {
@@ -106,10 +136,13 @@ export function TreeStateProvider({ userId, children }: { userId: string; childr
         persist({ ...storedRef.current, scroll: top });
       },
     }),
-    [update, persist],
+    [update, persist, userId],
   );
   const expanded = useMemo(() => new Set(stored.expanded), [stored.expanded]);
-  const api = useMemo<TreeStateApi>(() => ({ ...actions, expanded }), [actions, expanded]);
+  const api = useMemo<TreeStateApi>(
+    () => ({ ...actions, expanded, defaultTerm }),
+    [actions, expanded, defaultTerm],
+  );
 
   return <Context value={api}>{children}</Context>;
 }

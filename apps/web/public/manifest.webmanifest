@@ -1,0 +1,9 @@
+{
+  "name": "Notes",
+  "short_name": "Notes",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0051ba",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

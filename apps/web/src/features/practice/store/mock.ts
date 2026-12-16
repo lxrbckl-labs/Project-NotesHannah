@@ -71,6 +71,8 @@ interface State {
   setups?: Array<ExamSetup & { course: string }>;
   /** Starred lectures and folders (the library's favorites, in the real app). */
   favourites: string[];
+  /** Questions she saved for later, oldest first. */
+  saved: Array<{ questionId: string; savedAt: string }>;
 }
 
 export interface MockOptions {
@@ -108,6 +110,7 @@ function emptyState(): State {
     examSeq: 0,
     sessionSeq: 0,
     favourites: [],
+    saved: [],
   };
 }
 
@@ -199,9 +202,9 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
     try {
       const text = storage?.getItem(key);
       if (text) {
-        // State saved before stars existed has none.
-        const saved = JSON.parse(text) as Omit<State, "favourites"> & Partial<State>;
-        return { ...saved, favourites: saved.favourites ?? [] };
+        // State saved before stars (or saved questions) existed has none.
+        const saved = JSON.parse(text) as Omit<State, "favourites" | "saved"> & Partial<State>;
+        return { ...saved, favourites: saved.favourites ?? [], saved: saved.saved ?? [] };
       }
     } catch {
       // unreadable saved state: start fresh
@@ -225,6 +228,7 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
     if (!q) throw new PracticeApiError(404, `No question ${id}`);
     return q;
   };
+  const isSaved = (questionId: string) => state.saved.some((x) => x.questionId === questionId);
   const rec = (id: string): SessionRec => {
     const r = state.sessions.find((s) => s.session.id === id);
     if (!r) throw new PracticeApiError(404, `No session ${id}`);
@@ -358,7 +362,7 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
       status: r.session.finishedAt ? "finished" : "active",
       current:
         item && cursor >= 0 && !r.session.finishedAt
-          ? serveQuestion(question(item.questionId), item, cursor)
+          ? serveQuestion(question(item.questionId), item, cursor, isSaved(item.questionId))
           : null,
       answered: r.status.filter((s) => s === "answered").length,
       skipped: r.status.filter((s) => s === "skipped").length,
@@ -401,6 +405,78 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
       conceptIds: q.conceptIds,
       nodeIds: nodesOf(q.id),
     }));
+
+  /** Store one attempt (an answer, or giving up) and the outcome the player shows. */
+  const record = (
+    r: SessionRec,
+    index: number,
+    q: Question,
+    answer: Answer | null,
+    result: practice.GradeResult,
+    timeTakenMs: number,
+  ): QuestionOutcome => {
+    const item = r.session.items[index] as practice.SessionItem;
+    const now = clock();
+    const before = notebook().find((e) => e.questionId === q.id);
+    const attempt: Attempt = {
+      id: fid("att", state.attempts.length + 1),
+      sessionId: r.session.id,
+      questionId: q.id,
+      variantSeed: hasVariants(q) ? item.variantSeed : null,
+      // Giving up has no answer of hers. The shared notebook and weak-area rules read only the
+      // answer's type, the same as the server's answer_type column, so that is all this holds.
+      answer: (answer ?? { type: q.type }) as Attempt["answer"],
+      result,
+      timeTakenMs: Math.max(0, Math.round(timeTakenMs)),
+      at: now.toISOString(),
+    };
+    state.attempts.push(attempt);
+    if (q.type === "flashcard" && answer?.type === "flashcard") {
+      state.cards[q.id] = practice.reviewCard(cardOf(q, now), answer.rating, now).card;
+    }
+    const after = notebook().find((e) => e.questionId === q.id);
+    let nb: QuestionOutcome["notebook"] = null;
+    let note: string | undefined;
+    if (!before && after) nb = "added";
+    else if (before && after) nb = result.correct ? "progress" : "kept";
+    else if (before && !after) nb = "cleared";
+    if (nb === "added") note = "Added to your missed-questions notebook.";
+    if (nb === "kept") note = "Still in your notebook.";
+    if (nb === "progress" && after) note = leaveRule(q.type, after);
+    if (nb === "cleared") note = "Out of your notebook. Nicely done.";
+
+    let explanation =
+      q.type === "calculation"
+        ? practice.instantiateCalculation(q, item.variantSeed).explanation
+        : q.explanation;
+    let partExplanations: string[] | undefined;
+    if (q.type === "case") {
+      explanation = q.explanation;
+      partExplanations = q.questions.map((p, i) =>
+        p.type === "calculation"
+          ? practice.instantiateCalculation(p, practice.deriveSeed(item.variantSeed, "part", i))
+              .explanation
+          : p.explanation,
+      );
+    }
+    const outcome: QuestionOutcome = {
+      index,
+      questionId: q.id,
+      result,
+      explanation,
+      ...(partExplanations ? { partExplanations } : {}),
+      citations: q.sources,
+      generalKnowledge: q.generalKnowledge,
+      notebook: nb,
+      ...(note ? { notebookNote: note } : {}),
+    };
+    r.status[index] = "answered";
+    r.answers[index] = answer;
+    r.outcomes[index] = outcome;
+    r.times[index] = attempt.timeTakenMs;
+    save();
+    return outcome;
+  };
 
   const store: MockPracticeStore = {
     bank: BANK,
@@ -537,7 +613,8 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
       const n = session.items.length;
       const r: SessionRec = {
         session,
-        scopeLabel: scopeLabel(req.scope, Boolean(req.dueOnly)),
+        scopeLabel:
+          req.questionIds && req.label ? req.label : scopeLabel(req.scope, Boolean(req.dueOnly)),
         dueOnly: Boolean(req.dueOnly),
         status: Array<ItemStatus>(n).fill("pending"),
         answers: Array(n).fill(null),
@@ -578,65 +655,26 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
       const done = r.outcomes[index];
       if (done) return done;
       const q = question(item.questionId);
-      const now = clock();
-      const before = notebook().find((e) => e.questionId === q.id);
       const result = practice.grade(q, answer, { variantSeed: item.variantSeed });
-      const attempt: Attempt = {
-        id: fid("att", state.attempts.length + 1),
-        sessionId: r.session.id,
-        questionId: q.id,
-        variantSeed: hasVariants(q) ? item.variantSeed : null,
-        answer: answer as Attempt["answer"],
-        result,
-        timeTakenMs: Math.max(0, Math.round(timeTakenMs)),
-        at: now.toISOString(),
-      };
-      state.attempts.push(attempt);
-      if (q.type === "flashcard" && answer.type === "flashcard") {
-        state.cards[q.id] = practice.reviewCard(cardOf(q, now), answer.rating, now).card;
-      }
-      const after = notebook().find((e) => e.questionId === q.id);
-      let nb: QuestionOutcome["notebook"] = null;
-      let note: string | undefined;
-      if (!before && after) nb = "added";
-      else if (before && after) nb = result.correct ? "progress" : "kept";
-      else if (before && !after) nb = "cleared";
-      if (nb === "added") note = "Added to your missed-questions notebook.";
-      if (nb === "kept") note = "Still in your notebook.";
-      if (nb === "progress" && after) note = leaveRule(q.type, after);
-      if (nb === "cleared") note = "Out of your notebook. Nicely done.";
+      return record(r, index, q, answer, result, timeTakenMs);
+    },
 
-      let explanation =
-        q.type === "calculation"
-          ? practice.instantiateCalculation(q, item.variantSeed).explanation
-          : q.explanation;
-      let partExplanations: string[] | undefined;
-      if (q.type === "case") {
-        explanation = q.explanation;
-        partExplanations = q.questions.map((p, i) =>
-          p.type === "calculation"
-            ? practice.instantiateCalculation(p, practice.deriveSeed(item.variantSeed, "part", i))
-                .explanation
-            : p.explanation,
-        );
+    async giveUp(sessionId, index, timeTakenMs) {
+      await wait();
+      const r = rec(sessionId);
+      const item = r.session.items[index];
+      if (!item) throw new PracticeApiError(404, "No such question in this session.");
+      const done = r.outcomes[index];
+      if (done) return done;
+      if (stateOf(r).current?.index !== index) {
+        throw new PracticeApiError(409, "Only the question in front of you can be given up.");
       }
-      const outcome: QuestionOutcome = {
-        index,
-        questionId: q.id,
-        result,
-        explanation,
-        ...(partExplanations ? { partExplanations } : {}),
-        citations: q.sources,
-        generalKnowledge: q.generalKnowledge,
-        notebook: nb,
-        ...(note ? { notebookNote: note } : {}),
-      };
-      r.status[index] = "answered";
-      r.answers[index] = answer;
-      r.outcomes[index] = outcome;
-      r.times[index] = attempt.timeTakenMs;
-      save();
-      return outcome;
+      const q = question(item.questionId);
+      if (q.type === "flashcard" || q.type === "free_response") {
+        throw new PracticeApiError(400, "This question shows its answer with its own button.");
+      }
+      const result = practice.gaveUpResult(q, { variantSeed: item.variantSeed });
+      return record(r, index, q, null, result, timeTakenMs);
     },
 
     async reveal(sessionId, index, partIndex) {
@@ -693,7 +731,7 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
       const r = rec(sessionId);
       const items: ResultItem[] = r.session.items.map((item, index) => ({
         index,
-        question: serveQuestion(question(item.questionId), item, index),
+        question: serveQuestion(question(item.questionId), item, index, isSaved(item.questionId)),
         status: r.status[index] as ItemStatus,
         answer: r.answers[index] ?? null,
         outcome: r.outcomes[index] ?? null,
@@ -742,6 +780,34 @@ export function createMockStore(options: MockOptions = {}): MockPracticeStore {
           origin: node?.title ?? "",
         };
       });
+    },
+
+    async listSaved() {
+      await wait();
+      return [...state.saved]
+        .reverse()
+        .filter((x) => byId.has(x.questionId))
+        .map(({ questionId, savedAt }) => {
+          const q = question(questionId);
+          const node = nodeOf(nodesOf(q.id)[0] as string);
+          return {
+            questionId,
+            type: q.type,
+            promptText: practice.questionText(q).replace(/\{\{\d+\}\}/g, "___"),
+            tags: [...q.tags],
+            origin: node?.title ?? "",
+            savedAt,
+          };
+        });
+    },
+
+    async setSaved(questionId, saved) {
+      await wait();
+      question(questionId);
+      const has = isSaved(questionId);
+      if (saved && !has) state.saved.push({ questionId, savedAt: clock().toISOString() });
+      if (!saved && has) state.saved = state.saved.filter((x) => x.questionId !== questionId);
+      save();
     },
 
     async getWeakAreas() {

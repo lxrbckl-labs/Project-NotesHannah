@@ -48,7 +48,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: { __APP_VERSION__: JSON.stringify(appVersion ?? "0.0.0") },
   server: {
-    proxy: { "/api": forward(target), "/mcp": forward(target) },
+    // /healthz says which version the server runs: the app asks it to notice an update (features/changelog).
+    proxy: { "/api": forward(target), "/mcp": forward(target), "/healthz": forward(target) },
   },
   test: {
     environment: "jsdom",

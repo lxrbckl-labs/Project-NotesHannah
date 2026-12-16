@@ -3,6 +3,7 @@ import { AlertDialog, Dialog } from "radix-ui";
 import { createContext, type ReactNode, use, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../lib/cn";
+import { ACTIONS } from "./actions";
 import { Button, IconButton } from "./button";
 
 export const overlayClass = "fixed inset-0 z-(--z-overlay) bg-(--color-overlay) anim-fade";
@@ -13,9 +14,7 @@ const overlay = overlayClass;
  * runs from one edge of the dialog to the other. Its padding is the same on every side (16px); the bottom
  * is the larger of that and the device's safe area. With nothing in it, it is only the safe area.
  */
-export const footerClass =
-  // The way out (a button marked `data-cancel`) always sits at the left end, the actions at the right.
-  "flex shrink-0 flex-wrap items-center justify-end gap-2 [&>[data-cancel]]:order-first [&>[data-cancel]]:mr-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))] empty:border-t-0 empty:p-0 empty:pb-[env(safe-area-inset-bottom)]";
+export const footerClass = `${ACTIONS} shrink-0 border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))] empty:border-t-0 empty:p-0 empty:pb-[env(safe-area-inset-bottom)]`;
 
 const FooterSlot = createContext<HTMLElement | null>(null);
 

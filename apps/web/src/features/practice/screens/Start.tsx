@@ -119,7 +119,7 @@ export function Start({
         tone="danger"
         action={
           <Button size="sm" onClick={reload}>
-            Try again
+            Retry
           </Button>
         }
       >

@@ -111,13 +111,19 @@ function servePart(q: Part, seeds: Seeds): ServedPart {
  * The question as the server sends it while she answers: no correct options, accepted answers,
  * expressions, tolerance, explanations, rationales, model answer or rubric text.
  */
-export function serveQuestion(q: Question, seeds: Seeds, index: number): ServedQuestion {
+export function serveQuestion(
+  q: Question,
+  seeds: Seeds,
+  index: number,
+  saved = false,
+): ServedQuestion {
   const common = {
     index,
     questionId: q.id,
     tags: [...q.tags],
     difficulty: q.difficulty,
     generalKnowledge: q.generalKnowledge,
+    saved,
   };
   if (q.type === "case") {
     return {

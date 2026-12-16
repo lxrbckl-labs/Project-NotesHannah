@@ -111,7 +111,7 @@ export function LibraryTree({
       <p role="alert" className="p-3 text-sm text-danger">
         The library could not load.{" "}
         <button type="button" className="underline" onClick={() => roots.refetch()}>
-          Try again
+          Retry
         </button>
       </p>
     );

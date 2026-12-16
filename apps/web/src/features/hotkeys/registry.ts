@@ -280,7 +280,7 @@ export const HOTKEYS: readonly HotkeyDef[] = [
   {
     id: "library.foldRecents",
     keys: ["shift+h"],
-    label: "Fold or unfold Recently Opened",
+    label: "Fold or unfold Recents",
     group: "Library",
     where: "library-home",
   },

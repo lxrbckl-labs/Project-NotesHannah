@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { cn } from "../../lib/cn";
 import type { Hue } from "../../lib/hues";
 
@@ -8,21 +9,48 @@ import type { Hue } from "../../lib/hues";
  * tone), so the art follows light and dark like everything else.
  */
 
+/**
+ * Click a pill and it falls (features/pills/play.ts). Capsules, tablets and caplets only: the bottle, the
+ * mortar and the rest stay put. Not for someone who asked for less motion: for them a click does nothing.
+ * The click stops here, so a pill drawn inside a card or a link does not also open it.
+ */
+function loose(round: boolean) {
+  return {
+    "data-pill": round ? "round" : "long",
+    onClick: (event: MouseEvent<SVGSVGElement>) => {
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+      event.stopPropagation();
+      event.preventDefault();
+      const pill = event.currentTarget;
+      void import("../../features/pills/play").then((play) => play.drop(pill, round));
+    },
+  } as const;
+}
+
+/**
+ * A pill can be clicked wherever it is drawn, even inside art that ignores the pointer. Nothing shows that
+ * it can be: no hand cursor, no hint, no hover change. It is a surprise to find (Alex, 2026-12-15).
+ */
+const LOOSE = "pointer-events-auto cursor-default";
+
 interface ArtProps {
   /** The palette hue of the colored part. */
   hue?: Hue;
   className?: string;
+  /** Not part of the falling-pill game: a pill that is at work, like the one that spins while a page loads. */
+  fixed?: boolean;
 }
 
 /** A two-part capsule: one half in the hue, one half white, with a soft shine. */
-export function Capsule({ hue = "teal", className }: ArtProps) {
+export function Capsule({ hue = "teal", className, fixed }: ArtProps) {
   return (
     <svg
       viewBox="0 0 64 28"
       data-hue={hue}
       aria-hidden
       focusable="false"
-      className={cn("h-7 w-16 shrink-0", className)}
+      className={cn("h-7 w-16 shrink-0", fixed ? null : LOOSE, className)}
+      {...(fixed ? {} : loose(false))}
     >
       <path d="M14 2h18v24H14a12 12 0 0 1 0-24z" className="fill-tone-solid" />
       <path d="M32 2h18a12 12 0 0 1 0 24H32z" className="fill-surface" />
@@ -63,7 +91,8 @@ export function Tablet({ hue = "pink", className }: ArtProps) {
       data-hue={hue}
       aria-hidden
       focusable="false"
-      className={cn("size-8 shrink-0", className)}
+      className={cn("size-8 shrink-0", LOOSE, className)}
+      {...loose(true)}
     >
       <circle cx="16" cy="16" r="13" strokeWidth="2" className="fill-tone-soft stroke-tone-text" />
       <circle
@@ -87,7 +116,8 @@ export function Caplet({ hue = "yellow", className }: ArtProps) {
       data-hue={hue}
       aria-hidden
       focusable="false"
-      className={cn("h-6 w-12 shrink-0", className)}
+      className={cn("h-6 w-12 shrink-0", LOOSE, className)}
+      {...loose(false)}
     >
       <rect
         x="2"

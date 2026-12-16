@@ -85,7 +85,7 @@ export function Cards({
         tone="danger"
         action={
           <Button size="sm" onClick={reload}>
-            Try again
+            Retry
           </Button>
         }
       >

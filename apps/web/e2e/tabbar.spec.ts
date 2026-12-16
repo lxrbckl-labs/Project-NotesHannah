@@ -132,15 +132,14 @@ test("the page slides the way the shown order says, with Settings at the far lef
   expect(await slideDirection(page)).toBe("forward");
 });
 
-test("buttons and arrow keys move the picked icon; Reset sets a draft that still needs Save", async ({
+test("arrow keys move the picked icon; Reset sets a draft that still needs Save", async ({
   page,
 }) => {
-  await expect(page.getByRole("button", { name: "Move left", exact: true })).toBeDisabled();
-  await item(page, "Library").click();
-  await expect(page.getByRole("button", { name: "Move Library right" })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Move Library left" })).toBeDisabled();
-  await page.getByRole("button", { name: "Move Library right" }).click();
-  await page.getByRole("button", { name: "Move Library right" }).click();
+  // The Move left and Move right buttons are gone: the icons drag, and the arrow keys are the other way.
+  await expect(page.getByRole("button", { name: /^Move / })).toHaveCount(0);
+  await item(page, "Library").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
   expect(await replica(page)).toEqual([
     "Practice",
     "Calendar",

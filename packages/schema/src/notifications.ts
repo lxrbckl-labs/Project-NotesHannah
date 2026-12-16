@@ -9,7 +9,7 @@ import { NotificationId } from "./ids.js";
  *
  * One has three states for her. New: it shows as a card in the bottom right corner until she closes it
  * herself (it never goes away by itself). Closed (dismissedAt set): gone from the corner, still in the list
- * behind the notifications button. Cleared (by "Clear all"): gone from the list too; never sent again.
+ * behind the notifications button. Cleared (by "Clear"): gone from the list too; never sent again.
  */
 
 export const NOTIFICATION_LIMITS = {

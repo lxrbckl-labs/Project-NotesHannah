@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { releaseFor } from "@notes/schema";
 import { describe, expect, test } from "vitest";
 import { createApp } from "../src/app.js";
 import { ConfigError, loadConfig } from "../src/config.js";
@@ -14,7 +15,11 @@ describe("GET /healthz", () => {
       readFileSync(new URL("../../../package.json", import.meta.url), "utf8"),
     ) as { version: string };
     expect(root.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(await res.json()).toEqual({ ok: true, version: root.version });
+    const body = (await res.json()) as { ok: boolean; version: string; release: unknown };
+    expect(body.ok).toBe(true);
+    expect(body.version).toBe(root.version);
+    // The changelog entry of the running version, for pages still on an older one.
+    expect(body.release).toEqual(releaseFor(root.version));
   });
 });
 

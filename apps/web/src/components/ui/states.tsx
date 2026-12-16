@@ -87,7 +87,7 @@ export function Spinner({ label = "Loading", inline }: { label?: string; inline?
       )}
     >
       {/* A small capsule turning end over end. */}
-      <Capsule hue="teal" className="anim-spin h-3 w-7" />
+      <Capsule fixed hue="teal" className="anim-spin h-3 w-7" />
       <span className="text-ui">{label}</span>
     </div>
   );
@@ -143,7 +143,7 @@ export function ErrorState({
           ) : null}
           {onRetry ? (
             <Button onClick={onRetry}>
-              Try again <RotateCw size={16} aria-hidden />
+              Retry <RotateCw size={16} aria-hidden />
             </Button>
           ) : null}
         </div>

@@ -1,3 +1,4 @@
+import { practice } from "@notes/schema";
 import { Check, Contrast, Minus, Quote, X } from "lucide-react";
 import { forwardRef } from "react";
 import { Badge, Chip } from "../../../components/ui/badge";
@@ -60,8 +61,15 @@ export function SourceChips({
   );
 }
 
+/** She gave up on this question instead of answering it (the server marks the result so). */
+export function gaveUp(result: GradeResult): boolean {
+  return result.feedback.some((f) => f.code === practice.GAVE_UP_CODE);
+}
+
 /** The lines of a grade worth reading: what went wrong, or the one remark when right. */
 export function visibleFeedback(result: GradeResult) {
+  // After giving up the heading already says so; the line would only repeat it.
+  if (gaveUp(result)) return [];
   if (result.feedback.length <= 1) return result.feedback.filter((f) => f.message);
   return result.feedback.filter((f) => !f.correct);
 }
@@ -94,6 +102,7 @@ export function FeedbackLines({ result }: { result: GradeResult }) {
 
 export function verdict(result: GradeResult): { tone: VerdictTone; title: string } {
   if (result.correct) return { tone: "ok", title: "Correct" };
+  if (gaveUp(result)) return { tone: "bad", title: "You gave up" };
   if (result.maxPoints > 1 && result.points > 0)
     return {
       tone: "part",

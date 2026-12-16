@@ -1,7 +1,9 @@
 # Notifications
 
 Server side built 2026-11-28; the screen is in [features.md](features.md) (W). Routes in
-[api.md](api.md) ("Notifications"); the agent tool `notifications` in [mcp.md](mcp.md).
+[api.md](api.md) ("Notifications"); the agent tool `notifications` in [mcp.md](mcp.md). Push
+notifications for app updates (a message on her phone or computer when a new version goes live) are a
+separate thing, described in [push.md](push.md).
 
 A notification is a short message left for her about something that was done in her account, such
 as "Your KU clinic notes are ready". Whoever looks after the app, or an agent holding a write API key,
@@ -31,7 +33,7 @@ Each person has her own list. Another person's notification behaves exactly like
 |---|---|---|
 | New | Left, not closed yet (`dismissedAt` empty). | A card in the corner of the screen until she closes it, and the number on the notifications button. |
 | Closed | She closed its card (`dismissedAt` set). | Gone from the corner; still in the list behind the notifications button. |
-| Cleared | She removed it from the list with its X, or pressed "Clear all" (`cleared_at` set). | Gone from the list too, and never sent again. |
+| Cleared | She removed it from the list with its X, or pressed "Clear" (`cleared_at` set). | Gone from the list too, and never sent again. |
 
 **Closing by itself.** By default a card never closes by itself. In Settings, under Notifications, she can
 pick a time ("Close a new one by itself": 5 s, 10 s, 30 s, 1 min, 5 min, or Never). With a time set, a

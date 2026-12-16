@@ -6,7 +6,6 @@ import {
   Lightbulb,
   MessageCirclePlus,
   Palette,
-  Settings,
   Trash2,
 } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
@@ -14,7 +13,6 @@ import { Link, useLocation } from "react-router";
 import { ThemeSwitch } from "../../app/ThemeSwitch";
 import { Page } from "../../components/Page";
 import { Card, CardTitle } from "../../components/ui/card";
-import { PageHeader } from "../../components/ui/page-header";
 import { useMe } from "../auth/useAuth";
 import { LoveLetter } from "../letter/LoveLetter";
 import { NotificationList } from "../notifications";
@@ -27,6 +25,7 @@ import { KeyboardCard } from "./KeyboardCard";
 import { NotificationTimeoutSetting } from "./NotificationTimeoutSetting";
 import { SETTINGS_CARDS_ATTR } from "./SettingsContents";
 import { TabBarCard } from "./TabBarCard";
+import { UpdatePushSetting } from "./UpdatePushSetting";
 
 function SettingsCard({
   title,
@@ -72,7 +71,9 @@ export function SettingsPage() {
   }, [hash]);
   return (
     <Page>
-      <PageHeader title="Settings" icon={<Settings />} />
+      {/* No title block: the sidebar entry she clicked already names the page (Alex, 2026-12-15). The
+          heading stays for screen readers. */}
+      <h1 className="sr-only">Settings</h1>
       {/* The right sidebar lists these cards by title (SettingsContents, drawn by the shell). */}
       <div className="grid gap-5" {...{ [SETTINGS_CARDS_ATTR]: "" }}>
         <SettingsCard title="Appearance" description="Follow your device, or pick light or dark.">
@@ -90,6 +91,7 @@ export function SettingsPage() {
         >
           <NotificationList className="max-h-[28rem]" showTitle={false} />
           <NotificationTimeoutSetting />
+          <UpdatePushSetting />
         </SettingsCard>
 
         <InstructionsCard />
@@ -115,28 +117,33 @@ export function SettingsPage() {
 
         <ApiKeys />
 
-        <SettingsCard title="Library">
-          <div className="grid gap-2">
-            <LinkRow to="/help" icon={<LifeBuoy size={18} />}>
-              Guide
-            </LinkRow>
-            <LinkRow to="/concepts" icon={<Lightbulb size={18} />}>
-              Concepts
-            </LinkRow>
-            <LinkRow to="/references" icon={<BookMarked size={18} />}>
-              References
-            </LinkRow>
-            <LinkRow to="/requests" icon={<MessageCirclePlus size={18} />}>
-              Requests
-            </LinkRow>
-            <LinkRow to="/activity" icon={<Bot size={18} />}>
-              Activity
-            </LinkRow>
-            <LinkRow to="/trash" icon={<Trash2 size={18} />}>
-              Trash
-            </LinkRow>
-          </div>
-        </SettingsCard>
+        {/* Phone only. On a tablet or a computer the left sidebar already lists these pages, so the card
+            was a second copy of it (Alex, 2026-12-15). A phone has no sidebar, and for the Guide,
+            References, Requests and Activity this card is the only way there. */}
+        <div className="md:hidden">
+          <SettingsCard title="Library">
+            <div className="grid gap-2">
+              <LinkRow to="/help" icon={<LifeBuoy size={18} />}>
+                Guide
+              </LinkRow>
+              <LinkRow to="/concepts" icon={<Lightbulb size={18} />}>
+                Concepts
+              </LinkRow>
+              <LinkRow to="/references" icon={<BookMarked size={18} />}>
+                References
+              </LinkRow>
+              <LinkRow to="/requests" icon={<MessageCirclePlus size={18} />}>
+                Requests
+              </LinkRow>
+              <LinkRow to="/activity" icon={<Bot size={18} />}>
+                Activity
+              </LinkRow>
+              <LinkRow to="/trash" icon={<Trash2 size={18} />}>
+                Trash
+              </LinkRow>
+            </div>
+          </SettingsCard>
+        </div>
 
         {/* Keys need a keyboard: shown from the tablet layout up, where the shortcuts work. */}
         <div className="hidden md:block">

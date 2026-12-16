@@ -829,7 +829,7 @@ function DocumentScreen({
         <p className="m-0 font-semibold">This document couldn’t be opened.</p>
         <p className="m-0 text-ui text-text-muted">{state.loadError}</p>
         <Button variant="secondary" onClick={() => void controller.load()}>
-          Try again
+          Retry
         </Button>
       </div>
     );

@@ -42,7 +42,9 @@ import {
  * - the key of a flashcard or free response comes from `POST .../reveal`, after which she rates;
  * - there is no overview route: the start screen's scopes are assembled from the question list,
  *   the exams, the notebook and the due deck;
- * - exams belong to a course node (`courseId`), found from the covered nodes.
+ * - exams belong to a course node (`courseId`), found from the covered nodes;
+ * - a session of chosen questions (`questionIds`: one from the notebook, or the saved ones) is the
+ *   server's `{ kind: "questions" }` scope; its name lives only in this tab.
  */
 
 // ---------------------------------------------------------------- server shapes (the parts used)
@@ -74,6 +76,7 @@ interface Presented {
   type: QuestionType;
   view: View;
   selfGraded: boolean;
+  saved?: boolean;
 }
 
 interface SessionView {
@@ -101,6 +104,14 @@ interface ServerReveal {
   modelAnswer?: string;
   rubric?: Array<{ point: string; points: number }>;
   parts?: Array<ServerReveal | null>;
+}
+
+/** What answering or giving up returns (the parts used). */
+interface ServerOutcome {
+  result: QuestionOutcome["result"];
+  reveal: ServerReveal;
+  citations: QuestionOutcome["citations"];
+  generalKnowledge: boolean;
 }
 
 interface QuestionSummary {
@@ -180,6 +191,7 @@ const served = (p: Presented): ServedQuestion => ({
   tags: [],
   difficulty: 3,
   generalKnowledge: false,
+  saved: p.saved ?? false,
 });
 
 /** Minimal question for a result row when the original view is no longer at hand (after a reload). */
@@ -189,7 +201,14 @@ function placeholder(
   type: QuestionType,
   text: string | null,
 ): ServedQuestion {
-  const base = { index: position, questionId, tags: [], difficulty: 3, generalKnowledge: false };
+  const base = {
+    index: position,
+    questionId,
+    tags: [],
+    difficulty: 3,
+    generalKnowledge: false,
+    saved: false,
+  };
   const prompt = text ?? "This question was deleted.";
   if (type === "flashcard") return { ...base, type: "flashcard", front: prompt };
   return { ...base, type: "free_response", prompt, rubricSize: 0 };
@@ -214,6 +233,8 @@ async function listLibraryCourses(http: AppHttp): Promise<CourseOption[]> {
 export function createRealPracticeStore(http: AppHttp): PracticeStore {
   const seen = new Map<string, ServedQuestion>(); // `${session}:${position}` -> what she saw
   const outcomes = new Map<string, QuestionOutcome>();
+  // The name she gave a session of chosen questions ("Saved questions"); the server keeps only the ids.
+  const sessionNames = new Map<string, string>();
   const names = new Map<string, Promise<string>>();
   const nodeName = (id: string): Promise<string> => {
     let found = names.get(id);
@@ -227,7 +248,9 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
     return found;
   };
 
-  async function scopeLabel(scope: SessionView["scope"]): Promise<string> {
+  async function scopeLabel(scope: SessionView["scope"], sessionId?: string): Promise<string> {
+    const named = sessionId ? sessionNames.get(sessionId) : undefined;
+    if (named) return named;
     switch (scope.kind) {
       case "nodes": {
         const ids = scope.nodeIds as string[];
@@ -248,6 +271,8 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
         return "Cards due today";
       case "concepts":
         return "Concepts";
+      case "questions":
+        return (scope.questionIds as string[]).length === 1 ? "One question" : "Chosen questions";
       default:
         return "Everything";
     }
@@ -276,7 +301,7 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
     }
     return {
       id,
-      scopeLabel: await scopeLabel(session.scope),
+      scopeLabel: await scopeLabel(session.scope, id),
       total: session.total,
       shortfall: session.shortfall,
       items,
@@ -303,17 +328,21 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
         answer: practice.Answer | null;
         result: QuestionOutcome["result"] | null;
         timeTakenMs: number | null;
+        saved?: boolean;
       }>;
     }>(`/practice/sessions/${id}/results`);
     return {
       sessionId: id,
-      scopeLabel: await scopeLabel(r.session.scope),
+      scopeLabel: await scopeLabel(r.session.scope, id),
       startedAt: r.session.startedAt,
       finishedAt: r.session.finishedAt,
       items: r.items.map((i) => ({
         index: i.position,
-        question:
-          seen.get(`${id}:${i.position}`) ?? placeholder(i.position, i.questionId, i.type, i.text),
+        question: {
+          ...(seen.get(`${id}:${i.position}`) ??
+            placeholder(i.position, i.questionId, i.type, i.text)),
+          saved: i.saved ?? false,
+        },
         status: (i.answered ? "answered" : "skipped") as ItemStatus,
         answer: i.answer,
         outcome:
@@ -422,6 +451,24 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
     throw new Error(
       "Pick at least one lecture or folder, so the exam can be placed in its course.",
     );
+  }
+
+  /** The module's outcome from what answering or giving up returns, kept for the results screen. */
+  function keepOutcome(sessionId: string, index: number, r: ServerOutcome): QuestionOutcome {
+    const outcome: QuestionOutcome = {
+      index,
+      questionId: seen.get(`${sessionId}:${index}`)?.questionId ?? "",
+      result: r.result,
+      explanation: r.reveal.explanation ?? "",
+      ...(r.reveal.parts
+        ? { partExplanations: r.reveal.parts.map((p) => p?.explanation ?? "") }
+        : {}),
+      citations: r.citations,
+      generalKnowledge: r.generalKnowledge,
+      notebook: null,
+    };
+    outcomes.set(`${sessionId}:${index}`, outcome);
+    return outcome;
   }
 
   return {
@@ -544,13 +591,17 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
         if (request.scope.kind === "exam") scope = { kind: "due", examId: request.scope.examId };
         if (request.scope.kind === "nodes") scope = { kind: "due", nodeIds: request.scope.nodeIds };
       }
+      const ids = request.questionIds;
       const r = await http.post<{ session: SessionView }>(
         "/practice/sessions",
-        // A mix names the types and the length itself.
-        request.mix
-          ? { scope, mix: request.mix }
-          : { scope, formats: request.formats, length: request.length },
+        // Chosen questions are exactly those; otherwise a mix names the types and the length itself.
+        ids?.length
+          ? { scope: { kind: "questions", questionIds: ids }, length: Math.min(100, ids.length) }
+          : request.mix
+            ? { scope, mix: request.mix }
+            : { scope, formats: request.formats, length: request.length },
       );
+      if (ids?.length && request.label) sessionNames.set(r.session.id, request.label);
       return sessionState(r.session.id);
     },
 
@@ -574,26 +625,48 @@ export function createRealPracticeStore(http: AppHttp): PracticeStore {
     getSession: sessionState,
 
     async submitAnswer(sessionId, index, answer, timeTakenMs) {
-      const r = await http.post<{
-        result: QuestionOutcome["result"];
-        reveal: ServerReveal;
-        citations: QuestionOutcome["citations"];
-        generalKnowledge: boolean;
-      }>(`/practice/sessions/${sessionId}/answer`, { position: index, answer, timeTakenMs });
-      const outcome: QuestionOutcome = {
-        index,
-        questionId: seen.get(`${sessionId}:${index}`)?.questionId ?? "",
-        result: r.result,
-        explanation: r.reveal.explanation ?? "",
-        ...(r.reveal.parts
-          ? { partExplanations: r.reveal.parts.map((p) => p?.explanation ?? "") }
-          : {}),
-        citations: r.citations,
-        generalKnowledge: r.generalKnowledge,
-        notebook: null,
-      };
-      outcomes.set(`${sessionId}:${index}`, outcome);
-      return outcome;
+      const r = await http.post<ServerOutcome>(`/practice/sessions/${sessionId}/answer`, {
+        position: index,
+        answer,
+        timeTakenMs,
+      });
+      return keepOutcome(sessionId, index, r);
+    },
+
+    async giveUp(sessionId, index, timeTakenMs) {
+      const r = await http.post<ServerOutcome>(`/practice/sessions/${sessionId}/give-up`, {
+        position: index,
+        timeTakenMs,
+      });
+      return keepOutcome(sessionId, index, r);
+    },
+
+    async listSaved() {
+      const r = await http.get<{
+        items: Array<{
+          questionId: string;
+          type: QuestionType;
+          savedAt: string;
+          question: QuestionSummary;
+        }>;
+      }>("/practice/saved");
+      return Promise.all(
+        r.items.map(async (i) => ({
+          questionId: i.questionId,
+          type: i.type,
+          promptText: practice.blanksAsGaps(i.question.text),
+          tags: i.question.tags,
+          origin: i.question.nodeIds[0] ? await nodeName(i.question.nodeIds[0]) : "Library",
+          savedAt: i.savedAt,
+        })),
+      );
+    },
+
+    async setSaved(questionId, saved) {
+      if (saved) await http.put(`/practice/saved/${questionId}`);
+      else await http.del(`/practice/saved/${questionId}`);
+      // What she saw keeps the new state, so the results screen shows it too.
+      for (const [key, q] of seen) if (q.questionId === questionId) seen.set(key, { ...q, saved });
     },
 
     async reveal(sessionId, index, partIndex) {

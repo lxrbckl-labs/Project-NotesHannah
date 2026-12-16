@@ -211,7 +211,7 @@ function ResourceCard({ resource: r }: { resource: BuiltInResource }) {
 
       {r.parts.length > 0 ? (
         <ul
-          className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
+          className="grid items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
           aria-label={`Parts of ${r.name}`}
         >
           {r.parts.map((part) => (
@@ -219,7 +219,12 @@ function ResourceCard({ resource: r }: { resource: BuiltInResource }) {
               <ExternalLink
                 href={part.href}
                 icon={false}
-                className="flex h-full min-h-16 flex-col rounded-card border border-border bg-bg p-3.5 transition-colors duration-(--duration-instant) hover:border-border-strong hover:bg-surface-muted"
+                // The same space between the border and the words on all four sides (Alex, 2026-12-15). So a
+                // card is as tall as its own words, not stretched to its row: stretching left a short card
+                // with more room below (or, centred, above and below) than at its sides. The vertical padding
+                // is a touch less than the horizontal to make up for the room a line of text carries above
+                // and below its letters.
+                className="flex flex-col rounded-card border border-border bg-bg px-4 py-3 leading-snug transition-colors duration-(--duration-instant) hover:border-border-strong hover:bg-surface-muted"
               >
                 <span className="flex items-center gap-1.5 font-medium">
                   {part.label}

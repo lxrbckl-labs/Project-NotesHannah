@@ -74,6 +74,10 @@ services:
       DB_PATH: /db/notes.db
       APP_ORIGIN: "${APP_ORIGIN:?set APP_ORIGIN in the env file, e.g. https://notes.hannahporras.app}"
       TRUSTED_PROXIES: "${TRUSTED_PROXIES:-}"
+      # Push notifications for updates (docs/push.md). Empty: off.
+      VAPID_PUBLIC_KEY: "${VAPID_PUBLIC_KEY:-}"
+      VAPID_PRIVATE_KEY: "${VAPID_PRIVATE_KEY:-}"
+      VAPID_SUBJECT: "${VAPID_SUBJECT:-}"
     volumes:
       - type: volume
         source: notes-db

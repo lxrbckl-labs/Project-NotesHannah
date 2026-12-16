@@ -29,6 +29,7 @@ import { IconButton } from "../components/ui/button";
 import { HotkeyTooltip, Tooltip } from "../components/ui/tooltip";
 import { useMe, useSignOut } from "../features/auth/useAuth";
 import { CalendarPanel, CalendarPanelProvider } from "../features/calendar/ui/panel";
+import { ChangelogButton, UpdateNotice, WhatsNew } from "../features/changelog";
 import { ConceptsPanel, ConceptsPanelProvider } from "../features/concepts/ui/panel";
 import {
   HotkeyProvider,
@@ -90,6 +91,7 @@ const REQUESTS_PANEL_KEY = "notes-requests-panel";
 const CONCEPTS_PANEL_KEY = "notes-concepts-panel";
 const REFERENCES_PANEL_KEY = "notes-references-panel";
 const CALENDAR_PANEL_KEY = "notes-calendar-panel";
+const SECTIONS_PANEL_KEY = "notes-sections-panel";
 
 /**
  * Three layouts. Phone: one pane and a bottom tab bar. Tablet: a collapsible sidebar tree beside
@@ -176,6 +178,9 @@ function Shell() {
   const [referencesOpen, setReferencesOpen] = useState(() => readFlag(REFERENCES_PANEL_KEY, true));
   // The calendar sidebar likewise: the picked day and what is coming up are the page's details, so it starts open.
   const [calendarOpen, setCalendarOpen] = useState(() => readFlag(CALENDAR_PANEL_KEY, true));
+  // "On this page" on Settings and the guide has its own memory too: it shows where she is on a long page,
+  // so it starts open even if she has closed Details in the library.
+  const [sectionsOpen, setSectionsOpen] = useState(() => readFlag(SECTIONS_PANEL_KEY, true));
   const [findOpen, setFindOpen] = useState(false);
   usePageSlide();
   const backgroundPhotos = useBackgrounds().data ?? [];
@@ -189,6 +194,7 @@ function Shell() {
   useEffect(() => writeFlag(CONCEPTS_PANEL_KEY, conceptsOpen), [conceptsOpen]);
   useEffect(() => writeFlag(REFERENCES_PANEL_KEY, referencesOpen), [referencesOpen]);
   useEffect(() => writeFlag(CALENDAR_PANEL_KEY, calendarOpen), [calendarOpen]);
+  useEffect(() => writeFlag(SECTIONS_PANEL_KEY, sectionsOpen), [sectionsOpen]);
 
   const showSidebar = layout !== "phone" && sidebarOpen;
   // Details belong to the library; a document, practice or the viewer want the width.
@@ -218,7 +224,9 @@ function Shell() {
         ? referencesOpen
         : inCalendar
           ? calendarOpen
-          : detailsOpen;
+          : inSections
+            ? sectionsOpen
+            : detailsOpen;
   const setPanelOpen = inRequests
     ? setRequestsOpen
     : inConcepts
@@ -227,7 +235,9 @@ function Shell() {
         ? setReferencesOpen
         : inCalendar
           ? setCalendarOpen
-          : setDetailsOpen;
+          : inSections
+            ? setSectionsOpen
+            : setDetailsOpen;
   const showPanel = layout === "computer" && panelOpen && hasPanel;
 
   // The app's own shortcuts (features/hotkeys/registry.ts). The provider leaves them off on a phone.
@@ -429,6 +439,9 @@ function Shell() {
           {layout === "phone" ? <TabBar /> : null}
           {/* New notifications: cards in the corner until she closes them. */}
           <NotificationCards phone={layout === "phone"} />
+          {/* An update went live while she was working; and, after the refresh, what is new (features/changelog). */}
+          <UpdateNotice />
+          <WhatsNew />
         </div>
 
         <SideSlide open={showPanel} side="right" className="app-chrome">
@@ -793,7 +806,7 @@ function Sidebar() {
         </div>
       </section>
 
-      {/* One row of icons: the guide, settings and signing out, and at the far side Alex's note to Hannah
+      {/* One row of icons: the guide, settings, signing out and the changelog, and at the far side Alex's note to Hannah
           (features/letter). Each is named in its hint, with its key. */}
       <div className="flex items-center gap-0.5 border-t border-border p-2">
         <IconNav to="/help" label="Guide" hotkey="go.guide">
@@ -809,6 +822,7 @@ function Sidebar() {
         >
           <LogOut size={18} aria-hidden />
         </IconButton>
+        <ChangelogButton />
         <LoveLetter className="ml-auto" />
       </div>
     </aside>

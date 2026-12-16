@@ -158,7 +158,9 @@ test("results: score, time, per-question outcomes, notebook and next steps", asy
   await user.click(retry);
   expect(onRetry).toHaveBeenCalled();
   // each question can be reviewed with its answer, result and sources
-  await user.click(within(screen.getByTestId("review-0")).getByRole("button"));
+  await user.click(
+    within(screen.getByTestId("review-0")).getByRole("button", { name: /Show review/ }),
+  );
   expect(within(screen.getByTestId("review-0")).getByTestId("feedback")).toBeInTheDocument();
   await user.click(
     within(screen.getByTestId("review-0")).getAllByTestId("source-chip")[0] as HTMLElement,

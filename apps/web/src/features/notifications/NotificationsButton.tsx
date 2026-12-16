@@ -6,7 +6,7 @@ import { NotificationList } from "./NotificationList";
 import { useNotifications } from "./useNotifications";
 
 /**
- * The bell in the app bar: opens the list of her notifications, with "Clear all". A number on it says how
+ * The bell in the app bar: opens the list of her notifications, with "Clear". A number on it says how
  * many are new (their cards are still in the corner).
  */
 export function NotificationsButton() {

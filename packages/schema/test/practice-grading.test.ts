@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { newId } from "../src/ids.js";
 import { instantiateCalculation } from "../src/practice/calculation.js";
 import type { Question, QuestionInput } from "../src/practice/content.js";
-import { grade, isAppGraded, maxPointsOf } from "../src/practice/grading.js";
+import {
+  GAVE_UP_CODE,
+  gaveUpResult,
+  grade,
+  isAppGraded,
+  maxPointsOf,
+} from "../src/practice/grading.js";
 import { exampleFor } from "../src/practice/registry.js";
 import {
   editDistance,
@@ -674,5 +680,57 @@ describe("grade never throws", () => {
   it("names the mismatch when the answer is for another type", () => {
     const r = grade(questions[0] as Question, { type: "flashcard", rating: "good" });
     expect(r.feedback[0]?.message).toContain('answer has type "flashcard"');
+  });
+});
+
+describe("gave up", () => {
+  const mc = store({
+    type: "multiple_choice",
+    prompt: "Which?",
+    options: [{ text: "Right", correct: true }, { text: "Wrong" }],
+    explanation: "x",
+  });
+  const kase = store({
+    type: "case",
+    vignette: "A patient.",
+    questions: [
+      {
+        type: "multiple_choice",
+        prompt: "One?",
+        options: [{ text: "Yes", correct: true }, { text: "No" }],
+        explanation: "x",
+      },
+      {
+        type: "matching",
+        prompt: "Two?",
+        pairs: [
+          { left: "a", right: "1" },
+          { left: "b", right: "2" },
+        ],
+        explanation: "x",
+      },
+    ],
+  });
+
+  it("is incorrect with no points, not malformed, and shows the correct answer", () => {
+    const r = gaveUpResult(mc);
+    expect(r).toMatchObject({
+      correct: false,
+      score: 0,
+      points: 0,
+      maxPoints: 1,
+      malformed: false,
+    });
+    expect(r.selfGraded).toBe(false);
+    expect(r.feedback[0]?.code).toBe(GAVE_UP_CODE);
+    expect(r.correctAnswer).toEqual(grade(mc, null).correctAnswer);
+  });
+
+  it("gives a case one result per sub-question and the full points to miss", () => {
+    const r = gaveUpResult(kase);
+    expect(r.maxPoints).toBe(maxPointsOf(kase));
+    expect(r.parts).toHaveLength(2);
+    expect(r.parts?.every((p) => !p.correct && p.feedback[0]?.code === GAVE_UP_CODE)).toBe(true);
+    expect(r.correctAnswer).toEqual(grade(kase, null).correctAnswer);
   });
 });

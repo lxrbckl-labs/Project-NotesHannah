@@ -30,6 +30,8 @@ export {
   type QuestionFilters,
   type QuestionProblems,
   type QuestionSummary,
+  type SavedItem,
+  type SavedView,
   type SessionItemResult,
   type SessionResults,
   type SessionView,

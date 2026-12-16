@@ -135,7 +135,9 @@ export function CalendarPage() {
           </IconButton>
         </div>
       </Subheader>
-      <Page>
+      {/* The month fills the page area, with the same margin on every side (Alex, 2026-12-15). The usual
+          centred column left wide margins at the sides and a narrow one at the top on a wide window. */}
+      <Page className="max-w-none! pb-4! md:pb-8!">
         {/* No title or description here: she came by the sidebar's Calendar entry, and the bar above names
             the month (Alex, 2026-12-15). The page keeps a heading for screen readers. */}
         <h1 className="sr-only">Calendar</h1>

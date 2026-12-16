@@ -1,4 +1,4 @@
-import { ConceptId, ExamId, NodeId, practice } from "@notes/schema";
+import { ConceptId, ExamId, NodeId, practice, QuestionId } from "@notes/schema";
 import { z } from "zod";
 
 const NodeIds = z.array(NodeId).min(1).max(50);
@@ -27,9 +27,16 @@ export const StartScope = z.discriminatedUnion(
       examId: ExamId.optional(),
       nodeIds: NodeIds.optional(),
     }),
+    /** Exactly these questions (one from the notebook, or her saved ones). */
+    z.strictObject({
+      kind: z.literal("questions"),
+      questionIds: z.array(QuestionId).min(1).max(100),
+    }),
     z.strictObject({ kind: z.literal("all") }),
   ],
-  { error: 'scope needs kind "nodes", "concepts", "exam", "missed", "due" or "all".' },
+  {
+    error: 'scope needs kind "nodes", "concepts", "exam", "missed", "due", "questions" or "all".',
+  },
 );
 export type StartScope = z.infer<typeof StartScope>;
 

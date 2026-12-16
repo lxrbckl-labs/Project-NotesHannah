@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button, IconButton } from "../../../components/ui/button";
@@ -8,6 +8,7 @@ import { ProgressBar } from "../../../components/ui/progress";
 import { LiveRegion, Spinner } from "../../../components/ui/states";
 import { useHotkey } from "../../hotkeys";
 import { AnswerFor, type Draft, isReady, SELF_SUBMITTING, toAnswer } from "../answers";
+import { copyText, questionText } from "../lib/copyText";
 import { useActiveTimer, useSteadyCentre, useVisibleHeight } from "../lib/hooks";
 import type {
   Answer,
@@ -22,6 +23,7 @@ import { announcement, FeedbackPanel } from "../ui/Feedback";
 import { FocusAidsButton, useFocusAids, useReadAloud } from "../ui/FocusAids";
 import { forgetHighlights, useHighlights } from "../ui/Highlights";
 import { QUIET } from "../ui/quiet";
+import { SaveToggle } from "../ui/SaveToggle";
 
 export interface PlayerProps {
   store: PracticeStore;
@@ -84,6 +86,7 @@ export function Player({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
 
   const current = session?.current ?? null;
   const [aids, setAids] = useFocusAids();
@@ -146,16 +149,18 @@ export function Player({
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
 
-  const submit = useCallback(
-    async (override?: Answer) => {
-      if (!current || busy || phase !== "answering") return;
-      const answer =
-        override ?? (draft && isReady(current, draft) ? toAnswer(current, draft) : null);
-      if (!answer) return;
+  /**
+   * Record an answer, or giving up, and show the feedback. Giving up clears whatever she had
+   * started, so nothing is marked as her answer and only the correct one shows.
+   */
+  const settle = useCallback(
+    async (send: (index: number, ms: number) => Promise<QuestionOutcome>, clearDraft: boolean) => {
+      if (!current) return;
       setBusy(true);
       setError(null);
       try {
-        const out = await store.submitAnswer(sessionId, current.index, answer, elapsed());
+        const out = await send(current.index, elapsed());
+        if (clearDraft) setDraft(null);
         setOutcome(out);
         setPhase("feedback");
         setMessage(announcement(out, current.type));
@@ -177,8 +182,26 @@ export function Player({
         setBusy(false);
       }
     },
-    [busy, current, draft, elapsed, phase, sessionId, store],
+    [current, elapsed],
   );
+
+  const submit = useCallback(
+    async (override?: Answer) => {
+      if (!current || busy || phase !== "answering") return;
+      const answer =
+        override ?? (draft && isReady(current, draft) ? toAnswer(current, draft) : null);
+      if (!answer) return;
+      await settle((index, ms) => store.submitAnswer(sessionId, index, answer, ms), false);
+    },
+    [busy, current, draft, phase, sessionId, settle, store],
+  );
+
+  // See the answer without typing anything. It counts as a miss. Flashcards and free responses
+  // have their own way to show the answer, so they do not offer this.
+  const giveUp = useCallback(async () => {
+    if (!current || busy || phase !== "answering" || SELF_SUBMITTING.has(current.type)) return;
+    await settle((index, ms) => store.giveUp(sessionId, index, ms), true);
+  }, [busy, current, phase, sessionId, settle, store]);
 
   const next = useCallback(async () => {
     if (busy) return;
@@ -276,6 +299,21 @@ export function Player({
         <Spinner label={phase === "finishing" ? "Finishing up" : "Loading your session"} />
       </Shell>
     );
+  }
+
+  async function copyQuestion() {
+    if (!current) return;
+    const ok = await copyText(
+      questionText({
+        question: current,
+        scopeLabel: session?.scopeLabel,
+        answer: draft,
+        outcome,
+      }),
+    );
+    setCopied(ok ? "yes" : "no");
+    setMessage(ok ? "Question copied." : "The question could not be copied.");
+    window.setTimeout(() => setCopied(null), 2000);
   }
 
   const selfSubmitting = SELF_SUBMITTING.has(current.type);
@@ -383,19 +421,51 @@ export function Player({
               {TYPE_LABELS[current.type]}
             </span>
             {current.index > 0 && session.skipped > 0 && null}
-            {highlights.count > 0 && (
-              // Negative margins: the button is taller than the label line, and showing it must not
-              // push the question down.
+            {/* Negative margins: the buttons are taller than the label line, and must not push the
+                question down. */}
+            <div className="-my-3 ml-auto flex items-center gap-1 xl:-my-1.5">
+              {highlights.count > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={QUIET}
+                  data-testid="highlight-clear"
+                  onClick={highlights.clear}
+                >
+                  Clear marks
+                </Button>
+              )}
+              {/* The question, her answer and (once graded) the result and explanation, as text to
+                  paste into an AI chat for a fuller explanation. */}
               <Button
                 variant="ghost"
                 size="sm"
-                className={`-my-3 ml-auto xl:-my-1.5 ${QUIET}`}
-                data-testid="highlight-clear"
-                onClick={highlights.clear}
+                className={QUIET}
+                data-testid="copy-question"
+                data-tip={
+                  outcome
+                    ? "Copy the question, your answer and the explanation"
+                    : "Copy the question and your answer so far"
+                }
+                onClick={() => void copyQuestion()}
               >
-                Clear marks
+                {copied === "yes" ? (
+                  <Check size={15} aria-hidden />
+                ) : (
+                  <Copy size={15} aria-hidden />
+                )}
+                {copied === "yes" ? "Copied" : copied === "no" ? "Could not copy" : "Copy"}
               </Button>
-            )}
+              <SaveToggle
+                store={store}
+                questionId={current.questionId}
+                saved={current.saved}
+                onError={setError}
+                onChange={(saved) =>
+                  setMessage(saved ? "Question saved for later." : "Question removed from saved.")
+                }
+              />
+            </div>
           </div>
           <AnswerFor
             question={current}
@@ -473,6 +543,18 @@ export function Player({
                   onClick={() => void skip()}
                 >
                   Skip
+                </Button>
+              )}
+              {!selfSubmitting && (
+                <Button
+                  variant="secondary"
+                  className={SIZE}
+                  data-testid="give-up"
+                  data-tip="Show the answer. It counts as missed."
+                  disabled={busy}
+                  onClick={() => void giveUp()}
+                >
+                  Give up
                 </Button>
               )}
               {!selfSubmitting && (

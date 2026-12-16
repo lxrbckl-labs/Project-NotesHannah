@@ -3,6 +3,7 @@ import { Chip } from "../../../components/ui/badge";
 import { FEEDBACK_HUE } from "../../../lib/roles";
 import { keepVisibleOnFocus } from "../lib/hooks";
 import type { Rounding, ServedCalculation } from "../types";
+import { gaveUp } from "../ui/Feedback";
 import { QuestionImage } from "../ui/QuestionImage";
 import { type AnswerProps, Prompt } from "./shared";
 
@@ -134,7 +135,8 @@ export function Calculation({
           ))}
         </fieldset>
       )}
-      {result && fb && (
+      {/* After giving up, the feedback below gives the right answer; this line would only repeat it. */}
+      {result && fb && !gaveUp(result) && (
         <p
           className={`flex items-start gap-2 rounded-card border p-4 text-body ${tone}`}
           data-testid="calc-feedback"

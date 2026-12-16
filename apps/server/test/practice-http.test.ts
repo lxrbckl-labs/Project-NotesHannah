@@ -64,6 +64,7 @@ const READS: Route[] = [
   { method: "GET", path: "/api/practice/sessions/:session/items/0" },
   { method: "GET", path: "/api/practice/sessions/:session/results" },
   { method: "GET", path: "/api/practice/notebook" },
+  { method: "GET", path: "/api/practice/saved" },
   { method: "GET", path: "/api/practice/weak-areas" },
   { method: "GET", path: "/api/practice/due" },
   {
@@ -112,6 +113,14 @@ const WRITES: Array<Route & { session?: boolean }> = [
     body: () => ({ answer: { type: "multiple_choice", optionId: "a" } }),
     session: true,
   },
+  {
+    method: "POST",
+    path: "/api/practice/sessions/:session/give-up",
+    body: () => ({ index: 0, timeTakenMs: 1000 }),
+    session: true,
+  },
+  { method: "PUT", path: "/api/practice/saved/:q", session: true },
+  { method: "DELETE", path: "/api/practice/saved/:q", session: true },
   {
     method: "POST",
     path: "/api/practice/sessions/:session/reveal",

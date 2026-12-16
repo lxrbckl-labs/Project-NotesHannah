@@ -167,6 +167,8 @@ export interface PresentedQuestion {
   view: QuestionView;
   /** She marks herself on this one (or on a part of it): ask for `reveal` before she does. */
   selfGraded: boolean;
+  /** She saved it to come back to later. */
+  saved: boolean;
 }
 
 export interface AttemptView {
@@ -175,8 +177,11 @@ export interface AttemptView {
   position: number | null;
   questionId: string;
   variantSeed: number | null;
-  answer: practice.Answer;
+  /** Null when she gave up instead of answering. */
+  answer: practice.Answer | null;
   result: practice.GradeResult;
+  /** She gave up: no answer of hers, counted as wrong, the correct answer shown. */
+  gaveUp: boolean;
   timeTakenMs: number;
   at: string;
 }
@@ -208,6 +213,10 @@ export interface SessionItemResult {
   timeTakenMs: number | null;
   answer: practice.Answer | null;
   result: practice.GradeResult | null;
+  /** She gave up on it instead of answering (it counts as incorrect). */
+  gaveUp: boolean;
+  /** She saved it to come back to later. */
+  saved: boolean;
   tags: string[];
   conceptIds: string[];
   nodeIds: string[];
@@ -244,6 +253,18 @@ export interface NotebookItem extends practice.NotebookEntry {
 export interface NotebookView {
   items: NotebookItem[];
   counts: { total: number; byType: Partial<Record<QuestionType, number>> };
+}
+
+export interface SavedItem {
+  questionId: string;
+  type: QuestionType;
+  savedAt: string;
+  question: QuestionSummary;
+}
+
+export interface SavedView {
+  items: SavedItem[];
+  counts: { total: number };
 }
 
 export interface AreaView extends practice.AreaStat {
@@ -356,6 +377,7 @@ interface AttemptRow {
   score: number;
   time_taken_ms: number;
   at: string;
+  gave_up: number;
 }
 
 interface CardRow {
@@ -473,14 +495,22 @@ export function createPracticeService(
     sessionAttempts: db.prepare("SELECT * FROM attempts WHERE session_id = ? ORDER BY position"),
     insertAttempt: db.prepare(
       `INSERT INTO attempts (id, user_id, session_id, position, question_id, variant_seed, answer_type,
-         answer, result, correct, score, time_taken_ms, at)
+         answer, result, correct, score, time_taken_ms, at, gave_up)
        VALUES (@id, @user_id, @session_id, @position, @question_id, @variant_seed, @answer_type,
-         @answer, @result, @correct, @score, @time_taken_ms, @at)`,
+         @answer, @result, @correct, @score, @time_taken_ms, @at, @gave_up)`,
     ),
     history: db.prepare(
       "SELECT question_id, at, answer_type, correct, score FROM attempts WHERE user_id = ? ORDER BY at, seq",
     ),
+    savedOne: db.prepare("SELECT 1 FROM saved_questions WHERE user_id = ? AND question_id = ?"),
+    insertSaved: db.prepare(
+      "INSERT OR IGNORE INTO saved_questions (user_id, question_id, saved_at) VALUES (?, ?, ?)",
+    ),
+    deleteSaved: db.prepare("DELETE FROM saved_questions WHERE user_id = ? AND question_id = ?"),
   };
+
+  const isSaved = (userId: string, questionId: string) =>
+    q.savedOne.get(userId, questionId) !== undefined;
 
   const questionRow = (userId: string, id: string) =>
     q.question.get(id, userId) as QuestionRow | undefined;
@@ -1249,8 +1279,9 @@ export function createPracticeService(
       position: r.position,
       questionId: r.question_id,
       variantSeed: r.variant_seed,
-      answer: JSON.parse(r.answer) as practice.Answer,
+      answer: JSON.parse(r.answer) as practice.Answer | null,
       result: JSON.parse(r.result) as practice.GradeResult,
+      gaveUp: r.gave_up === 1,
       timeTakenMs: r.time_taken_ms,
       at: r.at,
     };
@@ -1268,6 +1299,11 @@ export function createPracticeService(
       for (const n of scope.nodeIds) if (!tree.nodes.has(n)) throw notFoundNode(n);
     }
     if (scope.kind === "exam") examNodes(userId, tree, scope.examId);
+    if (scope.kind === "questions") {
+      // Only her visible questions: an unknown, trashed or someone else's id is simply not there.
+      const wanted = new Set(scope.questionIds);
+      return pool.filter((p) => wanted.has(p.question.id));
+    }
     if (scope.kind === "missed" || scope.kind === "due") {
       let out = pool;
       if (scope.examId) {
@@ -1299,6 +1335,7 @@ export function createPracticeService(
       type: item.type,
       view: questionView(question, item.shuffleSeed, item.variantSeed),
       selfGraded: hasSelfGraded(question),
+      saved: isSaved(row.user_id, item.questionId),
     };
   }
 
@@ -1376,6 +1413,10 @@ export function createPracticeService(
       case "missed":
         scope = { kind: "missed" };
         break;
+      case "questions":
+        // The pool is already just these questions.
+        scope = { kind: "all" };
+        break;
       case "exam":
         scope = input.scope;
         break;
@@ -1421,6 +1462,8 @@ export function createPracticeService(
         return "No flashcards or scheduled questions are due (or none match the formats).";
       case "exam":
         return "Nothing is filed under the lectures this exam covers yet, or none match the formats.";
+      case "questions":
+        return "None of those questions can be practised now (they may be in the trash), or none match the formats.";
       default:
         return "Nothing is filed there yet, or none of it matches the formats. Try other formats or a wider scope.";
     }
@@ -1543,10 +1586,10 @@ export function createPracticeService(
 
   function cardRating(
     question: Question,
-    answer: practice.Answer,
+    answer: practice.Answer | null,
     result: practice.GradeResult,
   ): practice.ReviewRating {
-    return question.type === "flashcard" && answer.type === "flashcard"
+    return question.type === "flashcard" && answer?.type === "flashcard"
       ? answer.rating
       : practice.ratingFromGrade(result);
   }
@@ -1555,7 +1598,7 @@ export function createPracticeService(
   function reviewCardFor(
     userId: string,
     question: Question,
-    answer: practice.Answer,
+    answer: practice.Answer | null,
     result: practice.GradeResult,
     at: string,
   ): AnswerOutcome["schedule"] {
@@ -1573,61 +1616,43 @@ export function createPracticeService(
     return { rating, intervalDays: out.intervalDays, due: out.card.due };
   }
 
-  /** Grade an answer on the server and store the attempt. */
-  function submitAnswer(auth: AuthContext, sessionId: string, rawInput: unknown): AnswerOutcome {
-    assertSession(auth, "Answering a practice question");
-    const input = rawInput as {
-      position?: number | undefined;
-      answer?: unknown;
-      timeTakenMs?: number | undefined;
-    };
+  /** An open session, or the reason answers are closed. */
+  function openSession(auth: AuthContext, sessionId: string): SessionRow {
     const row = sessionRow(auth.userId, sessionId);
     if (row.status !== "active") {
       throw new AppError("conflict", `This session is ${row.status}; answers are closed.`, {
         hint: "Start a new session to keep practicing.",
       });
     }
+    return row;
+  }
+
+  const alreadyAnswered = (position: number) =>
+    new AppError("conflict", `Question ${position + 1} was already answered.`, {
+      hint: "Each question is answered once. Ask for the next question, or finish the session.",
+    });
+
+  /**
+   * Store one attempt (an answer, or giving up), update the card and close the session when
+   * nothing is left. Shared by answering and giving up, so both return the same outcome.
+   */
+  function recordAttempt(
+    auth: AuthContext,
+    row: SessionRow,
+    attempts: readonly AttemptRow[],
+    position: number,
+    question: Question,
+    answer: practice.Answer | null,
+    result: practice.GradeResult,
+    timeTakenMs: number | undefined,
+  ): AnswerOutcome {
     const items = itemsOf(row);
-    const attempts = attemptsOf(row.id);
-    const done = new Set(attempts.map((a) => a.position));
-    let position = input.position;
-    if (position === undefined) {
-      const open = nextOpen(row, attempts);
-      if (!open) {
-        throw new AppError("conflict", "Every question in this session has been answered.", {
-          hint: "Finish the session to see the results.",
-        });
-      }
-      position = open.position;
-    }
-    const item = items[position];
-    if (!item) throw badPosition(position, items.length);
-    if (done.has(position)) {
-      throw new AppError("conflict", `Question ${position + 1} was already answered.`, {
-        hint: "Each question is answered once. Ask for the next question, or finish the session.",
-      });
-    }
-    const qrow = questionRow(auth.userId, item.questionId);
-    if (!qrow) throw questionGone();
-    const question = parseQuestion(qrow);
+    const item = items[position] as practice.SessionItem;
     const variantSeed = usesVariants(question) ? item.variantSeed : null;
-    // The grade is made here, from the stored question; nothing the client says about correctness is read.
-    const result = practice.grade(question, input.answer, { variantSeed: item.variantSeed });
-    if (result.malformed) {
-      throw new AppError(
-        "invalid_input",
-        `That answer cannot be read for a ${question.type} question: ${result.feedback.map((f) => f.message).join(" ")}`,
-        {
-          hint: "Send the answer in the shape of the question type; the question view shows what it has.",
-          example: result.correctAnswer.data,
-        },
-      );
-    }
-    const answer = input.answer as practice.Answer;
     const at = nowIso();
     let last = row.started_at;
     for (const a of attempts) if (a.at > last) last = a.at;
-    const taken = input.timeTakenMs ?? Math.max(0, Date.parse(at) - Date.parse(last));
+    const taken = timeTakenMs ?? Math.max(0, Date.parse(at) - Date.parse(last));
     const attemptId = newId("attempt", Date.parse(at));
     const outcome = db.transaction(() => {
       try {
@@ -1638,23 +1663,21 @@ export function createPracticeService(
           position,
           question_id: question.id,
           variant_seed: variantSeed,
-          answer_type: answer.type,
+          // The question's type when she gave up: the notebook rule reads the type from here.
+          answer_type: answer?.type ?? question.type,
           answer: json(answer),
           result: json(result),
           correct: result.correct ? 1 : 0,
           score: result.score,
           time_taken_ms: taken,
           at,
+          gave_up: answer === null ? 1 : 0,
         });
       } catch (e) {
         if ((e as { code?: string }).code === "SQLITE_CONSTRAINT_UNIQUE") {
-          throw new AppError(
-            "conflict",
-            `Question ${(position as number) + 1} was already answered.`,
-            {
-              hint: "Each question is answered once.",
-            },
-          );
+          throw new AppError("conflict", `Question ${position + 1} was already answered.`, {
+            hint: "Each question is answered once.",
+          });
         }
         throw e;
       }
@@ -1682,6 +1705,104 @@ export function createPracticeService(
       progress: { answered: outcome.answered, total: items.length, finished: outcome.finished },
       next: outcome.next,
     };
+  }
+
+  /** Grade an answer on the server and store the attempt. */
+  function submitAnswer(auth: AuthContext, sessionId: string, rawInput: unknown): AnswerOutcome {
+    assertSession(auth, "Answering a practice question");
+    const input = rawInput as {
+      position?: number | undefined;
+      answer?: unknown;
+      timeTakenMs?: number | undefined;
+    };
+    const row = openSession(auth, sessionId);
+    const items = itemsOf(row);
+    const attempts = attemptsOf(row.id);
+    const done = new Set(attempts.map((a) => a.position));
+    let position = input.position;
+    if (position === undefined) {
+      const open = nextOpen(row, attempts);
+      if (!open) {
+        throw new AppError("conflict", "Every question in this session has been answered.", {
+          hint: "Finish the session to see the results.",
+        });
+      }
+      position = open.position;
+    }
+    const item = items[position];
+    if (!item) throw badPosition(position, items.length);
+    if (done.has(position)) throw alreadyAnswered(position);
+    const qrow = questionRow(auth.userId, item.questionId);
+    if (!qrow) throw questionGone();
+    const question = parseQuestion(qrow);
+    // The grade is made here, from the stored question; nothing the client says about correctness is read.
+    const result = practice.grade(question, input.answer, { variantSeed: item.variantSeed });
+    if (result.malformed) {
+      throw new AppError(
+        "invalid_input",
+        `That answer cannot be read for a ${question.type} question: ${result.feedback.map((f) => f.message).join(" ")}`,
+        {
+          hint: "Send the answer in the shape of the question type; the question view shows what it has.",
+          example: result.correctAnswer.data,
+        },
+      );
+    }
+    return recordAttempt(
+      auth,
+      row,
+      attempts,
+      position,
+      question,
+      input.answer as practice.Answer,
+      result,
+      input.timeTakenMs,
+    );
+  }
+
+  /**
+   * She gives up on the question in front of her: it is recorded as a wrong answer with no answer
+   * of hers, and the outcome shows the correct answer, exactly as after a wrong answer. Only the
+   * current question can be given up, and not a flashcard or free response (those have a reveal).
+   */
+  function giveUp(
+    auth: AuthContext,
+    sessionId: string,
+    position: number,
+    timeTakenMs?: number,
+  ): AnswerOutcome {
+    assertSession(auth, "Giving up on a practice question");
+    const row = openSession(auth, sessionId);
+    const items = itemsOf(row);
+    const item = items[position];
+    if (!item) throw badPosition(position, items.length);
+    const attempts = attemptsOf(row.id);
+    if (attempts.some((a) => a.position === position)) throw alreadyAnswered(position);
+    const current = nextOpen(row, attempts);
+    if (current?.position !== position) {
+      throw new AppError(
+        "conflict",
+        `Question ${position + 1} is not the one being answered now.`,
+        {
+          hint: current
+            ? `Only the current question can be given up: position ${current.position}.`
+            : "Every question in this session has been answered.",
+        },
+      );
+    }
+    const qrow = questionRow(auth.userId, item.questionId);
+    if (!qrow) throw questionGone();
+    const question = parseQuestion(qrow);
+    if (question.type === "flashcard" || question.type === "free_response") {
+      throw new AppError(
+        "invalid_input",
+        `A ${typeWords(question.type)} question cannot be given up.`,
+        {
+          hint: "She shows its answer with reveal and marks herself instead.",
+        },
+      );
+    }
+    const result = practice.gaveUpResult(question, { variantSeed: item.variantSeed });
+    return recordAttempt(auth, row, attempts, position, question, null, result, timeTakenMs);
   }
 
   function finishSession(auth: AuthContext, sessionId: string): SessionResults {
@@ -1771,8 +1892,10 @@ export function createPracticeService(
         points: result ? result.points : null,
         maxPoints: result ? result.maxPoints : null,
         timeTakenMs: a ? a.time_taken_ms : null,
-        answer: a ? (JSON.parse(a.answer) as practice.Answer) : null,
+        answer: a ? (JSON.parse(a.answer) as practice.Answer | null) : null,
         result,
+        gaveUp: a?.gave_up === 1,
+        saved: isSaved(auth.userId, it.questionId),
         tags: data?.tags ?? [],
         conceptIds: data?.conceptIds ?? [],
         nodeIds: nodes.get(it.questionId) ?? [],
@@ -1825,6 +1948,45 @@ export function createPracticeService(
       items: page.map(attemptView),
       nextCursor: rows.length > limit && last ? encodeSeq(last.seq) : null,
     };
+  }
+
+  // ---- saved for later --------------------------------------------------------------
+
+  /** The questions she saved, newest first. A trashed one, or one with no live home, is left out. */
+  function listSaved(auth: AuthContext): SavedView {
+    const rows = db
+      .prepare(
+        `SELECT q.*, s.saved_at AS saved_at FROM saved_questions s
+           JOIN questions q ON q.id = s.question_id AND q.user_id = s.user_id
+          WHERE s.user_id = ? AND ${VISIBLE}
+          ORDER BY s.saved_at DESC, q.seq DESC`,
+      )
+      .all(auth.userId) as Array<QuestionRow & { saved_at: string }>;
+    const sums = summaries(auth.userId, rows);
+    const items = rows.map((r, i) => ({
+      questionId: r.id,
+      type: r.type,
+      savedAt: r.saved_at,
+      question: sums[i] as QuestionSummary,
+    }));
+    return { items, counts: { total: items.length } };
+  }
+
+  /**
+   * Save a question for later, or take it off the list. Hers only, from her browser session.
+   * Saving twice or removing twice is fine. A trashed question cannot be saved but can be removed.
+   */
+  function setSaved(auth: AuthContext, questionId: string, saved: boolean): { saved: boolean } {
+    assertSession(auth, saved ? "Saving a question" : "Removing a saved question");
+    if (saved) {
+      const row = visibleRow(auth.userId, questionId);
+      if (row.trashed_at !== null) throw notFoundQuestion();
+      q.insertSaved.run(auth.userId, questionId, nowIso());
+    } else {
+      if (!questionRow(auth.userId, questionId)) throw notFoundQuestion();
+      q.deleteSaved.run(auth.userId, questionId);
+    }
+    return { saved };
   }
 
   // ---- notebook, weak areas ----------------------------------------------------------
@@ -2220,12 +2382,15 @@ export function createPracticeService(
     getItem,
     reveal,
     submitAnswer,
+    giveUp,
     finishSession,
     abandonSession,
     skipQuestion,
     results,
     // her progress
     notebook,
+    listSaved,
+    setSaved,
     weakAreas,
     dueList,
     coverageStats,

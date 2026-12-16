@@ -3,10 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   CalendarPlus,
   CalendarRange,
+  Check,
   ChevronDown,
   ChevronsDownUp,
   ChevronsUpDown,
   History,
+  ListCollapse,
   Star,
   Trash2,
   Upload,
@@ -18,6 +20,7 @@ import { Page, SectionTitle } from "../../components/Page";
 import { ActionBar, ActionButton, ActionDivider, ActionLink } from "../../components/ui/action-bar";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import { ActionMenu, type MenuEntry } from "../../components/ui/menu";
 import { EmptyState, ErrorState, LoadingList } from "../../components/ui/states";
 import { UpcomingExamsCard } from "../exams";
 import { Kbd, useHotkey, useHotkeyAria } from "../hotkeys";
@@ -104,6 +107,14 @@ function useScrollMemory(ready: boolean) {
   }, [ready, tree]);
 }
 
+/** Whether the chosen term has been opened since the app was loaded: once is enough. */
+let defaultApplied = false;
+
+/** For tests: as if the app had just been loaded. */
+export function resetDefaultTermForTests() {
+  defaultApplied = false;
+}
+
 export function LibraryHome() {
   const client = useQueryClient();
   const terms = useChildren(null);
@@ -118,6 +129,43 @@ export function LibraryHome() {
   useEffect(() => {
     if (terms.data) seed(terms.data.map((t) => t.id));
   }, [terms.data, seed]);
+
+  // The term she chose to find open: applied once each time the app is loaded, then the tree is hers to
+  // open and close as she likes until the next load. A chosen term that is gone since is forgotten.
+  const { defaultTerm, openOnly, setDefaultTerm } = tree;
+  useEffect(() => {
+    if (!terms.data || !defaultTerm || defaultApplied) return;
+    defaultApplied = true;
+    const ids = terms.data.map((t) => t.id);
+    if (ids.includes(defaultTerm)) openOnly(defaultTerm, ids);
+    else setDefaultTerm(null);
+  }, [terms.data, defaultTerm, openOnly, setDefaultTerm]);
+
+  const openEntries: MenuEntry[] = [
+    { type: "label", text: "Open when the library loads" },
+    {
+      type: "item",
+      label: "As I left it",
+      icon: defaultTerm ? null : <Check size={16} aria-hidden />,
+      onSelect: () => setDefaultTerm(null),
+    },
+    { type: "separator" },
+    ...(terms.data ?? []).map(
+      (term): MenuEntry => ({
+        type: "item",
+        label: nodeTitle(term),
+        icon: defaultTerm === term.id ? <Check size={16} aria-hidden /> : null,
+        onSelect: () => {
+          defaultApplied = true;
+          setDefaultTerm(term.id);
+          openOnly(
+            term.id,
+            (terms.data ?? []).map((t) => t.id),
+          );
+        },
+      }),
+    ),
+  ];
 
   useScrollMemory(!!terms.data);
 
@@ -137,19 +185,13 @@ export function LibraryHome() {
       {/* Files dropped on the library home go to the inbox, like its Upload files button. */}
       <PageFileDrop target={{ nodeId: null, label: "the inbox" }} />
       {/* No greeting card (Alex, 2026-11-16): the page opens on what she had open last. */}
-      <div className="mb-5 flex items-end justify-between gap-4">
-        <h1 className="font-display text-heading font-semibold leading-tight md:text-display">
-          Library
-        </h1>
+      {/* No visible title (Alex, 2026-12-15): the sidebar already says where she is. The pills keep the right. */}
+      <div className="mb-3 flex items-end justify-end">
+        <h1 className="sr-only">Library</h1>
         <PillCluster className="-mb-1" />
       </div>
 
-      <FoldSection
-        id="recents"
-        title="Recently Opened"
-        hotkey="library.foldRecents"
-        className="mb-4"
-      >
+      <FoldSection id="recents" title="Recents" hotkey="library.foldRecents" className="mb-4">
         <ItemStrip
           query={recents}
           empty="Things you open show up here."
@@ -157,7 +199,7 @@ export function LibraryHome() {
         />
       </FoldSection>
 
-      {/* Favorites sits right under Recently Opened (Alex, 2026-11-21). Concepts and References live in the sidebar, and in Settings on a phone (2026-11-22). */}
+      {/* Favorites sits right under Recents (Alex, 2026-11-21). Concepts and References live in the sidebar, and in Settings on a phone (2026-11-22). */}
       <FoldSection
         id="favourites"
         title="Favorites"
@@ -187,6 +229,18 @@ export function LibraryHome() {
                 label="Collapse all"
                 hotkey="library.collapseAll"
                 onClick={() => tree.collapseAll()}
+              />
+              <ActionMenu
+                label="Open when the library loads"
+                entries={openEntries}
+                trigger={
+                  <ActionButton
+                    icon={<ListCollapse aria-hidden />}
+                    label="Term to open"
+                    data-testid="default-term"
+                    className={defaultTerm ? "text-accent" : undefined}
+                  />
+                }
               />
               <ActionDivider />
               <ActionButton

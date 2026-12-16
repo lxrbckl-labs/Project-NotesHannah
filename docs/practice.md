@@ -239,6 +239,21 @@ variant seed fixes a calculation's numbers, the shuffle seed fixes option order 
 `Attempt`: `id`, `sessionId` (null for a one-off such as a flashcard review), `questionId`, `variantSeed` (null if
 no variants), `answer`, `result` (a GradeResult), `timeTakenMs`, `at`.
 
+**Giving up.** In a session she can give up on the current question instead of answering it (Give up in the
+player; `POST /api/practice/sessions/:id/give-up`). Not for flashcards and free responses, which already show
+their answer before she marks herself. The attempt is stored with no answer (`answer` is `null`, the
+`gave_up` column is 1, migration `1020`) and the result of `gaveUpResult(question)`: incorrect, no points,
+the correct answer filled in, one feedback line with code `gave_up` (a case gives every part the same result).
+It counts as a wrong answer everywhere a wrong answer counts (the notebook, weak areas, results, the calendar),
+because she did not know it. The player and the results say "You gave up" where they would say "Not quite".
+
+**Saved questions.** She can save any question for later (Save above the question, in the player and on the
+results). The list is per user on the server (`saved_questions`, migration `1020`), so it follows her to every
+device, and it is separate from the notebook: a saved question stays until she removes it, whatever her answers.
+A trashed question drops out of the list and comes back on restore; one deleted for good leaves it. The
+Notebook screen shows it under Saved, where she can practice one or all of them (a session with scope
+`{ kind: "questions", questionIds }`).
+
 `buildSession({ id, startedAt, scope, formats, length, seed, pool, history? })` is pure and reproducible (same input,
 same session, whatever order the pool arrives in).
 - `pool` is `{ question, nodeIds, examIds }[]`; the server fills `nodeIds` (the lecture and every folder above it)

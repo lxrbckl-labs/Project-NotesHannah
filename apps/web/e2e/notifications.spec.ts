@@ -53,7 +53,7 @@ test("a new notification is a card in the corner that stays until she closes it"
   await expect(cards(page)).toHaveCount(0);
 });
 
-test("the notifications button keeps the older ones, and Clear all empties the list", async ({
+test("the notifications button keeps the older ones, and Clear empties the list", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name === "phone", "A phone has no app bar: the list is in Settings.");
@@ -76,7 +76,7 @@ test("the notifications button keeps the older ones, and Clear all empties the l
   // Newest first.
   await expect(rows.first()).toContainText("Second thing done");
   await expect(rows.nth(1)).toContainText("First thing done");
-  await page.getByRole("button", { name: "Clear all" }).click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(rows).toHaveCount(0);
   await expect(page.getByTestId("notification-list")).toContainText("Nothing here");
   await expect(cards(page)).toHaveCount(0);
@@ -99,7 +99,7 @@ test("on a phone the list is on the Settings page", async ({ page }, testInfo) =
   await openSettings(page);
   const list = page.getByTestId("notification-list");
   await expect(list.getByTestId("notification-row")).toHaveCount(1);
-  await list.getByRole("button", { name: "Clear all" }).click();
+  await list.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(list.getByTestId("notification-row")).toHaveCount(0);
 });
 

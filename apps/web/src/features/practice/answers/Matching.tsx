@@ -84,8 +84,10 @@ export function Matching({
             {question.lefts.map((l, li) => {
               const right = chosen(l.id);
               const isActive = active === l.id;
-              const good =
-                result && right !== null ? same(right, correctMap.get(l.id) ?? "") : null;
+              // No match at all once graded (she gave up) is not correct, so the right one is shown.
+              const good = result
+                ? right !== null && same(right, correctMap.get(l.id) ?? "")
+                : null;
               const hue = result
                 ? good
                   ? FEEDBACK_HUE.correct

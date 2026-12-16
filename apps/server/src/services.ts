@@ -43,6 +43,11 @@ import {
   type PracticePort,
   type PracticeService,
 } from "./domains/practice/index.js";
+import {
+  createPushService,
+  type PushService,
+  type PushServiceOptions,
+} from "./domains/push/index.js";
 import { createReferencesService, type ReferencesService } from "./domains/references/index.js";
 import {
   createDbTargetLookup,
@@ -54,7 +59,10 @@ import { createSearchService, type SearchService } from "./domains/search/index.
 
 /** What the services need from the running server. */
 export interface ServicesDeps {
-  config: Pick<Config, "DATA_DIR" | "APP_ORIGIN"> & Partial<Pick<Config, "RXNORM_CHECK">>;
+  config: Pick<Config, "DATA_DIR" | "APP_ORIGIN"> &
+    Partial<
+      Pick<Config, "RXNORM_CHECK" | "VAPID_PUBLIC_KEY" | "VAPID_PRIVATE_KEY" | "VAPID_SUBJECT">
+    >;
   db: Db;
   /** Milliseconds since the epoch. */
   now: () => number;
@@ -67,6 +75,8 @@ export interface ServicesOptions {
   revisionCap?: number;
   /** The drug-name check. Default: RxNav when `config.RXNORM_CHECK`, otherwise none. */
   nameChecker?: DrugNameChecker | undefined;
+  /** Push notifications for updates: a fake sender in tests. Default: web-push when the keys are set. */
+  push?: PushServiceOptions;
 }
 
 /**
@@ -88,6 +98,8 @@ export interface Services {
   marginNotes: MarginNotesService;
   /** Short messages left for her about things done in her account (docs/notifications.md). */
   notifications: NotificationsService;
+  /** Push notifications for updates to the browsers she turned them on in (docs/push.md). */
+  push: PushService;
   /** "What changed since" (H9). Every domain's changes land here. */
   changes: ChangeFeed;
   /** What agents did, in plain words (H10). */
@@ -294,6 +306,7 @@ export function createServices(deps: ServicesDeps, options: ServicesOptions = {}
   later.marginNotes = marginNotes;
 
   const notifications = createNotificationsService({ db, now });
+  const push = createPushService({ db, now, config: deps.config }, options.push);
 
   const search = createSearchService({
     library,
@@ -316,6 +329,7 @@ export function createServices(deps: ServicesDeps, options: ServicesOptions = {}
     references,
     marginNotes,
     notifications,
+    push,
     changes,
     activity,
     search,

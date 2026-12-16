@@ -698,12 +698,12 @@ export const SECTIONS: GuideSection[] = [
       { kind: "h3", text: "Sessions" },
       {
         kind: "p",
-        text: "If you leave a session, your place is saved. Pick up where you left off from the start screen. When you finish, the results show how you did by topic and by type of question.",
+        text: "If you leave a session, your place is saved. Pick up where you left off from the start screen. When you finish, the results show how you did by topic and by type of question. If you do not know an answer, press Give up at the bottom to see the right one without typing anything. It counts as a miss, so the question goes into your notebook. To keep a question for later, press Save above it.",
       },
       { kind: "h3", text: "The missed questions notebook" },
       {
         kind: "p",
-        text: "Every question you get wrong goes into the Notebook automatically. Answer it correctly and it leaves. A calculation has to be right twice in a row before it leaves, because one right answer can be luck.",
+        text: "Every question you get wrong goes into the Notebook automatically. Answer it correctly and it leaves. A calculation has to be right twice in a row before it leaves, because one right answer can be luck. The questions you saved are in the Notebook too, under Saved, until you remove them.",
       },
       { kind: "h3", text: "Flashcards" },
       {
@@ -904,7 +904,7 @@ export const SECTIONS: GuideSection[] = [
         kind: "list",
         items: [
           "**Light and dark:** Settings, then Appearance. Follow your device, or choose light or dark.",
-          "**Your tab bar:** on a phone, Settings, then Tab bar, shows a copy of the bar along the bottom. Drag the icons into the order you want, for example Settings at the far left, and press Save. The real bar changes when you save, and the order is kept for your account on every device. If you would rather not drag, tap an icon and use Move left and Move right, or the arrow keys. Reset puts the usual order back.",
+          "**Your tab bar:** on a phone, Settings, then Tab bar, shows a copy of the bar along the bottom. Drag the icons into the order you want, for example Settings at the far left, and press Save. The real bar changes when you save, and the order is kept for your account on every device. With a keyboard, pick an icon and use the arrow keys. Reset puts the usual order back.",
           "**The bar across the top** (tablet and computer) holds everything in one row: the button that shows or hides the sidebar at its left end, the search, your open tabs, the plus for a new tab, and at its right end, in the library on a computer, the button for the details panel.",
           "**Open tabs** (tablet and computer) keep several pages side by side, for example a lecture note in one and the calendar in another. Press the plus in the top bar, or `⌥T` (`Alt+T`), for a new tab. Each tab remembers its page and how far down you were. `⌥]` and `⌥[` move to the next and the previous tab, and `⌥W` closes the one you are on. Hold `⌘` (`Ctrl`) and click any link to open it in a new tab behind the page you are on. When there are more tabs than fit, slide the row sideways. Your tabs are remembered in this browser; you can have up to 12.",
           "**Home page:** the pill button at the top left takes you home. Settings, then Home page, chooses where that is: Library, Practice, Calendar, Inbox, Concepts, References, Requests or Activity. The choice is kept for your account.",

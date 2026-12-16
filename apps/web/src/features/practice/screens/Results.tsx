@@ -18,6 +18,7 @@ import type {
 import { TYPE_LABELS } from "../types";
 import { FeedbackPanel, VERDICT_HUE, VerdictIcon, verdict } from "../ui/Feedback";
 import { QUIET } from "../ui/quiet";
+import { SaveToggle } from "../ui/SaveToggle";
 
 function encouragement(accuracy: number | null, answered: number): string {
   if (answered === 0 || accuracy === null) return "Nothing answered this time. That is fine.";
@@ -185,31 +186,40 @@ function ReviewRow({
     <li>
       <Card padding="none" className="overflow-hidden">
         <Collapsible.Root data-testid={`review-${item.index}`}>
-          <Collapsible.Trigger className="group flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left">
-            <span
-              aria-hidden
-              data-hue={v ? VERDICT_HUE[v.tone] : FEEDBACK_HUE.skipped}
-              data-feedback={v ? undefined : "skipped"}
-              className="grid size-8 shrink-0 place-items-center rounded-pill border border-tone-border bg-tone-soft text-tone-text"
-            >
-              <VerdictIcon tone={v ? v.tone : "skipped"} size={16} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-body font-medium">
-                {shortPrompt(item.question, 90)}
+          {/* Save sits beside the row's button, not inside it: a button cannot hold another. */}
+          <div className="flex items-center">
+            <Collapsible.Trigger className="group flex min-h-16 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left">
+              <span
+                aria-hidden
+                data-hue={v ? VERDICT_HUE[v.tone] : FEEDBACK_HUE.skipped}
+                data-feedback={v ? undefined : "skipped"}
+                className="grid size-8 shrink-0 place-items-center rounded-pill border border-tone-border bg-tone-soft text-tone-text"
+              >
+                <VerdictIcon tone={v ? v.tone : "skipped"} size={16} />
               </span>
-              <span className="block text-caption text-text-muted">
-                {TYPE_LABELS[item.question.type]} · {v ? v.title : "Skipped"}
-                {item.timeTakenMs > 0 && ` · ${formatDuration(item.timeTakenMs)}`}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body font-medium">
+                  {shortPrompt(item.question, 90)}
+                </span>
+                <span className="block text-caption text-text-muted">
+                  {TYPE_LABELS[item.question.type]} · {v ? v.title : "Skipped"}
+                  {item.timeTakenMs > 0 && ` · ${formatDuration(item.timeTakenMs)}`}
+                </span>
               </span>
-            </span>
-            <ChevronDown
-              size={18}
-              aria-hidden
-              className="shrink-0 text-text-muted transition-transform duration-(--duration-fast) group-data-[state=open]:rotate-180"
+              <ChevronDown
+                size={18}
+                aria-hidden
+                className="shrink-0 text-text-muted transition-transform duration-(--duration-fast) group-data-[state=open]:rotate-180"
+              />
+              <span className="sr-only">Show review</span>
+            </Collapsible.Trigger>
+            <SaveToggle
+              store={store}
+              questionId={item.question.questionId}
+              saved={item.question.saved}
+              className="mr-3 shrink-0"
             />
-            <span className="sr-only">Show review</span>
-          </Collapsible.Trigger>
+          </div>
           <Collapsible.Content className="border-t border-border px-4 py-5">
             {item.outcome ? (
               <div className="space-y-6">

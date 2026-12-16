@@ -15,6 +15,14 @@ const OriginString = z.string().refine(
   { message: 'Expected an origin like "https://notes.example.app" (no path, no trailing slash)' },
 );
 
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /** Comma-separated IP addresses or CIDR ranges, e.g. "172.16.0.0/12,127.0.0.1". */
 const ProxyList = z
   .string()
@@ -38,6 +46,20 @@ const ProxyList = z
       }),
     { message: "Expected comma-separated IP addresses or CIDR ranges" },
   );
+
+/** A VAPID key as `npx web-push generate-vapid-keys` prints it: URL-safe base64 of a fixed number of bytes. */
+function vapidKey(bytes: number, name: string) {
+  return z
+    .string()
+    .optional()
+    .transform((value) => (value?.trim() ? value.trim() : undefined))
+    .refine(
+      (value) =>
+        value === undefined ||
+        (/^[A-Za-z0-9_-]+$/.test(value) && Buffer.from(value, "base64url").length === bytes),
+      { message: `Expected the ${name} that \`npx web-push generate-vapid-keys\` prints` },
+    );
+}
 
 const envSchema = z
   .object({
@@ -64,6 +86,23 @@ const envSchema = z
         message: 'Expected "1" (on) or "0" (off, the default)',
       })
       .transform((value) => value === "1"),
+    /**
+     * Push notifications for updates (docs/push.md). Both keys, or neither: without them push is simply off.
+     * Make the pair once with `npx web-push generate-vapid-keys`. The private key is a secret.
+     */
+    VAPID_PUBLIC_KEY: vapidKey(65, "public key"),
+    VAPID_PRIVATE_KEY: vapidKey(32, "private key"),
+    /**
+     * Who is sending, told to the push services so they can reach whoever runs the app. An https address;
+     * defaults to APP_ORIGIN. Only needed when APP_ORIGIN is not https (local development).
+     */
+    VAPID_SUBJECT: z
+      .string()
+      .optional()
+      .transform((value) => (value?.trim() ? value.trim() : undefined))
+      .refine((value) => value === undefined || isHttpsUrl(value), {
+        message: 'Expected an https address, e.g. "https://notes.example.app"',
+      }),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.APP_ORIGIN) {
@@ -73,11 +112,28 @@ const envSchema = z
         message: 'Required in production, e.g. "https://notes.example.app"',
       });
     }
+    if (!env.VAPID_PUBLIC_KEY !== !env.VAPID_PRIVATE_KEY) {
+      ctx.addIssue({
+        code: "custom",
+        path: [env.VAPID_PUBLIC_KEY ? "VAPID_PRIVATE_KEY" : "VAPID_PUBLIC_KEY"],
+        message: "Set both VAPID keys, or neither (push notifications are then off)",
+      });
+    }
+    // Push services only accept an https sender address, so a key pair without one would fail at every send.
+    if (env.VAPID_PUBLIC_KEY && !env.VAPID_SUBJECT && !isHttpsUrl(env.APP_ORIGIN ?? "")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["VAPID_SUBJECT"],
+        message:
+          'APP_ORIGIN is not https, so set VAPID_SUBJECT to an https address, e.g. "https://notes.example.app"',
+      });
+    }
   })
   .transform((env) => ({
     ...env,
     // Vite's dev server (which proxies /api) is the browser origin during development.
     APP_ORIGIN: env.APP_ORIGIN ?? "http://localhost:5173",
+    VAPID_SUBJECT: env.VAPID_SUBJECT ?? (env.VAPID_PUBLIC_KEY ? env.APP_ORIGIN : undefined),
   }));
 
 export type Config = z.infer<typeof envSchema>;

@@ -585,6 +585,7 @@ order.
 | `GET /api/practice/sessions/:id/next` | | `{ session, next }`: the first unanswered question, without its answer key; `null` when none is left |
 | `GET /api/practice/sessions/:id/items/:position` | | one position: unanswered `{ answered: false, question }`, or answered with her `attempt`, the `reveal` and the citations |
 | `POST /api/practice/sessions/:id/answer` | `{ position?, answer, timeTakenMs? }`. *Session.* | `AnswerOutcome` |
+| `POST /api/practice/sessions/:id/give-up` | `{ position, timeTakenMs? }` (`index` is accepted for `position`). Only the current question; not a flashcard or free response. Recorded as a wrong answer with no answer of hers (`answer: null`, `gaveUp: true`). *Session.* | `AnswerOutcome`, the same as `/answer`, with the correct answer |
 | `POST /api/practice/sessions/:id/reveal` | `{ position }`. *Session.* | `{ position, reveal }`: the key of a question she marks herself (flashcard, free response, and those parts of a case) |
 | `POST /api/practice/sessions/:id/finish` | none. *Session.* | `SessionResults`; finishing twice is fine |
 | `POST /api/practice/sessions/:id/skip` | `{ position }`. Sets a question aside; it comes back after the questions not yet seen, and answering it clears the mark. Kept on the server, so a session resumes the same on another device. *Session.* | `{ session }` (each item carries `skipped`) |
@@ -594,7 +595,8 @@ order.
 `scope` is one of `{ kind: "nodes", nodeIds }` (each and everything below it),
 `{ kind: "concepts", conceptIds }`, `{ kind: "exam", examId }`, `{ kind: "missed", examId?,
 nodeIds? }` (the notebook), `{ kind: "due", examId?, nodeIds? }` (flashcards and scheduled
-questions due now, most overdue first, then new cards) or `{ kind: "all" }`. `formats` limits
+questions due now, most overdue first, then new cards), `{ kind: "questions", questionIds }`
+(exactly these, 1 to 100; one from the notebook, or her saved ones) or `{ kind: "all" }`. `formats` limits
 the question types (all by default). Questions are chosen by the shared `buildSession`:
 questions whose last three answers were correct are set aside while others remain, each type's
 share follows how many of its questions are left, weak questions more likely, shuffled (features.md
@@ -641,6 +643,9 @@ session (`shortfall` says by how much); an empty one is `invalid_input` with a h
 | Method and path | Query | Returns |
 |---|---|---|
 | `GET /api/practice/notebook` | `nodeId`, `type` | `{ items: [{ questionId, type, timesMissed, firstMissedAt, lastMissedAt, correctRun, stillNeeds, question: QuestionSummary, reason }], counts: { total, byType } }`, newest miss first |
+| `GET /api/practice/saved` | | `{ items: [{ questionId, type, savedAt, question: QuestionSummary }], counts: { total } }`, newest first; a trashed question is left out |
+| `PUT /api/practice/saved/:questionId` | none. Saves it for later; saving twice is fine. *Session.* | `{ saved: true }` |
+| `DELETE /api/practice/saved/:questionId` | none. Takes it off the list; twice is fine. *Session.* | `{ saved: false }` |
 | `GET /api/practice/weak-areas` | `nodeId`, `minAttempts` (5), `minQuestions` (3), `weakBelow` (0.7) | `{ byTag, byConcept, byNode, unmatchedAttempts, thresholds }`; each area is `{ key, attempts, correct, accuracy, meanScore, questions, status, label }` with `status` `weak`, `ok` or `insufficient_data`; `label` is the readable path of a library area |
 | `GET /api/practice/due` | `nodeId`, `examId`, `type`, `limit`, `utcOffsetMinutes` | `{ items: [{ question, card, overdueDays, intervals }], counts: { due, new, total, byDay: [{ date, count }] } }` |
 
@@ -780,6 +785,21 @@ key gets `forbidden`. Request bodies are limited to 16 KB.
   `/login` and `/mcp` are `invalid_input`). Unknown fields are refused.
 - `from` is the API key's name for a key, and the person's own name for a session.
 - Clearing marks the rows (`cleared_at`) and closes any still new; nothing is deleted.
+
+## Push notifications for updates
+
+One message to each signed-up browser when the server starts on a newer version ([push.md](push.md)).
+Code: `apps/server/src/domains/push/`. Every route needs her browser session; an API key is `forbidden`.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/push` | none | `PushStatus`: `{ available, publicKey }`. `available` is false (and `publicKey` null) when the server has no VAPID keys. *Session.* |
+| `POST /api/push/subscribe` | the browser's `subscription.toJSON()`: `{ endpoint, keys: { p256dh, auth } }` | `{ subscribed: true }`. The same endpoint again replaces its row. `not_found` when push is off. *Session.* |
+| `POST /api/push/unsubscribe` | `{ endpoint }` | `{ removed }`: 1, or 0 when that browser is not hers or not signed up. *Session.* |
+
+- `endpoint` is an https address of at most 2048 characters; each key is URL-safe base64 of at most 256.
+  A body over 8 KB is `too_large`. Cross-origin POSTs are refused like every other change under `/api`.
+- At most 20 browsers per person: signing up a 21st drops her oldest.
 
 ## Requests
 
