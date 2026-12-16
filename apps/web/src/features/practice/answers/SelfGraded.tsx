@@ -11,6 +11,7 @@ import type {
   ServedFreeResponse,
 } from "../types";
 import { Markdown } from "../ui/Markdown";
+import { QuestionImage } from "../ui/QuestionImage";
 import { type AnswerProps, Prompt } from "./shared";
 
 type FlashAnswer = { type: "flashcard"; rating: ReviewRating };
@@ -111,9 +112,14 @@ export function Flashcard({
             <span className="text-label font-semibold uppercase tracking-wide text-text-muted">
               Front
             </span>
-            <div className="text-title font-medium md:text-heading" data-testid="card-front">
+            <div
+              className="text-title font-medium md:text-heading"
+              data-testid="card-front"
+              data-hl="front"
+            >
               <Markdown text={question.front} />
             </div>
+            <QuestionImage image={question.image} className="w-full" />
           </Card>
           <Card
             hue="accent"
@@ -243,6 +249,7 @@ export function FreeResponse({
   return (
     <div className="space-y-5" data-testid="answer-free_response">
       <Prompt text={question.prompt} />
+      <QuestionImage image={question.image} />
       <div>
         <label htmlFor="fr-text" className="mb-1.5 block text-ui font-medium text-text-muted">
           Your answer

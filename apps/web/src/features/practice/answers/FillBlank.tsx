@@ -4,6 +4,7 @@ import { FEEDBACK_HUE } from "../../../lib/roles";
 import { keepVisibleOnFocus } from "../lib/hooks";
 import type { ServedFillBlank } from "../types";
 import { Inline } from "../ui/Markdown";
+import { QuestionImage } from "../ui/QuestionImage";
 import type { AnswerProps } from "./shared";
 
 type FillAnswer = { type: "fill_blank"; blanks: string[] };
@@ -32,8 +33,14 @@ export function FillBlank({
       <p className="text-reading leading-[2.7] md:text-title md:leading-[2.7]">
         {pieces.map((piece, k) => {
           if (k % 2 === 0)
-            // biome-ignore lint/suspicious/noArrayIndexKey: static split of one string
-            return <Inline key={k} text={piece} />;
+            // Each stretch of words is its own highlight region, so the marks that appear beside the
+            // blanks after checking do not move the highlights after them.
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static split of one string
+              <span key={k} data-hl={`text:${k}`}>
+                <Inline text={piece} />
+              </span>
+            );
           const i = Number(piece) - 1;
           const fb = result?.feedback[i];
           const hue = result
@@ -93,6 +100,7 @@ export function FillBlank({
           );
         })}
       </p>
+      <QuestionImage image={question.image} />
       {!disabled && (
         <p className="text-ui text-text-muted">Press Enter to move to the next blank.</p>
       )}

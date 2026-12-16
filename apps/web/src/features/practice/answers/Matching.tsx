@@ -6,6 +6,7 @@ import { seriesHue } from "../../../lib/hues";
 import { FEEDBACK_HUE } from "../../../lib/roles";
 import { useFinePointer } from "../lib/hooks";
 import type { ServedMatching } from "../types";
+import { QuestionImage } from "../ui/QuestionImage";
 import { type AnswerProps, Prompt } from "./shared";
 
 type MatchAnswer = { type: "matching"; matches: { pairId: string; right: string }[] };
@@ -63,6 +64,7 @@ export function Matching({
       <legend className="mb-3 w-full">
         <Prompt text={question.prompt} />
       </legend>
+      <QuestionImage image={question.image} />
       {!disabled && (
         <p className="text-ui text-text-muted" id="match-help">
           {fine
@@ -79,7 +81,7 @@ export function Matching({
             Items
           </p>
           <ul className="space-y-2.5" aria-label="Items to match">
-            {question.lefts.map((l) => {
+            {question.lefts.map((l, li) => {
               const right = chosen(l.id);
               const isActive = active === l.id;
               const good =
@@ -132,7 +134,13 @@ export function Matching({
                       {linkOf(l.id)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-body font-medium">{l.text}</span>
+                      {/* Selectable inside the button, so she can highlight it (ui/Highlights.tsx). */}
+                      <span
+                        className="block select-text text-body font-medium"
+                        data-hl={`item:${li}`}
+                      >
+                        {l.text}
+                      </span>
                       <span
                         className={`mt-0.5 block text-ui ${right || result ? "" : "text-text-muted"}`}
                         data-testid={`match-${l.id}`}

@@ -31,7 +31,8 @@ export function Prompt({
   emphasiseNumbers?: boolean;
 }) {
   return (
-    <div id={id} className="text-reading font-medium md:text-title">
+    // `data-hl`: she can highlight the prompt (ui/Highlights.tsx).
+    <div id={id} className="text-reading font-medium md:text-title" data-hl="prompt">
       <Markdown text={text} {...(emphasiseNumbers ? { emphasiseNumbers } : {})} />
     </div>
   );

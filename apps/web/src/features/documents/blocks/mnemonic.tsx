@@ -1,8 +1,8 @@
-import { BLOCK_LIMITS, type BlockOf, type RichText } from "@notes/schema";
+import { BLOCK_LIMITS, type BlockOf, type RichText, richTextToPlain } from "@notes/schema";
 import { Sparkle } from "lucide-react";
 import { seriesHue } from "../../../lib/hues";
 import { RichField } from "../editor/RichField";
-import { AddButton, Eyebrow, PlainInput, RemoveButton, useBlockEdit } from "./common";
+import { AddButton, Eyebrow, LabelField, RemoveButton, useBlockEdit } from "./common";
 
 /** A mnemonic (D6): the device large, then each letter with what it stands for. */
 export function MnemonicBlock({ block }: { block: BlockOf<"mnemonic"> }) {
@@ -11,12 +11,12 @@ export function MnemonicBlock({ block }: { block: BlockOf<"mnemonic"> }) {
   const base = block.style?.color;
   // Each letter gets its own lively hue, unless the block has a color of its own.
   const toneFor = (i: number) => base ?? seriesHue(i);
-  const setPart = (i: number, value: { key?: string; meaning?: RichText }) =>
+  const setPart = (i: number, value: { key?: RichText; meaning?: RichText }) =>
     patch({ parts: parts.map((p, j) => (j === i ? { ...p, ...value } : p)) }, "Edit mnemonic");
 
   return (
     <section
-      aria-label={`Mnemonic: ${device}`}
+      aria-label={`Mnemonic: ${richTextToPlain(device)}`}
       className="rounded-panel border border-border bg-surface p-4 shadow-raised md:p-5"
     >
       <div className="flex items-start gap-3">
@@ -28,27 +28,32 @@ export function MnemonicBlock({ block }: { block: BlockOf<"mnemonic"> }) {
         </span>
         <div className="min-w-0 flex-1">
           <Eyebrow>Mnemonic</Eyebrow>
-          {editing ? (
-            <PlainInput
+          <div className="doc-mnemonic-device text-[1.5rem] leading-tight font-bold tracking-[0.04em]">
+            <LabelField
+              block={block}
+              field="device"
               value={device}
               required
               label="Device"
-              className="text-[1.5rem] font-bold tracking-wide"
-              onCommit={(v) => patch({ device: v }, "Edit device")}
+              placeholder="Device"
+              as="p"
+              className="m-0"
+              onCommit={(v) => v && patch({ device: v }, "Edit device")}
             />
-          ) : (
-            <p className="m-0 text-[1.5rem] leading-tight font-bold tracking-[0.04em]">{device}</p>
-          )}
-          {editing ? (
-            <PlainInput
-              value={topic ?? ""}
-              label="What it helps remember"
-              placeholder="What it helps remember"
-              className="text-ui text-text-muted"
-              onCommit={(v) => patch({ topic: v || undefined }, "Edit topic")}
-            />
-          ) : (
-            topic && <p className="m-0 text-ui text-text-muted">{topic}</p>
+          </div>
+          {(topic || editing) && (
+            <div className="text-ui text-text-muted">
+              <LabelField
+                block={block}
+                field="topic"
+                value={topic}
+                label="What it helps remember"
+                placeholder="What it helps remember"
+                as="p"
+                className="m-0"
+                onCommit={(v) => patch({ topic: v }, "Edit topic")}
+              />
+            </div>
           )}
         </div>
       </div>
@@ -60,20 +65,18 @@ export function MnemonicBlock({ block }: { block: BlockOf<"mnemonic"> }) {
             data-hue={toneFor(i)}
             className="flex items-start gap-3 rounded-card border border-tone-border bg-tone-soft p-3"
           >
-            <span className="flex min-h-9 min-w-10 max-w-24 shrink-0 items-center justify-center rounded-control bg-tone-mark px-2 py-1 text-[1.25rem] leading-tight font-bold text-tone-text">
-              {editing ? (
-                <span className="block w-10">
-                  <PlainInput
-                    value={part.key}
-                    required
-                    label={`Letter ${i + 1}`}
-                    className="text-center"
-                    onCommit={(key) => setPart(i, { key })}
-                  />
-                </span>
-              ) : (
-                part.key
-              )}
+            <span className="doc-mnemonic-key flex min-h-9 min-w-10 max-w-24 shrink-0 items-center justify-center rounded-control bg-tone-mark px-2 py-1 text-center text-[1.25rem] leading-tight font-bold text-tone-text">
+              <span className={editing ? "block min-w-6" : undefined}>
+                <LabelField
+                  block={block}
+                  field={`parts.${i}.key`}
+                  value={part.key}
+                  required
+                  label={`Letter ${i + 1}`}
+                  placeholder="?"
+                  onCommit={(key) => key && setPart(i, { key })}
+                />
+              </span>
             </span>
             <div className="min-w-0 flex-1 pt-0.5 text-body leading-snug">
               <RichField
@@ -83,13 +86,13 @@ export function MnemonicBlock({ block }: { block: BlockOf<"mnemonic"> }) {
                 onCommit={(meaning) => setPart(i, { meaning })}
                 block={block}
                 flags={block.flags}
-                label={`Meaning of ${part.key}`}
+                label={`Meaning of ${richTextToPlain(part.key)}`}
                 placeholder="What it stands for"
               />
             </div>
             {tools && parts.length > 1 && (
               <RemoveButton
-                label={`Remove ${part.key}`}
+                label={`Remove ${richTextToPlain(part.key)}`}
                 onClick={() => patch({ parts: parts.filter((_, j) => j !== i) }, "Remove part")}
               />
             )}

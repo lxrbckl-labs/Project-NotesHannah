@@ -87,8 +87,8 @@ function defineBlock<C extends z.ZodType>(definition: BlockDefinition<C>): Block
 const plain = (path: BlockPath, value: string | undefined, concept?: string): ContentPart[] =>
   value === undefined || value === "" ? [] : [{ path, text: normalizeRichText(value), concept }];
 
-const rich = (path: BlockPath, value: RichText | undefined): ContentPart[] =>
-  value === undefined || value.length === 0 ? [] : [{ path, text: value }];
+const rich = (path: BlockPath, value: RichText | undefined, concept?: string): ContentPart[] =>
+  value === undefined || value.length === 0 ? [] : [{ path, text: value, concept }];
 
 const cited = (path: BlockPath, value: CitedText | undefined): ContentPart[] =>
   value === undefined ? [] : [{ path, text: value.text, field: value }];
@@ -190,7 +190,7 @@ const DEFINITIONS = {
     },
     parts: (c) => [
       ...rich(["content", "text"], c.text),
-      ...plain(["content", "attribution"], c.attribution),
+      ...rich(["content", "attribution"], c.attribution),
     ],
   }),
   divider: defineBlock({
@@ -222,7 +222,7 @@ const DEFINITIONS = {
       ...c.rows.flatMap((row, r) =>
         row.flatMap((cell, col) => rich(["content", "rows", r, col], cell)),
       ),
-      ...plain(["content", "caption"], c.caption),
+      ...rich(["content", "caption"], c.caption),
     ],
   }),
   image: defineBlock({
@@ -258,7 +258,7 @@ const DEFINITIONS = {
       },
       citations: cite,
     },
-    parts: (c) => [...plain(["content", "title"], c.title), ...rich(["content", "text"], c.text)],
+    parts: (c) => [...rich(["content", "title"], c.title), ...rich(["content", "text"], c.text)],
   }),
   drug_card: defineBlock({
     label: "Drug card",
@@ -308,10 +308,10 @@ const DEFINITIONS = {
       citations: cite,
     },
     parts: (c) => [
-      ...plain(["content", "title"], c.title),
-      ...c.attributes.flatMap((attribute, i) => plain(["content", "attributes", i], attribute)),
+      ...rich(["content", "title"], c.title),
+      ...c.attributes.flatMap((attribute, i) => rich(["content", "attributes", i], attribute)),
       ...c.rows.flatMap((row, r) => [
-        ...plain(["content", "rows", r, "subject"], row.subject, row.concept),
+        ...rich(["content", "rows", r, "subject"], row.subject, row.concept),
         ...citedLists(["content", "rows", r, "cells"], row.cells),
       ]),
     ],
@@ -336,10 +336,10 @@ const DEFINITIONS = {
       generalKnowledge: true,
     },
     parts: (c) => [
-      ...plain(["content", "device"], c.device),
-      ...plain(["content", "topic"], c.topic),
+      ...rich(["content", "device"], c.device),
+      ...rich(["content", "topic"], c.topic),
       ...c.parts.flatMap((part, i) => [
-        ...plain(["content", "parts", i, "key"], part.key),
+        ...rich(["content", "parts", i, "key"], part.key),
         ...rich(["content", "parts", i, "meaning"], part.meaning),
       ]),
       ...rich(["content", "note"], c.note),

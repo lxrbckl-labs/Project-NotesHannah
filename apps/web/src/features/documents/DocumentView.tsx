@@ -79,6 +79,7 @@ import { References } from "./panels/References";
 import { DocumentController } from "./state/controller";
 import type { DocumentStore, RequestKind } from "./store/types";
 import { formatWhen, useIsTouch, useLayout, useReducedMotion } from "./ui/hooks";
+import { keepReadingPlace } from "./ui/readingPlace";
 import { awayDock, ExitFullScreen, type ReaderView, useReaderView } from "./ui/ViewMenu";
 import "./documents.css";
 
@@ -292,6 +293,14 @@ function DocumentScreen({
     const box = scroller.current;
     return box ? tracker.attach(box) : undefined;
   }, [tracker, loaded]);
+  // Opens where she left off and keeps her place as she reads (ui/readingPlace). A link to a
+  // block wins over the kept place.
+  const linked = Boolean(focusBlockId);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per document, when the scroller exists
+  useEffect(() => {
+    const box = scroller.current;
+    return box ? keepReadingPlace(box, documentId, !linked) : undefined;
+  }, [documentId, loaded]);
   const order = doc ? doc.blocks.map((b) => `${b.id}:${b.type}`).join(" ") : "";
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by the block order and types
   useEffect(() => {
@@ -931,7 +940,13 @@ function DocumentScreen({
                         <Plus aria-hidden className="size-4" /> Add a block
                       </button>
                     )}
-                    <References names={names} blocks={doc.blocks} />
+                    <References
+                      // Keyed by the document, so each opens in its own default state.
+                      key={doc.id}
+                      names={names}
+                      blocks={doc.blocks}
+                      startCollapsed={doc.kind === "study_guide"}
+                    />
                   </article>
                   {drop && (
                     <div

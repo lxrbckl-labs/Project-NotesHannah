@@ -5,6 +5,7 @@ import {
   type CitationIndexRow,
   type Document,
   type RevisionSnapshot,
+  upgradeStoredBlock,
 } from "@notes/schema";
 import type { Db } from "../../db/client.js";
 
@@ -116,7 +117,10 @@ export function createRepo(db: Db) {
     docByNode: (userId: string, nodeId: string) =>
       q.docByNode.get(nodeId, userId) as DocRow | undefined,
     blocks: (documentId: string): Block[] =>
-      (q.blocks.all(documentId) as Array<{ data: string }>).map((r) => JSON.parse(r.data) as Block),
+      (q.blocks.all(documentId) as Array<{ data: string }>).map((r) =>
+        // Blocks come back as they were written; older ones are brought up to today's shape.
+        upgradeStoredBlock(JSON.parse(r.data) as Block),
+      ),
     blockIds: (documentId: string): string[] =>
       (q.blockIds.all(documentId) as Array<{ id: string }>).map((r) => r.id),
     insertDoc: (row: Omit<DocRow, "seq" | "trashed_at">) => q.insertDoc.run(row),

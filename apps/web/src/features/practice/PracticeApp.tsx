@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice } from "../../components/ui/notice";
 import { SectionBar, SectionBarScope, TABS_IN_BAR } from "../../components/ui/section-bar";
 import { ScrollCue, segmentItemClass } from "../../components/ui/segmented";
+import { Subheader } from "../../components/ui/subheader";
 import { CardSets, SetPage, Study } from "../cards";
 import type { CardSet } from "../cards/types";
 import { ExamPlanner, ExamSetup, UpcomingExamsCard } from "../exams";
@@ -162,7 +163,7 @@ export function PracticeApp({
     const { exam } = mode;
     return (
       <div
-        className={`pr-root mx-auto w-full max-w-3xl px-4 pb-16 pt-5 md:px-8 md:pt-8 ${className}`}
+        className={`pr-root mx-auto w-full max-w-3xl px-4 pb-16 pt-5 md:px-8 md:pt-7 ${className}`}
         data-testid="practice-app"
       >
         <ExamSetup
@@ -197,7 +198,7 @@ export function PracticeApp({
     const { setId } = mode;
     return (
       <div
-        className={`pr-root mx-auto w-full max-w-4xl px-4 pb-16 pt-5 md:px-8 md:pt-8 ${className}`}
+        className={`pr-root mx-auto w-full max-w-4xl px-4 pb-16 pt-5 md:px-8 md:pt-7 ${className}`}
         data-testid="practice-app"
       >
         {mode.kind === "set" ? (
@@ -235,14 +236,11 @@ export function PracticeApp({
 
   return (
     <SectionBarScope>
-      <div
-        className={`pr-root mx-auto w-full max-w-6xl px-4 pb-16 pt-5 md:px-8 md:pt-8 ${className}`}
-        data-testid="practice-app"
-      >
-        {!results && (
-          // One bar for all five screens: the tabs, then the tools of the screen on show (its search,
-          // filter and main action), which each screen hands up with SectionTools.
-          <SectionBar label="Practice sections" className="mb-7">
+      {!results && (
+        // The page's subheader, one bar for all five screens: the tabs, then the tools of the screen
+        // on show (its search, filter and main action), which each screen hands up with SectionTools.
+        <Subheader data-testid="practice-subheader">
+          <SectionBar label="Practice sections">
             {/* The items are buttons so each keeps its test id. ScrollCue scrolls the row (fade at the
               cut edge, chosen tab kept in view) when it is too wide. */}
             <ScrollCue>
@@ -266,7 +264,12 @@ export function PracticeApp({
               </ul>
             </ScrollCue>
           </SectionBar>
-        )}
+        </Subheader>
+      )}
+      <div
+        className={`pr-root mx-auto w-full max-w-6xl px-4 pb-16 pt-5 md:px-8 md:pt-7 ${className}`}
+        data-testid="practice-app"
+      >
         {problem && (
           <Notice tone="danger" className="mb-5">
             {problem}

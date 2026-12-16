@@ -610,3 +610,17 @@ img.ProseMirror-separator {
     opacity: 0.35;
   }
 }
+
+/*
+ * Bold inside text that is already semibold (a table's heading row or heading column, a comparison's
+ * title, headings and row names, a callout's title) has to go a step heavier, or pressing Bold there
+ * changes nothing she can see. Bold runs carry font-semibold (blocks/RichText.tsx), which inside text
+ * that is already bold (a mnemonic's device and letters) would even look lighter: those go to the
+ * heaviest. (One :is() per rule, lightest first, keeps the specificity rising down the file.)
+ */
+:is(.doc-mnemonic-device, .doc-mnemonic-key) strong {
+  font-weight: 900;
+}
+:is(.doc-table th.doc-cell, .doc-compare th, .doc-compare-title, .doc-callout-title) strong {
+  font-weight: 800;
+}

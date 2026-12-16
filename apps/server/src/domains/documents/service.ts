@@ -34,6 +34,7 @@ import {
   snapshotDocument,
   stampEditedBlock,
   stampNewBlock,
+  upgradeStoredBlock,
   validateOperation,
   WRITER_OPERATIONS,
   type WriterOperation,
@@ -469,7 +470,7 @@ export function createDocumentsService(
       createdAt: r.created_at,
       summary: r.summary,
       restoredFrom: r.restored_from,
-      snapshot: JSON.parse(r.snapshot) as Revision["snapshot"],
+      snapshot: storedSnapshot(r.snapshot),
     };
   }
 
@@ -1104,7 +1105,7 @@ export function createDocumentsService(
       createdAt: stored.created_at,
       summary: stored.summary,
       restoredFrom: stored.restored_from,
-      snapshot: JSON.parse(stored.snapshot) as Revision["snapshot"],
+      snapshot: storedSnapshot(stored.snapshot),
     };
     if (ctx.isAgent) {
       // Restoring must not be a way round edit protection.
@@ -1589,4 +1590,10 @@ function toRef(citation: Citation): SourceRef {
     transcriptId: citation.transcriptId,
     transcriptRevision: citation.transcriptRevision,
   };
+}
+
+/** A saved revision, with blocks written before today's shape brought up to it. */
+function storedSnapshot(json: string): Revision["snapshot"] {
+  const snapshot = JSON.parse(json) as Revision["snapshot"];
+  return { ...snapshot, blocks: snapshot.blocks.map(upgradeStoredBlock) };
 }

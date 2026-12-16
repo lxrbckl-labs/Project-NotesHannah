@@ -312,77 +312,84 @@ export function Start({
         )}
       </div>
 
-      {scope && !scope.dueOnly && (
-        <fieldset className="space-y-3">
-          <legend className="mb-1 text-body font-semibold">Question types</legend>
-          <div className="flex flex-wrap gap-x-2.5 gap-y-3.5">
-            {QUESTION_TYPES.map((t) => {
-              const n = scope.counts[t];
-              return (
-                <Chip
-                  key={t}
-                  disabled={n === 0}
-                  pressed={chosen.has(t)}
-                  data-testid={`format-${t}`}
-                  onClick={() => toggle(t)}
-                >
-                  {TYPE_LABELS[t]} <span className="tabular-nums">{n}</span>
-                </Chip>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
-
       {problem && <Notice tone="danger">{problem}</Notice>}
 
-      {/* One bar: how many questions, and the button that starts them. Solid, never see-through, so it
-          reads cleanly over any background. On a phone it rests on the tab bar (the main area clears
-          exactly its height); from tablet up it sits in the page as a card. */}
-      <div className="sticky bottom-0 z-(--z-sticky) max-md:-mx-4 max-md:border-t max-md:border-border max-md:bg-surface max-md:px-4 max-md:py-2.5 md:static">
-        <div
-          data-testid="start-bar"
-          className="flex flex-wrap items-center gap-2 md:rounded-card md:border md:border-border-strong md:bg-surface md:p-2 md:shadow-card"
-        >
-          {total > 0 && (
-            <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0">
-              <legend className="sr-only">How many</legend>
-              <span aria-hidden className="px-1.5 text-label font-medium text-text-muted">
-                How many
-              </span>
-              {lengthOptions.map((n) => (
+      {/* One bar: which question types, how many questions, and the button that starts them. Solid,
+          never see-through, so it reads cleanly over any background. From tablet up it is one card in
+          the page: the types under their title, a line, then the lower row. On a phone the types stay in the page and only
+          the lower row rests on the tab bar (the main area clears exactly its height); the wrapper
+          is `contents` there, so that row sticks to the page and not to this box. */}
+      <div
+        data-testid="practice-bar"
+        className="max-md:contents md:rounded-card md:border md:border-border-strong md:bg-surface md:shadow-card"
+      >
+        {scope && !scope.dueOnly && (
+          <fieldset className="m-0 min-w-0 border-0 p-0 space-y-3 max-md:mb-8 md:border-b md:border-border md:px-3 md:pt-3 md:pb-2.5">
+            <legend className="sr-only">Question types</legend>
+            <span aria-hidden className="block text-body font-semibold">
+              Question types
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {QUESTION_TYPES.map((t) => {
+                const n = scope.counts[t];
+                return (
+                  <Chip
+                    key={t}
+                    disabled={n === 0}
+                    pressed={chosen.has(t)}
+                    data-testid={`format-${t}`}
+                    onClick={() => toggle(t)}
+                    className={BAR_ITEM}
+                  >
+                    {TYPE_LABELS[t]} <span className="tabular-nums">{n}</span>
+                  </Chip>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
+        <div className="sticky bottom-0 z-(--z-sticky) max-md:-mx-4 max-md:border-t max-md:border-border max-md:bg-surface max-md:px-4 max-md:py-2.5 md:static">
+          <div data-testid="start-bar" className="flex flex-wrap items-center gap-2 md:p-2">
+            {total > 0 && (
+              <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0">
+                <legend className="sr-only">How many</legend>
+                <span aria-hidden className="px-1.5 text-label font-medium text-text-muted">
+                  How many
+                </span>
+                {lengthOptions.map((n) => (
+                  <Chip
+                    key={n}
+                    pressed={length === n}
+                    onClick={() => setLength(n)}
+                    className={`${BAR_ITEM} min-w-11 tabular-nums`}
+                  >
+                    {n}
+                  </Chip>
+                ))}
                 <Chip
-                  key={n}
-                  pressed={length === n}
-                  onClick={() => setLength(n)}
-                  className={`${BAR_ITEM} min-w-11 tabular-nums`}
+                  pressed={length === "all" || !lengthOptions.includes(length)}
+                  onClick={() => setLength("all")}
+                  className={BAR_ITEM}
                 >
-                  {n}
+                  All {total}
                 </Chip>
-              ))}
-              <Chip
-                pressed={length === "all" || !lengthOptions.includes(length)}
-                onClick={() => setLength("all")}
-                className={BAR_ITEM}
-              >
-                All {total}
-              </Chip>
-            </fieldset>
-          )}
-          <Button
-            variant="primary"
-            className="ml-auto min-w-48 flex-1 sm:flex-none"
-            data-testid="start-session"
-            hotkey="practice.start"
-            disabled={starting || effective === 0}
-            onClick={start}
-          >
-            {effective === 0
-              ? "Nothing to practice here yet"
-              : starting
-                ? "Starting..."
-                : `Start ${effective} ${effective === 1 ? "question" : "questions"}`}
-          </Button>
+              </fieldset>
+            )}
+            <Button
+              variant="primary"
+              className="ml-auto min-w-48 flex-1 sm:flex-none"
+              data-testid="start-session"
+              hotkey="practice.start"
+              disabled={starting || effective === 0}
+              onClick={start}
+            >
+              {effective === 0
+                ? "Nothing to practice here yet"
+                : starting
+                  ? "Starting..."
+                  : `Start ${effective} ${effective === 1 ? "question" : "questions"}`}
+            </Button>
+          </div>
         </div>
       </div>
     </div>

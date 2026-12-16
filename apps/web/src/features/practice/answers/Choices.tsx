@@ -1,6 +1,7 @@
 import { Check, X } from "lucide-react";
 import { FEEDBACK_HUE } from "../../../lib/roles";
 import type { ServedMultipleChoice, ServedSelectAll } from "../types";
+import { QuestionImage } from "../ui/QuestionImage";
 import { type AnswerProps, LETTERS, Prompt, useOptionShortcuts } from "./shared";
 
 type OptionState = "idle" | "correct" | "wrong" | "missed";
@@ -91,7 +92,9 @@ function ChoiceRow({
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-body leading-snug">{text}</span>
+        <span className="block text-body leading-snug" data-hl={`option:${index}`}>
+          {text}
+        </span>
         {status && <span className="mt-0.5 block text-caption font-medium">{status}</span>}
       </span>
     </label>
@@ -117,6 +120,7 @@ export function MultipleChoice({
       <legend className="mb-4 w-full">
         <Prompt text={question.prompt} />
       </legend>
+      <QuestionImage image={question.image} />
       <div className="space-y-3">
         {question.options.map((o, i) => (
           <ChoiceRow
@@ -168,6 +172,7 @@ export function SelectAll({
       <legend className="mb-4 w-full">
         <Prompt text={question.prompt} />
       </legend>
+      <QuestionImage image={question.image} />
       <p className="text-ui text-text-muted">Select all that apply.</p>
       <div className="space-y-3">
         {question.options.map((o, i) => {

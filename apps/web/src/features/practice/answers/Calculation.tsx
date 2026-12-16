@@ -5,6 +5,7 @@ import { Disclosure } from "../../../components/ui/disclosure";
 import { FEEDBACK_HUE } from "../../../lib/roles";
 import { keepVisibleOnFocus } from "../lib/hooks";
 import type { Rounding, ServedCalculation } from "../types";
+import { QuestionImage } from "../ui/QuestionImage";
 import { type AnswerProps, Prompt } from "./shared";
 
 type CalcAnswer = { type: "calculation"; response: string; unit?: string };
@@ -57,6 +58,7 @@ export function Calculation({
   return (
     <div className="space-y-5" data-testid="answer-calculation">
       <Prompt text={question.prompt} emphasiseNumbers />
+      <QuestionImage image={question.image} />
       {note && (
         <p className="text-ui text-text-muted" data-testid="rounding-note">
           {note}

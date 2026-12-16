@@ -8,7 +8,7 @@ import { ProgressBar } from "../../../components/ui/progress";
 import { LiveRegion, Spinner } from "../../../components/ui/states";
 import { useHotkey } from "../../hotkeys";
 import { AnswerFor, type Draft, isReady, SELF_SUBMITTING, toAnswer } from "../answers";
-import { useActiveTimer, useVisibleHeight } from "../lib/hooks";
+import { useActiveTimer, useSteadyCentre, useVisibleHeight } from "../lib/hooks";
 import type {
   Answer,
   PracticeStore,
@@ -20,6 +20,8 @@ import type {
 import { PracticeApiError, TYPE_LABELS } from "../types";
 import { announcement, FeedbackPanel } from "../ui/Feedback";
 import { FocusAidsButton, useFocusAids, useReadAloud } from "../ui/FocusAids";
+import { forgetHighlights, useHighlights } from "../ui/Highlights";
+import { QUIET } from "../ui/quiet";
 
 export interface PlayerProps {
   store: PracticeStore;
@@ -64,6 +66,7 @@ export function Player({
 }: PlayerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
+  const questionRef = useRef<HTMLDivElement>(null);
   const feedbackRef = useRef<HTMLElement>(null);
   useVisibleHeight(rootRef);
 
@@ -93,7 +96,10 @@ export function Player({
   const finish = useCallback(async () => {
     setPhase("finishing");
     try {
-      cb.current.onFinished(await store.finishSession(sessionId));
+      const results = await store.finishSession(sessionId);
+      // Highlights last as long as the session: once it is finished they are gone.
+      forgetHighlights(sessionId);
+      cb.current.onFinished(results);
     } catch (e) {
       setError(messageOf(e));
       setPhase("answering");
@@ -246,6 +252,12 @@ export function Player({
     enabled: phase === "answering" && !paused && !!session && !session.onlySkippedLeft,
   });
 
+  // Highlighting words in the question, kept per question for this session (ui/Highlights.tsx).
+  const questionKey = current ? `${current.index}:${current.questionId}` : null;
+  const highlights = useHighlights(mainRef, sessionId, questionKey);
+  // The question sits in the middle of the space, and stays put when feedback opens under it.
+  useSteadyCentre(mainRef, questionRef, questionKey);
+
   if (!session && error) {
     return (
       <Shell rootRef={rootRef}>
@@ -335,7 +347,10 @@ export function Player({
         ref={mainRef}
         tabIndex={-1}
         data-fills-pane
-        className="pr-scroll relative min-h-0 flex-1 overflow-y-auto outline-none"
+        // A column, so the question can be centred with auto margins: when it is taller than the space
+        // the margins are zero and it starts at the top and scrolls (centring with align-items would cut
+        // off its top instead).
+        className="pr-scroll relative flex min-h-0 flex-1 flex-col overflow-y-auto outline-none"
         data-testid="player-main"
         data-text={aids.text}
         data-spacing={aids.spacing || undefined}
@@ -352,7 +367,8 @@ export function Player({
           <div aria-hidden className="pr-ruler" data-testid="ruler" />
         ) : null}
         <div
-          className={`mx-auto w-full px-4 pb-10 pt-6 md:px-6 md:pt-10 ${wide ? "max-w-5xl" : "max-w-2xl"}`}
+          ref={questionRef}
+          className={`mx-auto my-auto w-full shrink-0 px-4 pb-10 pt-6 md:px-6 md:pt-10 ${wide ? "max-w-5xl" : "max-w-2xl"}`}
           aria-hidden={paused}
           inert={paused}
           data-testid="player"
@@ -367,6 +383,19 @@ export function Player({
               {TYPE_LABELS[current.type]}
             </span>
             {current.index > 0 && session.skipped > 0 && null}
+            {highlights.count > 0 && (
+              // Negative margins: the button is taller than the label line, and showing it must not
+              // push the question down.
+              <Button
+                variant="ghost"
+                size="sm"
+                className={`-my-3 ml-auto xl:-my-1.5 ${QUIET}`}
+                data-testid="highlight-clear"
+                onClick={highlights.clear}
+              >
+                Clear highlights
+              </Button>
+            )}
           </div>
           <AnswerFor
             question={current}
@@ -472,6 +501,7 @@ export function Player({
         </div>
       </footer>
 
+      {!paused && highlights.toolbar}
       <LiveRegion message={message} testId="announcer" />
       <ConfirmDialog
         open={leaveOpen}

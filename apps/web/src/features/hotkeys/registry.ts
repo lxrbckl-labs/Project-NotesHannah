@@ -474,6 +474,13 @@ export const HOTKEYS: readonly HotkeyDef[] = [
     where: "practice-session",
   },
   {
+    id: "practice.highlight",
+    keys: ["h"],
+    label: "Highlight the selected words, or remove the highlight",
+    group: "Practice",
+    where: "practice-session",
+  },
+  {
     id: "practice.pause",
     keys: ["escape"],
     label: "Pause, or resume",

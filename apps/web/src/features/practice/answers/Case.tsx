@@ -7,6 +7,7 @@ import { Card } from "../../../components/ui/card";
 import type { GradeResult, QuestionOutcome, Reveal, ServedCase } from "../types";
 import { FeedbackLines, VERDICT_HUE, VerdictIcon, verdict } from "../ui/Feedback";
 import { Markdown } from "../ui/Markdown";
+import { QuestionImage } from "../ui/QuestionImage";
 import { QUIET } from "../ui/quiet";
 import { isPartReady, type PartDraft, PartView } from "./Part";
 
@@ -64,7 +65,10 @@ export function Case({
           </span>
         </Collapsible.Trigger>
         <Collapsible.Content className="max-h-[38vh] overflow-y-auto px-4 pb-4 text-body leading-relaxed md:max-h-none">
-          <Markdown text={question.vignette} />
+          <div data-hl="case">
+            <Markdown text={question.vignette} />
+          </div>
+          <QuestionImage image={question.image} className="mt-3" />
         </Collapsible.Content>
       </Collapsible.Root>
     </Card>
@@ -102,16 +106,19 @@ export function Case({
               </div>
             </div>
             {part && (
-              <PartView
-                key={step}
-                question={part}
-                mode="part"
-                value={cur ?? null}
-                disabled={disabled}
-                onChange={(a) => setPart(step, a)}
-                {...(reveal ? { reveal: () => reveal(step) } : {})}
-                onSubmitRequest={() => (step < n - 1 ? undefined : onSubmitRequest?.())}
-              />
+              // Each part keeps its own highlights (ui/Highlights.tsx).
+              <div data-hl-scope={`part${step}`}>
+                <PartView
+                  key={step}
+                  question={part}
+                  mode="part"
+                  value={cur ?? null}
+                  disabled={disabled}
+                  onChange={(a) => setPart(step, a)}
+                  {...(reveal ? { reveal: () => reveal(step) } : {})}
+                  onSubmitRequest={() => (step < n - 1 ? undefined : onSubmitRequest?.())}
+                />
+              </div>
             )}
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Button
@@ -178,15 +185,17 @@ export function Case({
                       </Badge>
                     )}
                   </div>
-                  <PartView
-                    question={p}
-                    mode="part"
-                    value={(parts[i] as PartDraft | null | undefined) ?? null}
-                    disabled
-                    result={r}
-                    onChange={() => undefined}
-                    {...(reveal ? { reveal: () => reveal(i) } : {})}
-                  />
+                  <div data-hl-scope={`part${i}`}>
+                    <PartView
+                      question={p}
+                      mode="part"
+                      value={(parts[i] as PartDraft | null | undefined) ?? null}
+                      disabled
+                      result={r}
+                      onChange={() => undefined}
+                      {...(reveal ? { reveal: () => reveal(i) } : {})}
+                    />
+                  </div>
                   {r &&
                     p.type !== "flashcard" &&
                     p.type !== "free_response" &&

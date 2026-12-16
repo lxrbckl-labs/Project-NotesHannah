@@ -846,3 +846,267 @@ describe("comparison sizes (her request of 2026-12-13)", () => {
     ).not.toHaveLength(0);
   });
 });
+
+describe("rich titles and labels (her request of 2026-12-13)", () => {
+  // Every title and label that was a plain string and is now rich text, so Bold and Highlight work
+  // on it: the block it sits in (with that field set to `value`), where it ends up, and its path.
+  type Case = {
+    field: string;
+    required: boolean;
+    max: number;
+    block: (value: unknown) => Record<string, unknown>;
+    read: (content: Record<string, unknown>) => unknown;
+    path: string;
+  };
+  const comparison = (patch: Record<string, unknown>) => ({
+    type: "comparison_table",
+    content: {
+      attributes: ["Selectivity"],
+      rows: [
+        { subject: "Atenolol", cells: ["β1"] },
+        { subject: "Propranolol", cells: ["β1 and β2"] },
+      ],
+      ...patch,
+    },
+  });
+  const comparisonRows = (content: Record<string, unknown>) =>
+    content.rows as Array<{ subject: unknown }>;
+  const mnemonic = (patch: Record<string, unknown>) => ({
+    type: "mnemonic",
+    content: { device: "BAD", parts: [{ key: "B", meaning: "Bradycardia" }], ...patch },
+  });
+  const CASES: Case[] = [
+    {
+      field: "quote attribution",
+      required: false,
+      max: BLOCK_LIMITS.attributionChars,
+      block: (attribution) => ({ type: "quote", content: { text: "x", attribution } }),
+      read: (c) => c.attribution,
+      path: "$.content.attribution",
+    },
+    {
+      field: "table caption",
+      required: false,
+      max: BLOCK_LIMITS.captionChars,
+      block: (caption) => ({ type: "table", content: { rows: [["a"]], caption } }),
+      read: (c) => c.caption,
+      path: "$.content.caption",
+    },
+    {
+      field: "callout title",
+      required: false,
+      max: BLOCK_LIMITS.calloutTitleChars,
+      block: (title) => ({ type: "callout", content: { kind: "tip", text: "x", title } }),
+      read: (c) => c.title,
+      path: "$.content.title",
+    },
+    {
+      field: "comparison title",
+      required: false,
+      max: BLOCK_LIMITS.comparisonLabelChars,
+      block: (title) => comparison({ title }),
+      read: (c) => c.title,
+      path: "$.content.title",
+    },
+    {
+      field: "comparison attribute",
+      required: true,
+      max: BLOCK_LIMITS.comparisonLabelChars,
+      block: (attribute) => comparison({ attributes: [attribute] }),
+      read: (c) => (c.attributes as unknown[])[0],
+      path: "$.content.attributes[0]",
+    },
+    {
+      field: "comparison row subject",
+      required: true,
+      max: BLOCK_LIMITS.comparisonLabelChars,
+      block: (subject) =>
+        comparison({
+          rows: [
+            { subject, cells: ["β1"] },
+            { subject: "Propranolol", cells: ["β1 and β2"] },
+          ],
+        }),
+      read: (c) => comparisonRows(c)[0]?.subject,
+      path: "$.content.rows[0].subject",
+    },
+    {
+      field: "mnemonic device",
+      required: true,
+      max: BLOCK_LIMITS.mnemonicDeviceChars,
+      block: (device) => mnemonic({ device }),
+      read: (c) => c.device,
+      path: "$.content.device",
+    },
+    {
+      field: "mnemonic topic",
+      required: false,
+      max: BLOCK_LIMITS.mnemonicDeviceChars,
+      block: (topic) => mnemonic({ topic }),
+      read: (c) => c.topic,
+      path: "$.content.topic",
+    },
+    {
+      field: "mnemonic part key",
+      required: true,
+      max: BLOCK_LIMITS.mnemonicPartKeyChars,
+      block: (key) => mnemonic({ parts: [{ key, meaning: "Bradycardia" }] }),
+      read: (c) => (c.parts as Array<{ key: unknown }>)[0]?.key,
+      path: "$.content.parts[0].key",
+    },
+  ];
+  const content = (block: { content: unknown }) => block.content as Record<string, unknown>;
+
+  it.each(CASES)("$field still takes a plain string, as one text run", (c) => {
+    // Agents and older clients send strings; so does every document stored before.
+    for (const writer of ["agent", "user"] as const) {
+      const block = valid({ ...c.block("Atenolol"), generalKnowledge: true }, writer);
+      expect(c.read(content(block))).toEqual([{ text: "Atenolol" }]);
+    }
+  });
+
+  it.each(CASES)("$field keeps bold and highlight through a round trip", (c) => {
+    const marked = [
+      { text: "Beta", bold: true, highlight: "yellow" },
+      { text: " blockers", bold: false },
+    ];
+    const block = valid(c.block(marked), "user");
+    expect(c.read(content(block))).toEqual([
+      { text: "Beta", bold: true, highlight: "yellow" },
+      { text: " blockers" },
+    ]);
+    expect(valid(JSON.parse(JSON.stringify(block)), "user")).toEqual(block);
+    expect(blockPlainText(block)).toContain("Beta blockers");
+  });
+
+  it.each(CASES)("$field refuses blank text", (c) => {
+    const blanks: unknown[] = ["", "   ", [{ text: "  ", bold: true }]];
+    if (c.required) blanks.push([]);
+    for (const blank of blanks) {
+      const found = problems(c.block(blank), "user");
+      expect(found.map((p) => p.path)).toContain(c.path);
+      expect(found.find((p) => p.path === c.path)?.message).toContain("cannot be blank");
+    }
+  });
+
+  it.each(CASES)("$field counts its limit on the readable text", (c) => {
+    const half = Math.ceil(c.max / 2);
+    const fits = [{ text: "a".repeat(half), bold: true }, { text: "b".repeat(c.max - half) }];
+    expect(c.read(content(valid(c.block(fits), "user")))).toEqual(fits);
+    const over = [...fits, { text: "c", highlight: "yellow" }];
+    expect(problems(c.block(over), "user").map((p) => p.path)).toContain(c.path);
+  });
+
+  it.each(CASES.filter((c) => !c.required))("$field may still be left out", (c) => {
+    const block = valid(c.block(undefined), "user");
+    expect(c.read(content(block))).toBeUndefined();
+  });
+
+  it("names a mismatched comparison row by its readable text", () => {
+    const found = problems(
+      comparison({
+        rows: [
+          { subject: [{ text: "Atenolol", bold: true }], cells: ["β1", "extra"] },
+          { subject: "Propranolol", cells: ["β1 and β2"] },
+        ],
+      }),
+      "user",
+    );
+    expect(found[0]?.message).toContain('Row "Atenolol" has 2 cells');
+  });
+});
+
+describe("upgradeStoredBlock", () => {
+  it("turns the plain titles and labels of older blocks into text runs", async () => {
+    const { upgradeStoredBlock } = await import("../src/blocks/stored.js");
+    const callout = {
+      id: "b1",
+      type: "callout",
+      content: { title: "Watch", text: [{ text: "x" }] },
+    };
+    expect(upgradeStoredBlock(callout).content.title).toEqual([{ text: "Watch" }]);
+    const comparison = {
+      type: "comparison_table",
+      content: {
+        title: "Beta blockers",
+        attributes: ["Selectivity"],
+        rows: [{ subject: "Atenolol", cells: [[{ text: "b1" }]] }],
+      },
+    };
+    const c = upgradeStoredBlock(comparison).content as Record<string, unknown>;
+    expect(c.title).toEqual([{ text: "Beta blockers" }]);
+    expect(c.attributes).toEqual([[{ text: "Selectivity" }]]);
+    expect((c.rows as Array<{ subject: unknown }>)[0]?.subject).toEqual([{ text: "Atenolol" }]);
+    const mnemonic = {
+      type: "mnemonic",
+      content: { device: "SLUDGE", topic: "Cholinergic", parts: [{ key: "S", meaning: [] }] },
+    };
+    const m = upgradeStoredBlock(mnemonic).content as Record<string, unknown>;
+    expect(m.device).toEqual([{ text: "SLUDGE" }]);
+    expect((m.parts as Array<{ key: unknown }>)[0]?.key).toEqual([{ text: "S" }]);
+  });
+
+  it("returns a block already in today's shape as it is", async () => {
+    const { upgradeStoredBlock } = await import("../src/blocks/stored.js");
+    const block = { type: "callout", content: { title: [{ text: "Watch" }], text: [] } };
+    expect(upgradeStoredBlock(block)).toBe(block);
+    const paragraph = { type: "paragraph", content: { text: "plain" } };
+    expect(upgradeStoredBlock(paragraph)).toBe(paragraph);
+  });
+});
+
+describe("upgradeStoredBlock over every block type", () => {
+  /** Paths where today's shape holds a list but the upgraded stored block still holds a string. */
+  const stale = (now: unknown, stored: unknown, path: string, out: string[]) => {
+    if (Array.isArray(now) && typeof stored === "string") out.push(path);
+    else if (Array.isArray(now) && Array.isArray(stored))
+      for (const [i, v] of now.entries()) stale(v, stored[i], `${path}[${i}]`, out);
+    else if (now && stored && typeof now === "object" && typeof stored === "object")
+      for (const key of Object.keys(now))
+        stale(
+          (now as Record<string, unknown>)[key],
+          (stored as Record<string, unknown>)[key],
+          `${path}.${key}`,
+          out,
+        );
+  };
+
+  // Titles and labels written as plain strings, the way older blocks were stored. List items and
+  // text bodies were always normalised on write, so only these fields can be stale.
+  const LABELS = [
+    "title",
+    "attribution",
+    "caption",
+    "device",
+    "topic",
+    "attributes",
+    "subject",
+    "key",
+  ];
+  const asStored = (value: unknown, key = ""): unknown => {
+    if (Array.isArray(value)) {
+      if (key === "attributes") return value.map((v) => (typeof v === "string" ? v : "Attribute"));
+      return value.map((v) => asStored(v));
+    }
+    if (value && typeof value === "object")
+      return Object.fromEntries(
+        Object.entries(value).map(([k, v]) => [
+          k,
+          LABELS.includes(k) && k !== "attributes" && Array.isArray(v) ? "Label" : asStored(v, k),
+        ]),
+      );
+    return value;
+  };
+
+  it.each(BLOCK_TYPES)("%s: no title or label is left as a plain string", async (type) => {
+    const { upgradeStoredBlock } = await import("../src/blocks/stored.js");
+    const parsed = BlockInput.parse(BLOCK_REGISTRY[type].example) as {
+      type: string;
+      content: unknown;
+    };
+    const stored = { type, content: asStored(parsed.content) };
+    const left: string[] = [];
+    stale(parsed.content, upgradeStoredBlock(stored).content, "content", left);
+    expect(left).toEqual([]);
+  });
+});

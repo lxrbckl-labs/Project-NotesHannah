@@ -72,3 +72,9 @@
     color-mix(in srgb, var(--color-bg) 78%, transparent) calc(var(--pr-ruler, 40%) + 2.6rem)
   );
 }
+
+/* The highlighter (ui/Highlights.tsx): painted with the CSS Custom Highlight API, so the page itself is
+   never changed. The same yellow as a document's highlighter, which has a shade for each theme. */
+::highlight(pr-hl) {
+  background-color: var(--hue-yellow-mark);
+}

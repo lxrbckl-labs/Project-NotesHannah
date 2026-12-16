@@ -1,8 +1,9 @@
-import type { Block } from "@notes/schema";
+import { type Block, type RichText, richTextToPlain } from "@notes/schema";
 import { Plus, X } from "lucide-react";
 import { type InputHTMLAttributes, type ReactNode, useEffect, useState } from "react";
 import { cn } from "../../../lib/cn";
 import { useActions, useSignal, useView } from "../context";
+import { RichField } from "../editor/RichField";
 import { patchContent, replaceContent } from "../model/gestures";
 import { useSettled } from "../ui/gesture";
 
@@ -90,6 +91,52 @@ export function PlainInput({
       }}
       className={classes}
       {...rest}
+    />
+  );
+}
+
+/**
+ * A short title or label (a callout's title, a comparison's headings, a mnemonic's letters) in rich
+ * text, so the ribbon's Bold and Highlight work on it like on any other text. One line: Enter does
+ * nothing (no `keys`, as in a table cell). Blank text is not saved when `required`, and clears the
+ * field when it is optional.
+ */
+export function LabelField({
+  block,
+  field,
+  value,
+  onCommit,
+  label,
+  required,
+  placeholder,
+  className,
+  as = "span",
+}: {
+  block: Pick<Block, "id" | "citations">;
+  /** Which field in the block, for focus requests; unique within the block. */
+  field: string;
+  value: RichText | undefined;
+  onCommit: (value: RichText | undefined) => void;
+  label: string;
+  required?: boolean;
+  placeholder?: string;
+  className?: string;
+  as?: "span" | "div" | "p";
+}) {
+  return (
+    <RichField
+      blockId={block.id}
+      field={field}
+      value={value ?? []}
+      onCommit={(next) => {
+        if (richTextToPlain(next).trim() !== "") onCommit(next);
+        else if (!required) onCommit(undefined);
+      }}
+      block={block}
+      label={label}
+      as={as}
+      placeholder={placeholder}
+      className={className}
     />
   );
 }

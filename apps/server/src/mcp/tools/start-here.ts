@@ -319,7 +319,7 @@ function blockCatalogue(full: boolean): string {
   }
   const lines = [
     `A document is an ordered list of blocks (at most ${DOCUMENT_LIMITS.blocks}; ${DOCUMENT_LIMITS.blocksPerCall} per write). A block is {"type", "content", "citations"?, "references"?, "generalKnowledge"?, "flags"?, "style"?}; the server assigns id, origin, review and provenance (do not send them).`,
-    'Rich text: wherever text is expected, send a plain string, or a list of runs: {"text": "Metoprolol", "bold": true}, {"cite": 1}, {"concept": "con_…", "text": "propranolol"}. Marks: bold, italic, underline, strike, code, highlight (a colour), link.',
+    'Rich text: wherever text is expected, send a plain string, or a list of runs: {"text": "Metoprolol", "bold": true}, {"cite": 1}, {"concept": "con_…", "text": "propranolol"}. Marks: bold, italic, underline, strike, code, highlight (a colour), link. Titles and labels (callout title, quote attribution, table caption, comparison title, attributes and subjects, mnemonic device, topic and keys) take rich text too; drug names, brand names, alt text, hotspot and mind map labels are plain strings.',
     `Colours are tokens only: ${COLOR_TOKENS.join(", ")}.`,
     "Types (cites = must cite or be general knowledge):",
   ];

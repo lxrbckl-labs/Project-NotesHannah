@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** Subscribes to a media query. */
 export function useMedia(query: string, initial = false): boolean {
@@ -98,4 +98,53 @@ export function useAsync<T>(load: () => Promise<T>, deps: readonly unknown[]) {
   }, deps);
   useEffect(() => run(), [run]);
   return { ...state, reload: run };
+}
+
+/**
+ * Keeps a vertically centred block from jumping when it grows. The block is centred with auto margins
+ * (it starts at the top and scrolls when it is taller than its box). When it grows while the same
+ * question is on show (feedback after "Check answer", a revealed answer), its top margin is held where
+ * it was, so the new part opens below instead of the whole question sliding up by half. A new question,
+ * or a change in the box's own height (the window resized, the on-screen keyboard), centres it again.
+ *
+ * Works on the element's style directly, inside a ResizeObserver callback, which runs before the
+ * browser paints: the centred position is never drawn in between. Where ResizeObserver is missing
+ * (tests), the block simply stays centred.
+ */
+export function useSteadyCentre(
+  boxRef: React.RefObject<HTMLElement | null>,
+  blockRef: React.RefObject<HTMLElement | null>,
+  key: string | null,
+) {
+  // A layout effect, so a new question is never painted at the last one's held position first.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const block = blockRef.current;
+    if (!box || !block || !key || typeof ResizeObserver === "undefined") return;
+    block.style.marginTop = "";
+    let blockHeight = -1;
+    let boxHeight = -1;
+    let margin = 0;
+    const measure = () => {
+      margin = Number.parseFloat(getComputedStyle(block).marginTop) || 0;
+    };
+    const observer = new ResizeObserver(() => {
+      const nowBox = box.clientHeight;
+      const nowBlock = block.offsetHeight;
+      if (boxHeight >= 0 && nowBox !== boxHeight) {
+        block.style.marginTop = "";
+      } else if (blockHeight >= 0 && nowBlock > blockHeight && margin > 0) {
+        block.style.marginTop = `${margin}px`;
+      }
+      boxHeight = nowBox;
+      blockHeight = nowBlock;
+      measure();
+    });
+    observer.observe(box);
+    observer.observe(block);
+    return () => {
+      observer.disconnect();
+      block.style.marginTop = "";
+    };
+  }, [boxRef, blockRef, key]);
 }

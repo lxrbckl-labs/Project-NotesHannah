@@ -409,3 +409,73 @@ describe("wide tables", () => {
     expect(wrap).not.toHaveAttribute("data-more-end");
   });
 });
+
+describe("titles and labels (her request of 2026-12-13)", () => {
+  const comparison = (n: number) =>
+    block(
+      {
+        type: "comparison_table",
+        content: {
+          attributes: ["Selectivity"],
+          rows: [
+            { subject: "Atenolol", cells: ["β1"] },
+            { subject: "Propranolol", cells: ["β1 and β2"] },
+          ],
+        },
+      },
+      n,
+    );
+
+  /** Tap a field by its name and wait for its editor to take the caret. */
+  async function tapField(field: string) {
+    const el = await screen.findByTestId(`field-${field}`);
+    await userEvent.click(el);
+    await waitFor(() => expect(liveEditor().isFocused).toBe(true));
+  }
+
+  it("bolds and highlights a comparison heading, and Enter makes no new line", async () => {
+    const { stored } = await open([comparison(1)]);
+    await tapField("attributes.0");
+    act(() => void liveEditor().commands.setTextSelection({ from: 1, to: 5 }));
+    press("Bold");
+    press("Highlight color");
+    fireEvent.click(await screen.findByRole("button", { name: "Yellow highlight" }));
+    // Enter in a one-line label is not a paragraph break.
+    act(() => void liveEditor().commands.setTextSelection(4));
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true });
+    act(() => void liveEditor().view.dom.dispatchEvent(enter));
+    expect(liveEditor().state.doc.childCount).toBe(1);
+    act(() => void liveEditor().commands.blur());
+    await waitFor(async () => {
+      const saved = (await stored())[0] as Extract<Block, { type: "comparison_table" }>;
+      expect(saved.content.attributes[0]).toEqual([
+        { text: "Sele", bold: true, highlight: "yellow" },
+        { text: "ctivity" },
+      ]);
+    });
+  });
+
+  it("bolds a callout's title", async () => {
+    const { stored } = await open([
+      block({ type: "callout", content: { kind: "tip", title: "Remember", text: "x" } }, 2),
+    ]);
+    await tapField("title");
+    act(() => void liveEditor().commands.setTextSelection({ from: 1, to: 9 }));
+    press("Bold");
+    act(() => void liveEditor().commands.blur());
+    await waitFor(async () => {
+      const saved = (await stored())[0] as Extract<Block, { type: "callout" }>;
+      expect(saved.content.title).toEqual([{ text: "Remember", bold: true }]);
+    });
+  });
+
+  it("keeps a required label when she clears it", async () => {
+    const { stored } = await open([comparison(3)]);
+    await tapField("rows.0.subject");
+    act(() => void liveEditor().commands.clearContent(true));
+    act(() => void liveEditor().commands.blur());
+    await new Promise((r) => setTimeout(r, 30));
+    const saved = (await stored())[0] as Extract<Block, { type: "comparison_table" }>;
+    expect(saved.content.rows[0]?.subject).toEqual([{ text: "Atenolol" }]);
+  });
+});

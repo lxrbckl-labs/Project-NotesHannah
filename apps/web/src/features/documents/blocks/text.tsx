@@ -24,7 +24,7 @@ import {
 } from "../model/gestures";
 import { richTextSize } from "../model/richtext";
 import { applyShortcut, dividerAfter, isDividerText, shortcutFor } from "../model/shortcuts";
-import { PlainInput, useBlockEdit } from "./common";
+import { LabelField, useBlockEdit } from "./common";
 
 /** Move the caret to the neighboring editable block. */
 export function focusNeighbour(
@@ -201,22 +201,18 @@ export function QuoteBlock({ block }: { block: BlockOf<"quote"> }) {
         />
       </blockquote>
       {(block.content.attribution || editing) && (
-        <figcaption className="mt-1.5 text-label text-text-muted">
-          {editing ? (
-            <span className="flex items-center gap-1">
-              <span aria-hidden>—</span>
-              <PlainInput
-                value={block.content.attribution ?? ""}
-                label="Who said it"
-                placeholder="Who said it (optional)"
-                onCommit={(attribution) =>
-                  patch({ attribution: attribution || undefined }, "Edit attribution")
-                }
-              />
-            </span>
-          ) : (
-            <>— {block.content.attribution}</>
-          )}
+        <figcaption className="mt-1.5 flex items-baseline gap-1 text-label text-text-muted">
+          <span aria-hidden>—</span>
+          <div className="min-w-0 flex-1">
+            <LabelField
+              block={block}
+              field="attribution"
+              value={block.content.attribution}
+              label="Who said it"
+              placeholder="Who said it (optional)"
+              onCommit={(attribution) => patch({ attribution }, "Edit attribution")}
+            />
+          </div>
         </figcaption>
       )}
     </figure>
@@ -256,17 +252,15 @@ export function CalloutBlock({ block }: { block: BlockOf<"callout"> }) {
       </span>
       <div className="min-w-0 flex-1">
         {(block.content.title || editing) && (
-          <div className="mb-0.5 text-body font-semibold text-tone-text">
-            {editing ? (
-              <PlainInput
-                value={block.content.title ?? ""}
-                label="Callout title"
-                placeholder={meta.label}
-                onCommit={(title) => patch({ title: title || undefined }, "Edit title")}
-              />
-            ) : (
-              block.content.title
-            )}
+          <div className="doc-callout-title mb-0.5 text-body font-semibold text-tone-text">
+            <LabelField
+              block={block}
+              field="title"
+              value={block.content.title}
+              label="Callout title"
+              placeholder={meta.label}
+              onCommit={(title) => patch({ title }, "Edit title")}
+            />
           </div>
         )}
         <div className="prose-reading">

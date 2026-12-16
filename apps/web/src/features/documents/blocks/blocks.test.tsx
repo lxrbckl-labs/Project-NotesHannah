@@ -108,6 +108,63 @@ describe("block renderers", () => {
     expect(screen.getByText("Source deleted")).toBeInTheDocument();
   });
 
+  it("shows bold and highlight in titles and labels, heavier where the text is already bold", async () => {
+    const bold = (text: string) => [{ text, bold: true }];
+    const lit = (text: string) => [{ text, highlight: "yellow" }];
+    const make = (raw: unknown, i: number) => {
+      const input = validateBlockInput(raw, { writer: "user" });
+      if (!input.ok) throw new Error(JSON.stringify(input.problems));
+      return stampNewBlock(input.block, { actor: AGENT, id: mockId("blk", 960 + i) });
+    };
+    const blocks = [
+      {
+        type: "comparison_table",
+        content: {
+          title: bold("Beta blockers"),
+          attributes: [bold("Selectivity"), lit("Lipid soluble")],
+          rows: [
+            { subject: lit("Atenolol"), cells: ["β1", "No"] },
+            { subject: "Propranolol", cells: ["β1 and β2", "Yes"] },
+          ],
+        },
+      },
+      { type: "callout", content: { kind: "tip", title: bold("Remember"), text: "x" } },
+      { type: "quote", content: { text: "Never stop abruptly.", attribution: lit("Dr Patel") } },
+      { type: "table", content: { rows: [["a"]], caption: bold("Doses") } },
+      {
+        type: "mnemonic",
+        content: {
+          device: bold("BAD"),
+          topic: "Cautions",
+          parts: [{ key: lit("B"), meaning: "x" }],
+        },
+      },
+    ].map(make);
+    await show(docOf(blocks));
+
+    const strong = (text: string) =>
+      [...document.querySelectorAll("strong")].find((el) => el.textContent === text);
+    const mark = (text: string) =>
+      [...document.querySelectorAll("mark.doc-hl")].find((el) => el.textContent === text);
+
+    // The comparison's title and a heading of it, bold; a heading and a row name, highlighted.
+    const comparison = screen.getByTestId("comparison-table");
+    expect(strong("Beta blockers")?.closest(".doc-compare-title")).not.toBeNull();
+    expect(strong("Selectivity")?.closest("th.doc-compare-head")).not.toBeNull();
+    expect(comparison.contains(strong("Selectivity") ?? null)).toBe(true);
+    expect(mark("Lipid soluble")?.closest("th.doc-compare-head")).not.toBeNull();
+    expect(mark("Atenolol")?.closest('th[scope="row"]')).not.toBeNull();
+    // The callout's title, the quote's attribution, the table's caption, the mnemonic's device and letter.
+    expect(strong("Remember")?.closest(".doc-callout-title")).not.toBeNull();
+    expect(mark("Dr Patel")?.closest("figcaption")).not.toBeNull();
+    expect(strong("Doses")?.closest("figcaption")).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Table: Doses" })).toBeInTheDocument();
+    expect(strong("BAD")?.closest(".doc-mnemonic-device")).not.toBeNull();
+    expect(mark("B")?.closest(".doc-mnemonic-key")).not.toBeNull();
+    // Names read by screen readers stay the plain words.
+    expect(screen.getByLabelText("Mnemonic: BAD")).toBeInTheDocument();
+  });
+
   it("shows an unknown block type as a fallback, never a crash", async () => {
     const strange = {
       ...exampleBlock("paragraph", 0),

@@ -53,6 +53,13 @@ plain string is accepted and normalised to one text run.
 Normalisation drops marks set to false and merges neighbouring runs with the same
 marks, so the same text always serialises the same way.
 
+Titles and labels are rich text too, so they can be bolded and highlighted: a quote's
+`attribution`, a table's `caption`, a callout's `title`, a comparison's `title`,
+`attributes` and row `subject`, and a mnemonic's `device`, `topic` and part `key`. Their
+limits count the readable text, and a required one (or an optional one that is sent)
+must not be blank. Names and labels that key or draw something stay plain strings: a
+drug card's `name` and `brandNames`, `alt` text, hotspot labels and mind map labels.
+
 **Colours** are tokens, never raw colours, so light and dark themes both work:
 `gray, brown, red, orange, yellow, green, teal, blue, purple, pink`. A block's `style`
 is `{ color?, background? }`.

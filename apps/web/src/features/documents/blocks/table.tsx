@@ -26,6 +26,7 @@ import { RichField } from "../editor/RichField";
 import { addColumnWidth, removeColumnWidth, removeRowHeight } from "../model/tableSize";
 import { useScrollEdges } from "../ui/hooks";
 import { RemoveButton, useBlockEdit } from "./common";
+import { RichTextView } from "./RichText";
 import {
   TABLE_BAR,
   TABLE_BAR_ITEM,
@@ -233,7 +234,7 @@ export function TableBlock({ block }: { block: BlockOf<"table"> }) {
         <section
           ref={resize.scroller}
           tabIndex={edges.start || edges.end ? 0 : undefined}
-          aria-label={caption ? `Table: ${caption}` : "Table"}
+          aria-label={caption ? `Table: ${richTextToPlain(caption)}` : "Table"}
           data-testid="table-scroll"
           className={cn(
             "doc-scroll-x relative rounded-card border border-border-strong bg-surface",
@@ -465,7 +466,9 @@ export function TableBlock({ block }: { block: BlockOf<"table"> }) {
       )}
       {/* A caption saved before captions went away still shows; there is no field to write one. */}
       {caption && (
-        <figcaption className="mt-2 text-center text-label text-text-muted">{caption}</figcaption>
+        <figcaption className="mt-2 text-center text-label text-text-muted">
+          <RichTextView value={caption} block={block} />
+        </figcaption>
       )}
     </figure>
   );

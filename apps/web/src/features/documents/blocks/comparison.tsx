@@ -1,11 +1,18 @@
-import { BLOCK_LIMITS, type BlockOf, type CitedText, type RichText } from "@notes/schema";
+import {
+  BLOCK_LIMITS,
+  type BlockOf,
+  type CitedText,
+  type RichText,
+  richTextToPlain,
+} from "@notes/schema";
 import { MoveHorizontal, Plus } from "lucide-react";
 import type { RefObject } from "react";
 import { cn } from "../../../lib/cn";
 import { useActions } from "../context";
 import { addColumnWidth, removeColumnWidth, removeRowHeight } from "../model/tableSize";
 import { CitedEntry } from "./cited";
-import { PlainInput, RemoveButton, useBlockEdit } from "./common";
+import { LabelField, RemoveButton, useBlockEdit } from "./common";
+import { RichTextView } from "./RichText";
 import { TABLE_BAR, TABLE_BAR_ITEM, TABLE_BAR_LINE, TABLE_UNDER_BAR } from "./tableBar";
 import { useTableResize } from "./tableResize";
 
@@ -45,9 +52,9 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
       },
       "Edit comparison",
     );
-  const setAttribute = (c: number, value: string) =>
+  const setAttribute = (c: number, value: RichText) =>
     patch({ attributes: attributes.map((a, j) => (j === c ? value : a)) }, "Rename attribute");
-  const setSubject = (r: number, subject: string) =>
+  const setSubject = (r: number, subject: RichText) =>
     patch({ rows: rows.map((row, i) => (i === r ? { ...row, subject } : row)) }, "Rename row");
   const addRow = () =>
     patch(
@@ -85,17 +92,15 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
   return (
     <figure className="m-0" data-hue={tone} data-testid="comparison-table">
       {(title || tools) && (
-        <figcaption className="mb-2 text-body font-semibold">
-          {tools ? (
-            <PlainInput
-              value={title ?? ""}
-              label="Comparison title"
-              placeholder="Title (optional)"
-              onCommit={(value) => patch({ title: value || undefined }, "Edit title")}
-            />
-          ) : (
-            title
-          )}
+        <figcaption className="doc-compare-title mb-2 text-body font-semibold">
+          <LabelField
+            block={block}
+            field="title"
+            value={title}
+            label="Comparison title"
+            placeholder="Title (optional)"
+            onCommit={(value) => patch({ title: value }, "Edit title")}
+          />
         </figcaption>
       )}
       {/* The same bar as a table's (blocks/tableBar.ts), joined to the top edge while editing. */}
@@ -186,24 +191,25 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                     !sized && "min-w-36 max-w-64",
                   )}
                 >
-                  {tools ? (
-                    <span className="flex items-center gap-1">
-                      <PlainInput
+                  <div className="flex items-center gap-1">
+                    <div className="min-w-0 flex-1">
+                      <LabelField
+                        block={block}
+                        field={`attributes.${c}`}
                         value={attribute}
                         required
                         label={`Attribute ${c + 1}`}
-                        onCommit={(v) => setAttribute(c, v)}
+                        placeholder="Attribute"
+                        onCommit={(v) => v && setAttribute(c, v)}
                       />
-                      {attributes.length > 1 && (
-                        <RemoveButton
-                          label={`Remove ${attribute}`}
-                          onClick={() => removeAttribute(c)}
-                        />
-                      )}
-                    </span>
-                  ) : (
-                    attribute
-                  )}
+                    </div>
+                    {tools && attributes.length > 1 && (
+                      <RemoveButton
+                        label={`Remove ${richTextToPlain(attribute)}`}
+                        onClick={() => removeAttribute(c)}
+                      />
+                    )}
+                  </div>
                 </th>
               ))}
             </tr>
@@ -228,31 +234,36 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                     editing && r > 0 && "border-t border-t-border/60",
                   )}
                 >
-                  {tools ? (
-                    <span className="flex items-center gap-1">
-                      <PlainInput
-                        value={row.subject}
-                        required
-                        label={`Row ${r + 1} name`}
-                        onCommit={(v) => setSubject(r, v)}
-                      />
-                      {rows.length > 2 && (
+                  {editing ? (
+                    <div className="flex items-center gap-1">
+                      <div className="min-w-0 flex-1">
+                        <LabelField
+                          block={block}
+                          field={`rows.${r}.subject`}
+                          value={row.subject}
+                          required
+                          label={`Row ${r + 1} name`}
+                          placeholder="Name"
+                          onCommit={(v) => v && setSubject(r, v)}
+                        />
+                      </div>
+                      {tools && rows.length > 2 && (
                         <RemoveButton
-                          label={`Remove ${row.subject}`}
+                          label={`Remove ${richTextToPlain(row.subject)}`}
                           onClick={() => removeRow(r)}
                         />
                       )}
-                    </span>
+                    </div>
                   ) : row.concept ? (
                     <button
                       type="button"
                       className="doc-concept text-left"
                       onClick={() => openConcept(row.concept as string)}
                     >
-                      {row.subject}
+                      <RichTextView value={row.subject} block={block} />
                     </button>
                   ) : (
-                    row.subject
+                    <RichTextView value={row.subject} block={block} />
                   )}
                 </th>
                 {row.cells.map((cell, c) => (
@@ -272,7 +283,7 @@ export function ComparisonBlock({ block }: { block: Comparison }) {
                       field={`rows.${r}.cells.${c}`}
                       value={cell}
                       editing={editing}
-                      label={`${row.subject}, ${attributes[c] ?? ""}`}
+                      label={`${richTextToPlain(row.subject)}, ${richTextToPlain(attributes[c] ?? [])}`}
                       onCommit={(text) => setCell(r, c, text)}
                     />
                   </td>

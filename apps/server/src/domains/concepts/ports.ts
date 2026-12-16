@@ -1,4 +1,10 @@
-import { blockPlainText, findQuote, type MentionedIn, type QuestionLink } from "@notes/schema";
+import {
+  blockPlainText,
+  findQuote,
+  type MentionedIn,
+  type QuestionLink,
+  upgradeStoredBlock,
+} from "@notes/schema";
 import type { Db } from "../../db/client.js";
 
 /** A citation as the source lookup sees it. */
@@ -172,7 +178,7 @@ export function createDbConceptMentions(db: Db): ConceptMentions {
           seen.add(row.block_id);
           let preview = "";
           try {
-            preview = blockPlainText(JSON.parse(row.data))
+            preview = blockPlainText(upgradeStoredBlock(JSON.parse(row.data)))
               .replace(/\s+/g, " ")
               .trim()
               .slice(0, 140);

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ConceptId, QuestionId } from "../ids.js";
 import { CitedText, citedList, ImageSource } from "./common.js";
-import { normalizeRichText, type RichText, richText } from "./rich-text.js";
+import { normalizeRichText, type RichText, richText, richTextToPlain } from "./rich-text.js";
 import { CalloutKind, ColorToken } from "./tokens.js";
 
 /**
@@ -55,6 +55,28 @@ export const BLOCK_LIMITS = {
 const L = BLOCK_LIMITS;
 
 const shortText = (max: number) => z.string().trim().min(1).max(max);
+
+const labels = new Map<number, ReturnType<typeof buildLabel>>();
+
+function buildLabel(max: number) {
+  return richText(max).refine((inlines) => richTextToPlain(inlines).trim().length > 0, {
+    error:
+      "This cannot be blank: write at least one letter (leave the field out when it is optional).",
+  });
+}
+
+/**
+ * A short title or label that can carry marks (bold, highlight…): rich text of at most `max`
+ * characters that is not blank. A plain string still works and becomes one text run.
+ */
+const label = (max: number) => {
+  let schema = labels.get(max);
+  if (!schema) {
+    schema = buildLabel(max);
+    labels.set(max, schema);
+  }
+  return schema;
+};
 
 export const HeadingContent = z.strictObject({
   level: z.literal([1, 2, 3], { error: "Heading level is 1, 2 or 3." }),
@@ -139,7 +161,7 @@ export const ChecklistContent = z.strictObject({
 export const QuoteContent = z.strictObject({
   text: richText(L.quoteChars),
   /** Who said or wrote it, e.g. "Dr Patel, lecture 7". */
-  attribution: shortText(L.attributionChars).optional(),
+  attribution: label(L.attributionChars).optional(),
 });
 
 export const DividerContent = z.strictObject({}).default({});
@@ -160,7 +182,7 @@ export const TableContent = z
     headerRow: z.boolean().default(true),
     /** The first column is a header. */
     headerColumn: z.boolean().default(false),
-    caption: shortText(L.captionChars).optional(),
+    caption: label(L.captionChars).optional(),
     /**
      * Column widths in CSS pixels, left to right, set by dragging a column's edge. Absent: the
      * columns size to their text. A missing or null entry (or a list shorter than the row) falls
@@ -193,7 +215,7 @@ export const ImageContent = z.strictObject({
 
 export const CalloutContent = z.strictObject({
   kind: CalloutKind,
-  title: shortText(L.calloutTitleChars).optional(),
+  title: label(L.calloutTitleChars).optional(),
   text: richText(L.calloutChars),
 });
 
@@ -221,17 +243,17 @@ export const DrugCardContent = z.strictObject({
 
 export const ComparisonTableContent = z
   .strictObject({
-    title: shortText(L.comparisonLabelChars).optional(),
+    title: label(L.comparisonLabelChars).optional(),
     /** Column headings: what is compared, e.g. "Selectivity", "Half-life". */
     attributes: z
-      .array(shortText(L.comparisonLabelChars))
+      .array(label(L.comparisonLabelChars))
       .min(1)
       .max(L.comparisonColumns, { error: `At most ${L.comparisonColumns} attributes.` }),
     /** One row per drug or concept, with one cell per attribute, in attribute order. */
     rows: z
       .array(
         z.strictObject({
-          subject: shortText(L.comparisonLabelChars),
+          subject: label(L.comparisonLabelChars),
           concept: ConceptId.optional(),
           cells: z.array(CitedText).max(L.comparisonColumns),
         }),
@@ -258,7 +280,7 @@ export const ComparisonTableContent = z
         ctx.addIssue({
           code: "custom",
           path: ["rows", index, "cells"],
-          message: `Row "${row.subject}" has ${row.cells.length} cells but there are ${table.attributes.length} attributes; give one cell per attribute, "" for none.`,
+          message: `Row "${richTextToPlain(row.subject)}" has ${row.cells.length} cells but there are ${table.attributes.length} attributes; give one cell per attribute, "" for none.`,
         });
       }
     });
@@ -266,14 +288,14 @@ export const ComparisonTableContent = z
 
 export const MnemonicContent = z.strictObject({
   /** The device itself, e.g. "BAD" or "Big Athletes Don't Bend". */
-  device: shortText(L.mnemonicDeviceChars),
+  device: label(L.mnemonicDeviceChars),
   /** What it helps remember, e.g. "Beta-blocker contraindications". */
-  topic: shortText(L.mnemonicDeviceChars).optional(),
+  topic: label(L.mnemonicDeviceChars).optional(),
   /** Each letter or word and what it stands for, in order. */
   parts: z
     .array(
       z.strictObject({
-        key: shortText(L.mnemonicPartKeyChars),
+        key: label(L.mnemonicPartKeyChars),
         meaning: richText(L.mnemonicMeaningChars),
       }),
     )
