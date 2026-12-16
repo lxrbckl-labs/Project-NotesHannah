@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { createContext, type ReactNode, use, useState } from "react";
+import { createContext, type KeyboardEvent, type ReactNode, type Ref, use, useState } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -8,7 +8,8 @@ import { createPortal } from "react-dom";
  * it needs with `SectionTools`; the bar is where they appear, so every screen's tools sit in the same
  * place and look the same.
  */
-const TRACK =
+/** The bar's rounded track. A page whose bar has no tabs (the calendar's month row) wears it directly. */
+export const TRACK =
   "flex flex-wrap items-center gap-1 rounded-card border border-border bg-surface-muted p-1";
 
 interface Scope {
@@ -54,6 +55,13 @@ export interface SectionSearch {
   onChange: (value: string) => void;
   /** What is searched, as the box says it: "Search exams". */
   label: string;
+  /** What the empty box says, when that is longer than its name (default: the label). */
+  placeholder?: string;
+  /** For a screen with its own test id on the box (default "section-search"). */
+  testId?: string;
+  /** For a screen whose results answer the arrow and Enter keys from the box. */
+  inputRef?: Ref<HTMLInputElement>;
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
 }
 
 /**
@@ -81,8 +89,10 @@ export function SectionTools({
           <input
             type="search"
             aria-label={search.label}
-            placeholder={search.label}
-            data-testid="section-search"
+            placeholder={search.placeholder ?? search.label}
+            data-testid={search.testId ?? "section-search"}
+            ref={search.inputRef}
+            onKeyDown={search.onKeyDown}
             value={search.value}
             onChange={(event) => search.onChange(event.target.value)}
             className="w-36 min-w-0 bg-transparent text-ui text-text outline-none! placeholder:text-text-muted sm:w-44"

@@ -54,10 +54,10 @@ async function saveReference(
   extra: { title?: string; kind?: string; note?: string } = {},
 ) {
   await scope
-    .getByRole("button", { name: /Save a reference|Add a reference here/ })
+    .getByRole("button", { name: /Add Reference|Add a reference here/ })
     .first()
     .click();
-  const dialog = page.getByRole("dialog", { name: /Save a reference/ });
+  const dialog = page.getByRole("dialog", { name: /Add Reference/ });
   await dialog.getByLabel("Web address").fill(url);
   await dialog.getByLabel("Web address").blur();
   if (extra.title) await dialog.getByLabel("Title").fill(extra.title);
@@ -132,8 +132,8 @@ test.describe("references page", () => {
     await openReferences(page, layoutOf(testInfo));
 
     // A PharmGuides address fills the title and kind, and is tagged.
-    await page.getByRole("button", { name: "Save a reference" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Save a reference" });
+    await page.getByRole("button", { name: "Add Reference" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Add Reference" });
     await dialog.getByLabel("Web address").fill("https://www.pharmguides.com/dosedex/");
     await dialog.getByLabel("Web address").blur();
     await expect(dialog.getByLabel("Title")).toHaveValue("PharmGuides: DoseDex");
@@ -146,8 +146,8 @@ test.describe("references page", () => {
     await expect(dialog).toBeHidden();
 
     // A bad address is refused with the reason.
-    await page.getByRole("button", { name: "Save a reference" }).first().click();
-    const again = page.getByRole("dialog", { name: "Save a reference" });
+    await page.getByRole("button", { name: "Add Reference" }).first().click();
+    const again = page.getByRole("dialog", { name: "Add Reference" });
     await again.getByLabel("Web address").fill("javascript:alert(1)");
     await again.getByLabel("Title").fill("Nope");
     await again.getByRole("button", { name: "Save reference" }).click();
@@ -232,7 +232,7 @@ test.describe("where she studies", () => {
     const strip = page.getByTestId("references-strip");
     await expect(strip.getByText("No references tied here yet.")).toBeVisible();
     await strip.getByRole("button", { name: "Add a reference here" }).click();
-    const dialog = page.getByRole("dialog", { name: "Save a reference" });
+    const dialog = page.getByRole("dialog", { name: "Add Reference" });
     await expect(dialog.getByRole("list", { name: "Places it belongs with" })).toContainText(
       "Beta blockers",
     );

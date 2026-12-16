@@ -1,67 +1,21 @@
 import { MessageCirclePlus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { HeaderArt } from "../../components/art/pills";
-import { Chip } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Notice } from "../../components/ui/notice";
 import { PageHeader } from "../../components/ui/page-header";
 import { EmptyState, ErrorState, LoadingList } from "../../components/ui/states";
 import { describeError } from "../../lib/api";
-import { REQUEST_STATUS_HUE } from "../../lib/roles";
-import { Kbd, useHotkey, useHotkeyAria } from "../hotkeys";
-import {
-  baselineSeen,
-  FILTER_LABEL,
-  type Filter,
-  isUnread,
-  markSeen,
-  readSeen,
-  STATUS_ORDER,
-} from "./model/wording";
+import { cn } from "../../lib/cn";
+import { useHotkey } from "../hotkeys";
+import { baselineSeen, type Filter, isUnread, markSeen, readSeen } from "./model/wording";
 import { RequestCard } from "./RequestCard";
 import { RequestComposer } from "./RequestComposer";
 import type { RequestsViewProps, StudyRequestWithContext } from "./types";
 import { RequestsProvider, useRequestsEnv } from "./ui/context";
 import { CancelDialog, EditRequestDialog, ReopenDialog } from "./ui/dialogs";
 import { useRequests } from "./ui/hooks";
-
-const FILTERS: Filter[] = ["all", ...STATUS_ORDER];
-
-/** One status filter, with its number key (features/hotkeys/registry.ts, "Requests"). */
-function FilterChip({
-  filter,
-  count,
-  pressed,
-  onPick,
-}: {
-  filter: Filter;
-  count: number | null;
-  pressed: boolean;
-  onPick: () => void;
-}) {
-  const hotkey = `requests.filter.${filter}`;
-  useHotkey(hotkey, onPick);
-  const keys = useHotkeyAria(hotkey);
-  return (
-    <Chip
-      hue={filter === "all" ? undefined : REQUEST_STATUS_HUE[filter]}
-      pressed={pressed}
-      data-testid={`filter-${filter}`}
-      aria-keyshortcuts={keys}
-      onClick={onPick}
-      className="shrink-0 xl:w-full xl:justify-between"
-    >
-      <span>{filter === "all" ? "All" : FILTER_LABEL[filter]}</span>
-      {count !== null ? (
-        <>
-          {" "}
-          <span className="ml-1 tabular-nums opacity-80">{count}</span>
-        </>
-      ) : null}
-      <Kbd hotkey={hotkey} className="ml-1.5" />
-    </Chip>
-  );
-}
+import { countFor, FILTERS, FilterChip, usePublishRequestsPanel } from "./ui/panel";
 
 /** Her requests, newest first, with filters by status and the actions she may take. */
 export function RequestsView({
@@ -143,30 +97,40 @@ function Screen() {
     }
   }
 
-  const total = counts ? counts.waiting + counts.in_progress + counts.done + counts.declined : null;
-  const countFor = (f: Filter) => (!counts ? null : f === "all" ? total : counts[f]);
+  // When the shell's right sidebar is showing, it holds New request and the filters; the page then leaves
+  // its own out, so they are never in both places.
+  const openComposer = useCallback(() => setComposing(true), []);
+  const inPanel = usePublishRequestsPanel({ filter, setFilter, counts, onNew: openComposer });
 
   return (
     <div
       className="mx-auto w-full max-w-6xl px-4 pb-16 pt-4 md:px-8 md:pt-8"
       data-testid="requests"
     >
-      <PageHeader
-        art={<HeaderArt kind="requests" />}
-        title="Requests"
-        description="Notes you leave for an agent: fix this, explain that, make questions."
-        className="mb-4"
-        actions={
-          <Button
-            variant="primary"
-            data-testid="new-request"
-            hotkey="requests.new"
-            onClick={() => setComposing(true)}
-          >
-            <MessageCirclePlus size={17} aria-hidden /> New request
-          </Button>
-        }
-      />
+      {/* On a computer the sidebar entry names the page and the right sidebar holds the button, so there is
+          no title block (Alex, 2026-12-15). A phone or tablet keeps it: it carries New request there. */}
+      {inPanel ? (
+        <h1 className="sr-only">Requests</h1>
+      ) : (
+        <PageHeader
+          art={<HeaderArt kind="requests" />}
+          title="Requests"
+          description="Notes you leave for an agent: fix this, explain that, make questions."
+          className="mb-4"
+          actions={
+            inPanel ? undefined : (
+              <Button
+                variant="primary"
+                data-testid="new-request"
+                hotkey="requests.new"
+                onClick={() => setComposing(true)}
+              >
+                <MessageCirclePlus size={17} aria-hidden /> New request
+              </Button>
+            )
+          }
+        />
+      )}
 
       {notice ? (
         <div
@@ -180,26 +144,26 @@ function Screen() {
         </div>
       ) : null}
 
-      <div className="mt-5 xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:gap-8">
-        <nav
-          aria-label="Filter requests by status"
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 py-2.5 md:-mx-8 md:px-8 xl:sticky xl:top-6 xl:mx-0 xl:flex-col xl:self-start xl:overflow-visible xl:px-0 xl:py-0"
-        >
-          {FILTERS.map((f) => {
-            const n = countFor(f);
-            return (
+      <div className="mt-5">
+        {inPanel ? null : (
+          <nav
+            aria-label="Filter requests by status"
+            className="-mx-4 flex gap-2 overflow-x-auto px-4 py-2.5 md:-mx-8 md:px-8"
+          >
+            {FILTERS.map((f) => (
               <FilterChip
                 key={f}
                 filter={f}
-                count={n}
+                count={countFor(counts, f)}
                 pressed={filter === f}
                 onPick={() => setFilter(f)}
+                className="shrink-0"
               />
-            );
-          })}
-        </nav>
+            ))}
+          </nav>
+        )}
 
-        <div className="mt-3 min-w-0 xl:mt-0" aria-live="polite">
+        <div className={cn("min-w-0", !inPanel && "mt-3")} aria-live="polite">
           {error && !items ? (
             <ErrorState error={error} onRetry={() => void refresh()} />
           ) : !items ? (

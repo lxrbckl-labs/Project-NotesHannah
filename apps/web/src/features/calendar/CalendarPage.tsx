@@ -1,25 +1,13 @@
 import type { CalendarDay, CalendarExam, CalendarResponse } from "@notes/schema";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import {
-  CalendarClock,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardCheck,
-  Flame,
-  GraduationCap,
-  NotebookPen,
-  PenLine,
-} from "lucide-react";
-import { useMemo, useState } from "react";
-import { Link } from "react-router";
-import { HeaderArt } from "../../components/art/pills";
+import { ChevronLeft, ChevronRight, PenLine } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { Page } from "../../components/Page";
-import { Badge } from "../../components/ui/badge";
-import { Button, buttonClass, IconButton } from "../../components/ui/button";
+import { Button, IconButton } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
-import { PageHeader } from "../../components/ui/page-header";
-import { StatTile } from "../../components/ui/stat";
+import { BAR_BUTTON, TRACK } from "../../components/ui/section-bar";
 import { ErrorState } from "../../components/ui/states";
+import { Subheader } from "../../components/ui/subheader";
 import { appHttp } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { useHotkey } from "../hotkeys";
@@ -31,14 +19,16 @@ import {
   monthGrid,
   monthKey,
   monthTitle,
-  relativeDay,
   studyLevel,
   WEEKDAYS,
 } from "./dates";
+import { usePublishCalendarPanel } from "./ui/panel";
+import { DayDetail, Figures, Upcoming } from "./ui/parts";
 import "./calendar.css";
 
 /** On a phone the three figures share one row: less padding and a smaller number. */
-const TILE = "max-sm:p-2.5 max-sm:[&>div:nth-child(2)]:text-title";
+
+const NO_EXAMS: CalendarExam[] = [];
 
 const offset = () => -new Date().getTimezoneOffset();
 
@@ -77,6 +67,27 @@ export function CalendarPage() {
   const next = ahead.data?.exams[0];
   const streak = ahead.data?.streak ?? shown.data?.streak ?? 0;
 
+  const pickedExams = exams.get(picked) ?? NO_EXAMS;
+  const upcoming = ahead.data?.exams ?? NO_EXAMS;
+  const pickDate = useCallback((date: string) => {
+    setMonth(date.slice(0, 7));
+    setPicked(date);
+  }, []);
+  // On a computer the sidebar holds the three figures, the day's details and what is coming up; the page keeps them only
+  // where there is no sidebar (a phone or tablet, or the page on its own in a test).
+  const inPanel = usePublishCalendarPanel({
+    date: picked,
+    today,
+    day: days.get(picked),
+    exams: pickedExams,
+    upcoming,
+    onPick: pickDate,
+    next,
+    streak,
+    studied: studiedThisMonth,
+    month,
+  });
+
   const go = (by: number) => {
     const target = addMonths(month, by);
     setMonth(target);
@@ -93,129 +104,123 @@ export function CalendarPage() {
   useHotkey("calendar.today", toToday);
 
   return (
-    <Page>
-      <PageHeader
-        title="Calendar"
-        description="Your exams on their dates, and the days you studied."
-        art={<HeaderArt kind="calendar" />}
-      />
+    <>
+      {/* The page's one bar, full width and outside the padded column: the month and its controls. */}
+      <Subheader data-testid="calendar-subheader">
+        {/* The same rounded track as the other pages' bars, so every subheader has the same shape. */}
+        <div className={cn(TRACK, "flex-nowrap")}>
+          <h2 className="min-w-0 flex-1 truncate px-2 font-display text-title font-semibold">
+            {monthTitle(month)}
+          </h2>
+          <Button size="sm" className={BAR_BUTTON} hotkey="calendar.today" onClick={toToday}>
+            Today
+          </Button>
+          <IconButton
+            size="sm"
+            className={BAR_BUTTON}
+            aria-label="Previous month"
+            hotkey="calendar.prev"
+            onClick={() => go(-1)}
+          >
+            <ChevronLeft size={20} />
+          </IconButton>
+          <IconButton
+            size="sm"
+            className={BAR_BUTTON}
+            aria-label="Next month"
+            hotkey="calendar.next"
+            onClick={() => go(1)}
+          >
+            <ChevronRight size={20} />
+          </IconButton>
+        </div>
+      </Subheader>
+      <Page>
+        {/* No title or description here: she came by the sidebar's Calendar entry, and the bar above names
+            the month (Alex, 2026-12-15). The page keeps a heading for screen readers. */}
+        <h1 className="sr-only">Calendar</h1>
 
-      <div className="cal-stats mb-5 grid grid-cols-3 gap-2 sm:gap-3">
-        <StatTile
-          className={TILE}
-          label="Next exam"
-          value={next ? relativeDay(today, next.date) : "None set"}
-          hint={next ? next.title : "Add one from Practice, Exams."}
-          icon={<CalendarClock />}
-          hue="orange"
-        />
-        <StatTile
-          className={TILE}
-          label="Streak"
-          value={`${streak} ${streak === 1 ? "day" : "days"}`}
-          hint={streak > 0 ? "in a row" : "Study today to start one."}
-          icon={<Flame />}
-          hue="red"
-        />
-        <StatTile
-          className={TILE}
-          label="Studied"
-          value={`${studiedThisMonth} ${studiedThisMonth === 1 ? "day" : "days"}`}
-          hint={`in ${monthTitle(month)}`}
-          icon={<GraduationCap />}
-          hue="teal"
-        />
-      </div>
+        {inPanel ? null : (
+          <Figures
+            today={today}
+            next={next}
+            streak={streak}
+            studied={studiedThisMonth}
+            month={month}
+          />
+        )}
 
-      {/* What is coming sits above the month, right under the three figures (Alex, 2026-11-21). */}
-      <Upcoming
-        today={today}
-        exams={ahead.data?.exams ?? []}
-        onPick={(date) => {
-          setMonth(date.slice(0, 7));
-          setPicked(date);
-        }}
-      />
+        {/* What is coming sits above the month, right under the three figures (Alex, 2026-11-21). */}
+        {inPanel ? null : <Upcoming today={today} exams={upcoming} onPick={pickDate} />}
 
-      {shown.isError ? (
-        <ErrorState error={shown.error} onRetry={() => shown.refetch()} />
-      ) : (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <Card as="section" padding="sm" aria-label={monthTitle(month)}>
-            <div className="mb-2 flex items-center gap-2">
-              <h2 className="min-w-0 flex-1 truncate font-display text-title font-semibold">
-                {monthTitle(month)}
-              </h2>
-              <Button hotkey="calendar.today" onClick={toToday}>
-                Today
-              </Button>
-              <IconButton aria-label="Previous month" hotkey="calendar.prev" onClick={() => go(-1)}>
-                <ChevronLeft size={20} />
-              </IconButton>
-              <IconButton aria-label="Next month" hotkey="calendar.next" onClick={() => go(1)}>
-                <ChevronRight size={20} />
-              </IconButton>
-            </div>
-
-            <div
-              aria-busy={shown.isFetching}
-              // The month slides in a little each time it changes (calendar.css).
-              key={month}
-              className="cal-month"
-            >
-              <div className="grid grid-cols-7">
-                {WEEKDAYS.map((w) => (
-                  <div
-                    key={w}
-                    aria-hidden
-                    className="pb-1 text-center text-caption font-semibold tracking-wide text-text-muted uppercase"
-                  >
-                    {w}
+        {shown.isError ? (
+          <ErrorState error={shown.error} onRetry={() => shown.refetch()} />
+        ) : (
+          <div
+            className={cn(
+              "grid items-start gap-5",
+              !inPanel && "xl:grid-cols-[minmax(0,1fr)_20rem]",
+            )}
+          >
+            <Card as="section" padding="sm" aria-label={monthTitle(month)}>
+              <div
+                aria-busy={shown.isFetching}
+                // The month slides in a little each time it changes (calendar.css).
+                key={month}
+                className="cal-month"
+              >
+                <div className="grid grid-cols-7">
+                  {WEEKDAYS.map((w) => (
+                    <div
+                      key={w}
+                      aria-hidden
+                      className="pb-1 text-center text-caption font-semibold tracking-wide text-text-muted uppercase"
+                    >
+                      {w}
+                    </div>
+                  ))}
+                </div>
+                {weeks.map((week) => (
+                  <div key={week[0]?.key} className="grid grid-cols-7 gap-1 pb-1">
+                    {week.map(({ key, inMonth }) => (
+                      <DayCell
+                        key={key}
+                        date={key}
+                        inMonth={inMonth}
+                        today={key === today}
+                        picked={key === picked}
+                        tall={inPanel}
+                        day={days.get(key)}
+                        exams={exams.get(key) ?? NO_EXAMS}
+                        onPick={() => setPicked(key)}
+                      />
+                    ))}
                   </div>
                 ))}
               </div>
-              {weeks.map((week) => (
-                <div key={week[0]?.key} className="grid grid-cols-7 gap-1 pb-1">
-                  {week.map(({ key, inMonth }) => (
-                    <DayCell
-                      key={key}
-                      date={key}
-                      inMonth={inMonth}
-                      today={key === today}
-                      picked={key === picked}
-                      day={days.get(key)}
-                      exams={exams.get(key) ?? []}
-                      onPick={() => setPicked(key)}
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-caption text-text-muted">
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden className="size-2.5 rounded-pill bg-hue-orange-solid" /> Exam
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden className="flex gap-0.5">
-                  <span className="cal-level size-2.5 rounded-inline" data-level="1" />
-                  <span className="cal-level size-2.5 rounded-inline" data-level="2" />
-                  <span className="cal-level size-2.5 rounded-inline" data-level="3" />
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-caption text-text-muted">
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden className="size-2.5 rounded-pill bg-hue-orange-solid" /> Exam
                 </span>
-                Studied: a little, some, a lot
-              </span>
-            </div>
-          </Card>
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden className="flex gap-0.5">
+                    <span className="cal-level size-2.5 rounded-inline" data-level="1" />
+                    <span className="cal-level size-2.5 rounded-inline" data-level="2" />
+                    <span className="cal-level size-2.5 rounded-inline" data-level="3" />
+                  </span>
+                  Studied: a little, some, a lot
+                </span>
+              </div>
+            </Card>
 
-          <DayDetail
-            date={picked}
-            today={today}
-            day={days.get(picked)}
-            exams={exams.get(picked) ?? []}
-          />
-        </div>
-      )}
-    </Page>
+            {inPanel ? null : (
+              <DayDetail date={picked} today={today} day={days.get(picked)} exams={pickedExams} />
+            )}
+          </div>
+        )}
+      </Page>
+    </>
   );
 }
 
@@ -224,6 +229,7 @@ function DayCell({
   inMonth,
   today,
   picked,
+  tall,
   day,
   exams,
   onPick,
@@ -232,6 +238,8 @@ function DayCell({
   inMonth: boolean;
   today: boolean;
   picked: boolean;
+  /** Room to spare (the month has the page's full width): the cell is taller, its content the same. */
+  tall: boolean;
   day: CalendarDay | undefined;
   exams: CalendarExam[];
   onPick: () => void;
@@ -258,6 +266,7 @@ function DayCell({
         data-today={today || undefined}
         className={cn(
           "cal-day cal-level flex h-16 w-full flex-col items-stretch gap-0.5 rounded-control border p-1 text-left transition-colors duration-(--duration-instant) md:h-24 md:p-1.5",
+          tall && "xl:h-32",
           picked
             ? "border-accent ring-2 ring-accent/30"
             : "border-border hover:border-border-strong",
@@ -304,181 +313,5 @@ function DayCell({
         ) : null}
       </button>
     </div>
-  );
-}
-
-function DayDetail({
-  date,
-  today,
-  day,
-  exams,
-}: {
-  date: string;
-  today: string;
-  day: CalendarDay | undefined;
-  exams: CalendarExam[];
-}) {
-  const future = date > today;
-  const accuracy = day && day.answered > 0 ? Math.round((day.correct / day.answered) * 100) : null;
-  return (
-    <Card
-      as="aside"
-      aria-label="The day you picked"
-      data-testid="cal-detail"
-      key={date}
-      className="cal-detail"
-    >
-      <p className="text-label font-medium text-text-muted capitalize">
-        {relativeDay(today, date)}
-      </p>
-      <h2 className="font-display text-title font-semibold">{longDay(date)}</h2>
-
-      {exams.length > 0 ? (
-        <section className="mt-4">
-          <h3 className="mb-1.5 text-caption font-semibold tracking-wide text-text-muted uppercase">
-            {exams.length === 1 ? "Exam" : "Exams"}
-          </h3>
-          <ul className="grid gap-2">
-            {exams.map((e) => (
-              <li
-                key={e.id}
-                data-hue="orange"
-                className="rounded-control border border-tone-border bg-tone-soft p-2.5"
-              >
-                <p className="font-medium text-tone-text">{e.title}</p>
-                {e.courseName ? (
-                  <p className="text-caption text-text-muted">{e.courseName}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <Link to="/exams" className={cn(buttonClass({ variant: "secondary" }), "mt-2")}>
-            <ClipboardCheck size={16} aria-hidden /> Open the exam plan
-          </Link>
-        </section>
-      ) : null}
-
-      <section className="mt-4">
-        <h3 className="mb-1.5 text-caption font-semibold tracking-wide text-text-muted uppercase">
-          {future ? "Study" : "What you studied"}
-        </h3>
-        {!day ? (
-          <p className="text-ui text-text-muted">
-            {future
-              ? "Nothing here yet. Come back after you study."
-              : date === today
-                ? "Nothing yet today."
-                : "No study recorded on this day."}
-          </p>
-        ) : (
-          <div className="grid gap-3">
-            {day.answered > 0 ? (
-              <div>
-                <p className="flex items-center gap-2 text-ui">
-                  <GraduationCap size={16} aria-hidden className="shrink-0 text-accent" />
-                  <span>
-                    <strong className="font-semibold">{day.answered}</strong>{" "}
-                    {day.answered === 1 ? "question" : "questions"}
-                    {accuracy !== null ? `, ${accuracy}% correct` : ""}
-                    {day.minutes > 0 ? `, about ${day.minutes} min` : ""}
-                  </span>
-                </p>
-                {day.topics.length > 0 ? (
-                  <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                    {day.topics.slice(0, 8).map((t) => (
-                      <li key={t.nodeId}>
-                        <Link to={`/library/${t.nodeId}`} className="rounded-pill">
-                          <Badge hue="teal">
-                            {t.name} · {t.count}
-                          </Badge>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            ) : null}
-            {day.notes.length > 0 ? (
-              <div>
-                <p className="flex items-center gap-2 text-ui">
-                  <NotebookPen size={16} aria-hidden className="shrink-0 text-accent" />
-                  <span>
-                    Wrote in <strong className="font-semibold">{day.notes.length}</strong>{" "}
-                    {day.notes.length === 1 ? "note" : "notes"}
-                  </span>
-                </p>
-                <ul className="mt-1.5 grid gap-1">
-                  {day.notes.slice(0, 8).map((n) => (
-                    <li
-                      key={n.nodeId}
-                      className="flex items-baseline justify-between gap-2 text-ui"
-                    >
-                      <Link
-                        to={`/doc/${n.nodeId}`}
-                        className="min-w-0 truncate text-accent underline-offset-2 hover:underline"
-                      >
-                        {n.title}
-                      </Link>
-                      <span className="shrink-0 text-caption text-text-muted">
-                        {n.edits} {n.edits === 1 ? "change" : "changes"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        )}
-      </section>
-    </Card>
-  );
-}
-
-function Upcoming({
-  today,
-  exams,
-  onPick,
-}: {
-  today: string;
-  exams: CalendarExam[];
-  onPick: (date: string) => void;
-}) {
-  if (exams.length === 0) return null;
-  return (
-    <section aria-labelledby="cal-upcoming" className="mb-6">
-      <h2 id="cal-upcoming" className="mb-3 font-display text-title font-semibold">
-        Coming up
-      </h2>
-      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        {exams.slice(0, 6).map((e) => (
-          <li key={e.id}>
-            <button
-              type="button"
-              onClick={() => onPick(e.date)}
-              className="flex w-full items-center gap-3 rounded-card border border-border bg-surface p-3 text-left shadow-card transition-colors duration-(--duration-instant) hover:border-border-strong"
-            >
-              <span
-                data-hue="orange"
-                className="flex size-12 shrink-0 flex-col items-center justify-center rounded-control bg-tone-soft text-tone-text"
-              >
-                <span className="text-caption font-semibold uppercase leading-none">
-                  {new Date(`${e.date}T12:00:00`).toLocaleDateString(undefined, { month: "short" })}
-                </span>
-                <span className="font-display text-title font-semibold leading-tight tabular-nums">
-                  {Number(e.date.slice(8))}
-                </span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{e.title}</span>
-                <span className="block truncate text-caption text-text-muted">
-                  {e.courseName ? `${e.courseName} · ` : ""}
-                  {relativeDay(today, e.date)}
-                </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

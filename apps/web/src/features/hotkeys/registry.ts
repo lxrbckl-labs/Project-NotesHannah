@@ -476,9 +476,22 @@ export const HOTKEYS: readonly HotkeyDef[] = [
   {
     id: "practice.highlight",
     keys: ["h"],
-    label: "Highlight the selected words, or remove the highlight",
+    label: "Highlight the selected words in the last colour, or remove the highlight",
     group: "Practice",
     where: "practice-session",
+  },
+  {
+    // The study guide's own keys for these marks, read by the marking bubble itself
+    // (practice/ui/Highlights.tsx) while words in the question are selected. Only Command or Ctrl+U is
+    // listed as a key: Command or Ctrl+B is "Go back" everywhere else, and the Shift+S and Shift+H
+    // pairs are on the browser's list above, so they are named in `display` instead.
+    id: "practice.marks",
+    keys: ["mod+u"],
+    display: "Command or Ctrl with B, U, Shift+S or Shift+H",
+    label: "Bold, underline, strike out or highlight the selected words",
+    group: "Practice",
+    where: "practice-session",
+    selfHandled: true,
   },
   {
     id: "practice.pause",
@@ -550,7 +563,7 @@ export const HOTKEYS: readonly HotkeyDef[] = [
   {
     id: "references.new",
     keys: ["n"],
-    label: "Save a reference",
+    label: "Add Reference",
     group: "References",
     where: "references",
   },

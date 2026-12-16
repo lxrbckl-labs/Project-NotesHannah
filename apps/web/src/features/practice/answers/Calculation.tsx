@@ -1,7 +1,5 @@
 import { Check, X } from "lucide-react";
-import { useState } from "react";
 import { Chip } from "../../../components/ui/badge";
-import { Disclosure } from "../../../components/ui/disclosure";
 import { FEEDBACK_HUE } from "../../../lib/roles";
 import { keepVisibleOnFocus } from "../lib/hooks";
 import type { Rounding, ServedCalculation } from "../types";
@@ -27,7 +25,6 @@ export function Calculation({
 }: AnswerProps<ServedCalculation, CalcAnswer>) {
   const response = value?.response ?? "";
   const unit = value?.unit ?? "";
-  const [scratch, setScratch] = useState("");
   const note = roundingNote(question.rounding);
   const update = (patch: Partial<{ response: string; unit: string }>) => {
     const next = { response, unit, ...patch };
@@ -122,7 +119,7 @@ export function Calculation({
         </div>
       </div>
       {!disabled && (
-        // `mx-0`, not `m-0`: the gap to the scratchpad below is this row's bottom margin.
+        // `mx-0`, not `m-0`: the column's spacing sets the gap below this row.
         <fieldset className="mx-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
           <legend className="sr-only">Unit choices</legend>
           {question.unitChoices.map((u) => (
@@ -150,21 +147,6 @@ export function Calculation({
           <span>{fb.message}</span>
         </p>
       )}
-      <Disclosure
-        label="Scratchpad (not marked)"
-        className="rounded-control border border-border-strong bg-surface px-2.5 data-[state=open]:pb-2.5"
-      >
-        <textarea
-          value={scratch}
-          onChange={(e) => setScratch(e.target.value)}
-          onFocus={keepVisibleOnFocus}
-          aria-label="Scratchpad"
-          rows={4}
-          spellCheck={false}
-          placeholder="Work it out here"
-          className="mt-1 w-full rounded-card border border-border-strong bg-surface p-3 font-mono text-ui outline-none focus:border-accent"
-        />
-      </Disclosure>
     </div>
   );
 }

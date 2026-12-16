@@ -415,12 +415,54 @@ export function HighlightPicker({
   side?: "top" | "bottom";
   tooltips?: boolean;
 }) {
+  const pick = (fn: (e: Editor) => void) => {
+    if (editor && !editor.isDestroyed) fn(editor);
+  };
+  return (
+    <HighlightPickerView
+      current={current}
+      disabled={!editor}
+      side={side}
+      tooltips={tooltips}
+      onPick={(token) =>
+        pick((e) =>
+          token
+            ? chainOf(e).setMark("highlight", { color: token }).run()
+            : chainOf(e).unsetMark("highlight").run(),
+        )
+      }
+    />
+  );
+}
+
+/**
+ * The highlighter's look without an editor behind it: the pen with the current colour under it, and
+ * the swatches. The exam player's marking bubble uses it too (features/practice/ui/Highlights.tsx), so
+ * the two pickers stay the same. `onPick(null)` is "No highlight". `shortcut` is the hover hint's key.
+ */
+export function HighlightPickerView({
+  current,
+  onPick,
+  disabled = false,
+  side = "bottom",
+  tooltips = true,
+  shortcut = `${MOD}${SHIFT}H`,
+  onOpenChange,
+}: {
+  current: string | null;
+  onPick: (token: ColorToken | null) => void;
+  disabled?: boolean;
+  side?: "top" | "bottom";
+  tooltips?: boolean;
+  shortcut?: string;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const square = useToolSquareClass();
   const trigger = (
     <button
       type="button"
       aria-label="Highlight color"
-      disabled={!editor}
+      disabled={disabled}
       onMouseDown={keepCaret}
       data-hue={current ?? "yellow"}
       className={cn(square, "relative text-text-muted hover:bg-surface-muted hover:text-text")}
@@ -436,16 +478,14 @@ export function HighlightPicker({
       />
     </button>
   );
-  const pick = (fn: (e: Editor) => void) => {
-    if (editor && !editor.isDestroyed) fn(editor);
-  };
   return (
     <SwatchPopover
       name="Highlight color"
       label="Highlight colors"
       side={side}
       trigger={trigger}
-      tooltip={tooltips ? `Highlight  ${MOD}${SHIFT}H` : null}
+      tooltip={tooltips ? `Highlight  ${shortcut}` : null}
+      {...(onOpenChange ? { onOpenChange } : {})}
     >
       <p className="m-0 mb-2 text-caption font-medium text-text-muted">Highlight</p>
       <div className="grid grid-cols-5 gap-1.5">
@@ -456,7 +496,7 @@ export function HighlightPicker({
             look="mark"
             chosen={current === token}
             label={`${HUE_LABEL[token]} highlight`}
-            onPick={() => pick((e) => chainOf(e).setMark("highlight", { color: token }).run())}
+            onPick={() => onPick(token)}
           />
         ))}
       </div>
@@ -465,7 +505,7 @@ export function HighlightPicker({
         variant="ghost"
         className="mt-2 w-full"
         onMouseDown={keepCaret}
-        onClick={() => pick((e) => chainOf(e).unsetMark("highlight").run())}
+        onClick={() => onPick(null)}
       >
         No highlight
       </Button>

@@ -73,8 +73,58 @@
   );
 }
 
-/* The highlighter (ui/Highlights.tsx): painted with the CSS Custom Highlight API, so the page itself is
-   never changed. The same yellow as a document's highlighter, which has a shade for each theme. */
-::highlight(pr-hl) {
+/* Marks on question text (ui/Highlights.tsx), painted with the CSS Custom Highlight API so the page itself
+   is never changed. That API takes only a few properties (colours, text-decoration, text-shadow and the
+   -webkit-text-stroke ones), so: highlights are the study guide's highlighter shades, one per colour,
+   each with its light and dark theme value; underline and strikethrough are text-decoration; bold, which
+   it cannot do with font-weight, is a thin outline round each letter in the text's own colour, which
+   thickens the strokes without moving any words. Underline with strikethrough on the same words has a
+   layer of its own that draws both lines, whatever a browser does with two layers' lines. */
+::highlight(pr-hl-gray) {
+  background-color: var(--hue-gray-mark);
+}
+::highlight(pr-hl-brown) {
+  background-color: var(--hue-brown-mark);
+}
+::highlight(pr-hl-red) {
+  background-color: var(--hue-red-mark);
+}
+::highlight(pr-hl-orange) {
+  background-color: var(--hue-orange-mark);
+}
+::highlight(pr-hl-yellow) {
   background-color: var(--hue-yellow-mark);
+}
+::highlight(pr-hl-green) {
+  background-color: var(--hue-green-mark);
+}
+::highlight(pr-hl-teal) {
+  background-color: var(--hue-teal-mark);
+}
+::highlight(pr-hl-blue) {
+  background-color: var(--hue-blue-mark);
+}
+::highlight(pr-hl-purple) {
+  background-color: var(--hue-purple-mark);
+}
+::highlight(pr-hl-pink) {
+  background-color: var(--hue-pink-mark);
+}
+::highlight(pr-bold) {
+  -webkit-text-stroke-width: 0.035em;
+  -webkit-text-stroke-color: currentcolor;
+}
+::highlight(pr-underline) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.15em;
+}
+::highlight(pr-strike) {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 0.09em;
+}
+::highlight(pr-underline-strike) {
+  text-decoration-line: underline line-through;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.15em;
 }

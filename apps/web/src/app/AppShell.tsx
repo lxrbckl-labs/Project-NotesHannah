@@ -28,6 +28,8 @@ import { Badge } from "../components/ui/badge";
 import { IconButton } from "../components/ui/button";
 import { HotkeyTooltip, Tooltip } from "../components/ui/tooltip";
 import { useMe, useSignOut } from "../features/auth/useAuth";
+import { CalendarPanel, CalendarPanelProvider } from "../features/calendar/ui/panel";
+import { ConceptsPanel, ConceptsPanelProvider } from "../features/concepts/ui/panel";
 import {
   HotkeyProvider,
   Kbd,
@@ -53,7 +55,9 @@ import {
   useShortcutBadges,
   useTabOrder,
 } from "../features/preferences/usePreferences";
+import { ReferencesPanel, ReferencesPanelProvider } from "../features/references/panel";
 import { InstructionsProvider } from "../features/requests/ui/instructions";
+import { RequestsPanel, RequestsPanelProvider } from "../features/requests/ui/panel";
 import { QuickFind } from "../features/search/QuickFind";
 import { SettingsContents } from "../features/settings/SettingsContents";
 import { TabStrip } from "../features/tabs/TabStrip";
@@ -82,6 +86,10 @@ const GuideContents = lazy(() =>
 
 const SIDEBAR_KEY = "notes-sidebar";
 const PANEL_KEY = "notes-panel";
+const REQUESTS_PANEL_KEY = "notes-requests-panel";
+const CONCEPTS_PANEL_KEY = "notes-concepts-panel";
+const REFERENCES_PANEL_KEY = "notes-references-panel";
+const CALENDAR_PANEL_KEY = "notes-calendar-panel";
 
 /**
  * Three layouts. Phone: one pane and a bottom tab bar. Tablet: a collapsible sidebar tree beside
@@ -111,7 +119,15 @@ export function AppShell() {
                   {/* The tour: started from the guide, and by itself the first time she signs in. */}
                   <TourProvider onEnd={tourSeen}>
                     <TourFirstTime />
-                    <Shell />
+                    <RequestsPanelProvider>
+                      <ConceptsPanelProvider>
+                        <ReferencesPanelProvider>
+                          <CalendarPanelProvider>
+                            <Shell />
+                          </CalendarPanelProvider>
+                        </ReferencesPanelProvider>
+                      </ConceptsPanelProvider>
+                    </RequestsPanelProvider>
                   </TourProvider>
                 </AskProvider>
               </InstructionsProvider>
@@ -150,7 +166,16 @@ function TourFirstTime() {
 function Shell() {
   const layout = useLayout();
   const [sidebarOpen, setSidebarOpen] = useState(() => readFlag(SIDEBAR_KEY, true));
-  const [panelOpen, setPanelOpen] = useState(() => readFlag(PANEL_KEY, true));
+  const [detailsOpen, setDetailsOpen] = useState(() => readFlag(PANEL_KEY, true));
+  // The requests sidebar has its own memory: it holds that page's only controls, so it starts open even
+  // if she has closed Details in the library.
+  const [requestsOpen, setRequestsOpen] = useState(() => readFlag(REQUESTS_PANEL_KEY, true));
+  // The concepts sidebar likewise: its kind filters are the page's only controls, so it starts open.
+  const [conceptsOpen, setConceptsOpen] = useState(() => readFlag(CONCEPTS_PANEL_KEY, true));
+  // The references sidebar likewise: its add button and filters are the page's controls, so it starts open.
+  const [referencesOpen, setReferencesOpen] = useState(() => readFlag(REFERENCES_PANEL_KEY, true));
+  // The calendar sidebar likewise: the picked day and what is coming up are the page's details, so it starts open.
+  const [calendarOpen, setCalendarOpen] = useState(() => readFlag(CALENDAR_PANEL_KEY, true));
   const [findOpen, setFindOpen] = useState(false);
   usePageSlide();
   const backgroundPhotos = useBackgrounds().data ?? [];
@@ -159,7 +184,11 @@ function Shell() {
   const match = useMatch("/library/:nodeId");
 
   useEffect(() => writeFlag(SIDEBAR_KEY, sidebarOpen), [sidebarOpen]);
-  useEffect(() => writeFlag(PANEL_KEY, panelOpen), [panelOpen]);
+  useEffect(() => writeFlag(PANEL_KEY, detailsOpen), [detailsOpen]);
+  useEffect(() => writeFlag(REQUESTS_PANEL_KEY, requestsOpen), [requestsOpen]);
+  useEffect(() => writeFlag(CONCEPTS_PANEL_KEY, conceptsOpen), [conceptsOpen]);
+  useEffect(() => writeFlag(REFERENCES_PANEL_KEY, referencesOpen), [referencesOpen]);
+  useEffect(() => writeFlag(CALENDAR_PANEL_KEY, calendarOpen), [calendarOpen]);
 
   const showSidebar = layout !== "phone" && sidebarOpen;
   // Details belong to the library; a document, practice or the viewer want the width.
@@ -171,7 +200,34 @@ function Shell() {
   // The guide's contents live there too, in the same style.
   const inGuide = !!useMatch("/help");
   const inSections = inSettings || inGuide;
-  const hasPanel = inLibrary || inSections;
+  // Her requests: the page's controls (New request, the filters) sit in the same sidebar.
+  const inRequests = !!useMatch("/requests");
+  // The concepts index (not a single concept's page): the kind filters sit in the sidebar too.
+  const inConcepts = !!useMatch("/concepts");
+  // The references page: its add button and filters sit in the sidebar as well.
+  const inReferences = !!useMatch("/references");
+  // The calendar page: the picked day's details and the upcoming exams sit in the sidebar.
+  const inCalendar = !!useMatch("/calendar");
+  const hasPanel =
+    inLibrary || inSections || inRequests || inConcepts || inReferences || inCalendar;
+  const panelOpen = inRequests
+    ? requestsOpen
+    : inConcepts
+      ? conceptsOpen
+      : inReferences
+        ? referencesOpen
+        : inCalendar
+          ? calendarOpen
+          : detailsOpen;
+  const setPanelOpen = inRequests
+    ? setRequestsOpen
+    : inConcepts
+      ? setConceptsOpen
+      : inReferences
+        ? setReferencesOpen
+        : inCalendar
+          ? setCalendarOpen
+          : setDetailsOpen;
   const showPanel = layout === "computer" && panelOpen && hasPanel;
 
   // The app's own shortcuts (features/hotkeys/registry.ts). The provider leaves them off on a phone.
@@ -295,13 +351,29 @@ function Shell() {
                   <BarLine />
                   <IconButton
                     aria-label={
-                      inSections
+                      inRequests
                         ? panelOpen
-                          ? "Hide sections panel"
-                          : "Show sections panel"
-                        : panelOpen
-                          ? "Hide details panel"
-                          : "Show details panel"
+                          ? "Hide requests panel"
+                          : "Show requests panel"
+                        : inConcepts
+                          ? panelOpen
+                            ? "Hide concepts panel"
+                            : "Show concepts panel"
+                          : inReferences
+                            ? panelOpen
+                              ? "Hide references panel"
+                              : "Show references panel"
+                            : inCalendar
+                              ? panelOpen
+                                ? "Hide calendar panel"
+                                : "Show calendar panel"
+                              : inSections
+                                ? panelOpen
+                                  ? "Hide sections panel"
+                                  : "Show sections panel"
+                                : panelOpen
+                                  ? "Hide details panel"
+                                  : "Show details panel"
                     }
                     size="sm"
                     variant="bare"
@@ -367,6 +439,14 @@ function Shell() {
               <Suspense fallback={null}>
                 <GuideContents />
               </Suspense>
+            ) : inRequests ? (
+              <RequestsPanel />
+            ) : inConcepts ? (
+              <ConceptsPanel />
+            ) : inReferences ? (
+              <ReferencesPanel />
+            ) : inCalendar ? (
+              <CalendarPanel />
             ) : (
               <RightPanel nodeId={match?.params.nodeId} />
             )}
@@ -375,7 +455,19 @@ function Shell() {
               width={panelWidth}
               initial={PANEL_WIDTH}
               onWidth={setPanelWidth}
-              label={inSections ? "Resize the sections panel" : "Resize the details panel"}
+              label={
+                inRequests
+                  ? "Resize the requests panel"
+                  : inConcepts
+                    ? "Resize the concepts panel"
+                    : inReferences
+                      ? "Resize the references panel"
+                      : inCalendar
+                        ? "Resize the calendar panel"
+                        : inSections
+                          ? "Resize the sections panel"
+                          : "Resize the details panel"
+              }
             />
           </div>
         </SideSlide>

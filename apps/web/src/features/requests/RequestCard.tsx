@@ -223,8 +223,9 @@ export function RequestCard({
         </div>
       ) : null}
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex flex-wrap items-center gap-x-3">
+      {/* The dates sit close under the reply, at the top of this row, not centred against the tall buttons. */}
+      <div className="mt-1.5 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-2">
           <When iso={request.createdAt} prefix="Left" />
           {reply ? <When iso={reply.at} prefix="Answered" /> : null}
         </div>

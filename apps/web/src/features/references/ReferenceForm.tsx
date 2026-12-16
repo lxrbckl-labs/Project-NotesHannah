@@ -84,7 +84,7 @@ export function ReferenceForm({
       open={!!subject}
       onOpenChange={(open) => !open && onClose()}
       sheet="touch"
-      title={subject?.mode === "edit" ? "Edit reference" : "Save a reference"}
+      title={subject?.mode === "edit" ? "Edit reference" : "Add Reference"}
       description="A page you rely on, with a note in your own words."
       hideDescription
     >

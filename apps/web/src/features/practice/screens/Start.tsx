@@ -1,11 +1,9 @@
 import { CalendarCheck, NotebookPen } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { HeaderArt } from "../../../components/art/pills";
 import { Chip } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Notice } from "../../../components/ui/notice";
-import { PageHeader } from "../../../components/ui/page-header";
 import { IN_BAR, SectionTools } from "../../../components/ui/section-bar";
 import { StatTile } from "../../../components/ui/stat";
 import { Spinner } from "../../../components/ui/states";
@@ -184,11 +182,8 @@ export function Start({
         search={{ value: query, onChange: setQuery, label: "Search what to practice" }}
         filter={<FavoritesFilter value={filter} onChange={setFilter} className={IN_BAR} />}
       />
-      <PageHeader
-        art={<HeaderArt kind="practice" />}
-        title="Practice"
-        description="Choose what to work on. One tap starts a session."
-      />
+      {/* No title block: the sidebar entry she clicked already names the page (Alex, 2026-12-15). The heading stays for screen readers. */}
+      <h1 className="sr-only">Practice</h1>
 
       {data.unfinished && (
         <Card

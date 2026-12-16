@@ -330,8 +330,20 @@ export function ExamPlanner({
                       <ProgressLine exam={e} />
                       <div className="flex flex-wrap gap-2">
                         {e.inProgress && onContinue ? (
-                          // One left unfinished: pick it up, or set up a new one in its place.
+                          // One left unfinished: set up a new one in its place (first, on the left), or pick it up.
                           <>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              data-testid="practise-exam"
+                              aria-label={`Start a new practice exam for ${e.title}`}
+                              onClick={() => {
+                                touch(e.id);
+                                onPractice(e);
+                              }}
+                            >
+                              <Plus size={16} aria-hidden /> New
+                            </Button>
                             <Button
                               variant="primary"
                               size="sm"
@@ -345,18 +357,6 @@ export function ExamPlanner({
                               <span className="tabular-nums opacity-80">
                                 {e.inProgress.answered}/{e.inProgress.total}
                               </span>
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              data-testid="practise-exam"
-                              aria-label={`Start a new practice exam for ${e.title}`}
-                              onClick={() => {
-                                touch(e.id);
-                                onPractice(e);
-                              }}
-                            >
-                              <Plus size={16} aria-hidden /> New
                             </Button>
                           </>
                         ) : (

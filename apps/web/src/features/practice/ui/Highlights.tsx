@@ -1,30 +1,62 @@
+import type { ColorToken } from "@notes/schema";
+import { Bold, RemoveFormatting, Strikethrough, Underline } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "../../../components/ui/button";
+import {
+  Divider,
+  HighlightPickerView,
+  keepCaret,
+  MOD,
+  SHIFT,
+  ToolButton,
+} from "../../documents/editor/tools";
 import { useHotkey } from "../../hotkeys";
 import {
-  addSpan,
+  addMark,
   countMarks,
+  DEFAULT_HIGHLIGHT,
   dropMarks,
-  isCovered,
+  HIGHLIGHT_COLORS,
+  intersectSpans,
+  type Layer,
   loadMarks,
+  type MarkKind,
+  markState,
+  type Piece,
   pruneMarks,
   type QuestionMarks,
   rangeFor,
   regionsIn,
-  removeSpan,
+  removeMark,
   type SessionMarks,
   type Span,
   saveMarks,
   selectionSpans,
 } from "../lib/highlights";
 
-/** The name the painted highlights go by in CSS: `::highlight(pr-hl)` in practice.css. */
-const NAME = "pr-hl";
+/**
+ * The names the painted marks go by in CSS (`::highlight(pr-hl-yellow)` and so on in practice.css),
+ * with the order they stack in: backgrounds at the bottom, then the bold outline, then the lines.
+ * Underline and strikethrough on the same words get a layer of their own that draws both lines, so the
+ * two show together however a browser combines two highlights' text-decoration.
+ */
+const PAINT: { name: string; priority: number }[] = [
+  ...HIGHLIGHT_COLORS.map((c) => ({ name: `pr-hl-${c}`, priority: 0 })),
+  { name: "pr-bold", priority: 1 },
+  { name: "pr-underline", priority: 2 },
+  { name: "pr-strike", priority: 2 },
+  { name: "pr-underline-strike", priority: 3 },
+];
+
+function paintName(layer: Layer): string {
+  return layer.startsWith("highlight:")
+    ? `pr-hl-${layer.slice("highlight:".length)}`
+    : `pr-${layer}`;
+}
 
 /**
- * True when the browser can paint highlights without touching the page (the CSS Custom Highlight API).
- * Where it cannot, the highlighter does not appear at all.
+ * True when the browser can paint marks without touching the page (the CSS Custom Highlight API).
+ * Where it cannot, the marking bubble does not appear at all.
  */
 export function canHighlight(): boolean {
   return (
@@ -43,27 +75,38 @@ function storage(): Storage | null {
   }
 }
 
-/** Forgets a finished session's highlights. */
+/** Forgets a finished session's marks. */
 export function forgetHighlights(sessionId: string) {
   const store = storage();
   if (store) dropMarks(store, sessionId);
 }
 
+/** The highlighter colour she used last, remembered on this device: the colour H and the pen use next. */
+const COLOR_KEY = "pr-highlight-color";
+function loadColor(): ColorToken {
+  try {
+    const v = localStorage.getItem(COLOR_KEY);
+    return (HIGHLIGHT_COLORS as readonly string[]).includes(v ?? "")
+      ? (v as ColorToken)
+      : DEFAULT_HIGHLIGHT;
+  } catch {
+    return DEFAULT_HIGHLIGHT;
+  }
+}
+
 interface Pending {
-  spans: { key: string; span: Span }[];
-  /** Everything chosen is already highlighted, so the offer is to remove it. */
-  remove: boolean;
-  /** Where the end of the selection is on screen. */
-  /** The last line of the selection, and the top of its first line. */
-  at: { left: number; top: number; bottom: number; firstTop: number };
+  pieces: Piece[];
+  /** Where the selection starts and ends on screen, for placing the bubble as a study guide does. */
+  at: { startLeft: number; startTop: number; endLeft: number; endBottom: number };
 }
 
 /**
- * The highlighter for the question on screen. `rootRef` is the scrolling box the question is in; every
- * element inside it marked `data-hl` can be highlighted. `questionKey` is null while nothing is shown.
+ * Marking for the question on screen: highlights in the study guide's colours, bold, underline and
+ * strikethrough. `rootRef` is the scrolling box the question is in; every element inside it marked
+ * `data-hl` can be marked. `questionKey` is null while nothing is shown.
  *
- * Highlights are painted with `CSS.highlights`, so React's own elements are never changed. A selection
- * made by dragging inside an option or a matching item does not also pick it.
+ * Marks are painted with `CSS.highlights`, so React's own elements are never changed. A selection made
+ * by dragging inside an option or a matching item does not also pick it.
  */
 export function useHighlights(
   rootRef: RefObject<HTMLElement | null>,
@@ -78,11 +121,13 @@ export function useHighlights(
     return loadMarks(store, sessionId);
   });
   const [pending, setPending] = useState<Pending | null>(null);
+  const [color, setColor] = useState<ColorToken>(loadColor);
   const marks: QuestionMarks | undefined = questionKey ? all[questionKey] : undefined;
-  const latest = useRef(marks);
-  latest.current = marks;
-  // While she is pressing the Highlight button: on a phone the tap can clear the selection first.
+  // While she presses a control in the bubble (on a phone the tap can clear the selection first), and
+  // while the colour picker is open: the bubble stays.
   const pressing = useRef(false);
+  const holding = useRef(false);
+  const reread = useRef<() => void>(() => {});
 
   // Keep the saved copy in step.
   const first = useRef(true);
@@ -99,19 +144,32 @@ export function useHighlights(
   useEffect(() => {
     const root = rootRef.current;
     if (!supported || !root || !questionKey) return;
-    const highlight = new Highlight();
-    // Kept, so the clean-up removes it from the same registry it was added to.
+    // Kept, so the clean-up removes them from the same registry they were added to.
     const registry = CSS.highlights;
-    registry.set(NAME, highlight);
+    const layers = new Map<string, Highlight>();
+    for (const { name, priority } of PAINT) {
+      const h = new Highlight();
+      h.priority = priority;
+      layers.set(name, h);
+      registry.set(name, h);
+    }
     let frame = 0;
+    const add = (name: string, region: Element, span: Span) => {
+      const r = rangeFor(region, span);
+      if (r) layers.get(name)?.add(r);
+    };
     const paint = () => {
       frame = 0;
-      highlight.clear();
+      for (const h of layers.values()) h.clear();
       if (!marks) return;
       for (const [key, region] of regionsIn(root)) {
-        for (const span of marks[key] ?? []) {
-          const r = rangeFor(region, span);
-          if (r) highlight.add(r);
+        const here = marks[key];
+        if (!here) continue;
+        for (const [layer, spans] of Object.entries(here) as [Layer, Span[]][]) {
+          for (const span of spans) add(paintName(layer), region, span);
+        }
+        for (const span of intersectSpans(here.underline ?? [], here.strike ?? [])) {
+          add("pr-underline-strike", region, span);
         }
       }
     };
@@ -123,11 +181,11 @@ export function useHighlights(
     return () => {
       observer.disconnect();
       if (frame) cancelAnimationFrame(frame);
-      registry.delete(NAME);
+      for (const name of layers.keys()) registry.delete(name);
     };
   }, [rootRef, questionKey, supported, marks]);
 
-  // Follow the selection: offer the button once she lets go (not while she is still dragging).
+  // Follow the selection: offer the bubble once she lets go (not while she is still dragging).
   useEffect(() => {
     const root = rootRef.current;
     if (!supported || !root || !questionKey) return;
@@ -137,47 +195,50 @@ export function useHighlights(
       frame = 0;
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
-        if (!pressing.current) setPending(null);
+        if (!pressing.current && !holding.current) setPending(null);
         return;
       }
       const range = sel.getRangeAt(0);
-      const spans = selectionSpans(root, range);
-      if (!spans.length) {
-        setPending(null);
+      const pieces = selectionSpans(root, range);
+      if (!pieces.length) {
+        if (!holding.current) setPending(null);
         return;
       }
-      const now = latest.current ?? {};
-      const remove = spans.every(({ key, span }) => isCovered(now[key] ?? [], span));
-      // Under the last line of the selection; the box itself where ranges cannot be measured (tests).
+      // The first and last line of the selection; the box itself where ranges cannot be measured (tests).
       const rects = typeof range.getClientRects === "function" ? range.getClientRects() : null;
-      const box = rects?.length ? rects[rects.length - 1] : root.getBoundingClientRect();
-      if (!box) return;
+      const box = root.getBoundingClientRect();
+      const start = rects?.length ? (rects[0] as DOMRect) : box;
+      const end = rects?.length ? (rects[rects.length - 1] as DOMRect) : box;
       setPending({
-        spans,
-        remove,
+        pieces,
         at: {
-          left: box.left + box.width / 2,
-          top: box.top,
-          bottom: box.bottom,
-          firstTop: rects?.length ? (rects[0] as DOMRect).top : box.top,
+          startLeft: start.left,
+          startTop: start.top,
+          endLeft: rects?.length ? end.right : end.left,
+          endBottom: end.bottom,
         },
       });
     };
     const later = () => {
       if (!down && !frame) frame = requestAnimationFrame(read);
     };
+    reread.current = later;
     const onDown = () => {
       down = true;
     };
     const onUp = () => {
       down = false;
       later();
+      // A press in the bubble is over once its click has run (the click comes right after this).
+      window.setTimeout(() => {
+        pressing.current = false;
+      }, 0);
     };
     document.addEventListener("selectionchange", later);
     document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("pointerup", onUp, true);
     document.addEventListener("pointercancel", onUp, true);
-    // Scrolling moves the words under the button: measure again.
+    // Scrolling moves the words under the bubble: measure again.
     root.addEventListener("scroll", later, true);
     return () => {
       document.removeEventListener("selectionchange", later);
@@ -186,6 +247,7 @@ export function useHighlights(
       document.removeEventListener("pointercancel", onUp, true);
       root.removeEventListener("scroll", later, true);
       if (frame) cancelAnimationFrame(frame);
+      reread.current = () => {};
       setPending(null);
     };
   }, [rootRef, questionKey, supported]);
@@ -222,22 +284,56 @@ export function useHighlights(
     };
   }, [rootRef, supported, questionKey]);
 
-  const apply = useCallback(() => {
-    pressing.current = false;
-    if (!pending || !questionKey) return;
-    setAll((old) => {
-      const q: QuestionMarks = { ...(old[questionKey] ?? {}) };
-      for (const { key, span } of pending.spans) {
-        const spans = pending.remove ? removeSpan(q[key] ?? [], span) : addSpan(q[key] ?? [], span);
-        if (spans.length) q[key] = spans;
-        else delete q[key];
+  const state = markState(marks, pending?.pieces ?? []);
+
+  /** Changes the marks under the selection. `letGo` drops the selection, so a new colour shows. */
+  const change = useCallback(
+    (fn: (q: QuestionMarks | undefined, pieces: Piece[]) => QuestionMarks, letGo: boolean) => {
+      pressing.current = false;
+      if (!pending || !questionKey) return;
+      const pieces = pending.pieces;
+      setAll((old) => ({ ...old, [questionKey]: fn(old[questionKey], pieces) }));
+      if (letGo) {
+        holding.current = false;
+        window.getSelection()?.removeAllRanges();
+        setPending(null);
       }
-      return { ...old, [questionKey]: q };
-    });
-    // Let go of the selection, so the new highlight shows in its own colour.
-    window.getSelection()?.removeAllRanges();
-    setPending(null);
-  }, [pending, questionKey]);
+    },
+    [pending, questionKey],
+  );
+
+  /** Bold, underline and strikethrough: on, or off again when the whole selection has it already. */
+  const toggle = useCallback(
+    (kind: Exclude<MarkKind, "highlight">) =>
+      change((q, p) => (state[kind] ? removeMark(q, p, kind) : addMark(q, p, kind)), false),
+    [change, state],
+  );
+
+  const highlight = useCallback(
+    (token: ColorToken | null) => {
+      if (token) {
+        setColor(token);
+        try {
+          localStorage.setItem(COLOR_KEY, token);
+        } catch {
+          // Not remembered; it still applies now.
+        }
+      }
+      change(
+        (q, p) => (token ? addMark(q, p, "highlight", token) : removeMark(q, p, "highlight")),
+        true,
+      );
+    },
+    [change],
+  );
+
+  /** H: highlight in the last colour, or take the highlight off when the selection already has one. */
+  const highlightKey = useCallback(
+    () => highlight(state.highlight ? null : color),
+    [highlight, state.highlight, color],
+  );
+
+  const removeAll = useCallback(() => change((q, p) => removeMark(q, p, "all"), true), [change]);
 
   const clear = useCallback(() => {
     if (!questionKey) return;
@@ -247,71 +343,159 @@ export function useHighlights(
     });
   }, [questionKey]);
 
-  useHotkey("practice.highlight", apply, { enabled: supported && !!pending });
+  useHotkey("practice.highlight", highlightKey, { enabled: supported && !!pending });
+
+  // The study guide's own keys for the marks (Command or Ctrl with B, U, Shift+S, Shift+H), while
+  // words in the question are selected. Read before the app's hotkeys, so ⌘B marks the words here
+  // instead of going back a page.
+  const keys = useRef({ toggle, highlightKey });
+  keys.current = { toggle, highlightKey };
+  useEffect(() => {
+    if (!supported || !pending) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.isComposing) return;
+      const k = e.key.toLowerCase();
+      const run =
+        !e.shiftKey && k === "b"
+          ? () => keys.current.toggle("bold")
+          : !e.shiftKey && k === "u"
+            ? () => keys.current.toggle("underline")
+            : e.shiftKey && k === "s"
+              ? () => keys.current.toggle("strike")
+              : e.shiftKey && k === "h"
+                ? () => keys.current.highlightKey()
+                : null;
+      if (!run) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      run();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [supported, pending]);
 
   const toolbar =
     supported && pending ? (
-      <HighlightButton
+      <MarkBubble
         pending={pending}
+        state={state}
         onPress={() => {
           pressing.current = true;
         }}
-        onApply={apply}
+        onToggle={toggle}
+        onHighlight={highlight}
+        onRemove={removeAll}
+        onPickerOpenChange={(open) => {
+          holding.current = open;
+          if (!open) reread.current();
+        }}
       />
     ) : null;
 
   return { supported, count: countMarks(marks), clear, toolbar };
 }
 
+/** Roughly the bubble's width, for centring it over the selection (as the study guide's does). */
+const WIDTH = 230;
+
 /**
- * The small button that appears under the selected words. It sits below them, so on a phone it does
- * not cover the system's own copy menu, which opens above.
+ * The marking bubble: the study guide's selection bubble (documents/editor/FormatToolbar.tsx,
+ * `SelectionBubble`), with the marks that make sense on question text she cannot edit. The same
+ * controls (ToolButton, Divider, the highlighter picker), the same box, the same place: above the
+ * selection, or below it when there is no room. On a touch screen it goes below the words, since the
+ * system's own copy menu opens above.
  */
-function HighlightButton({
+function MarkBubble({
   pending,
+  state,
   onPress,
-  onApply,
+  onToggle,
+  onHighlight,
+  onRemove,
+  onPickerOpenChange,
 }: {
   pending: Pending;
+  state: ReturnType<typeof markState>;
   onPress: () => void;
-  onApply: () => void;
+  onToggle: (kind: Exclude<MarkKind, "highlight">) => void;
+  onHighlight: (token: ColorToken | null) => void;
+  onRemove: () => void;
+  onPickerOpenChange: (open: boolean) => void;
 }) {
-  const width = 180;
-  const left = Math.max(8, Math.min(window.innerWidth - width - 8, pending.at.left - width / 2));
-  // With a mouse: above the selection, so it never covers the line she reads next. On a touch screen
-  // the system's own copy menu opens above, so there it goes below the words, with room for the
-  // selection handles (above them if there is no room below).
+  const { startLeft, startTop, endLeft, endBottom } = pending.at;
   const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
-  const below = pending.at.bottom + 14;
-  const above = pending.at.firstTop - 44;
+  const left = Math.max(
+    8,
+    Math.min((startLeft + endLeft) / 2 - WIDTH / 2, window.innerWidth - WIDTH - 8),
+  );
+  const below = endBottom + (touch ? 14 : 8);
   const top = touch
-    ? below + 48 > window.innerHeight
-      ? Math.max(8, pending.at.top - 56)
+    ? below + 56 > window.innerHeight
+      ? Math.max(8, startTop - 60)
       : below
-    : above < 8
+    : startTop - 52 < 8
       ? below
-      : above;
+      : startTop - 52;
   return createPortal(
     <div
-      className="fixed z-(--z-popover) flex justify-center"
-      style={{ left, top, width }}
-      data-testid="highlight-bar"
+      role="toolbar"
+      aria-label="Mark the selected words"
+      data-testid="mark-toolbar"
+      // The study guide's bubble, raised above the exam player's own layer.
+      className="anim-pop fixed z-(--z-popover) flex items-center gap-0.5 rounded-card border border-border bg-surface p-1 text-text shadow-pop"
+      style={{ top, left }}
+      onPointerDownCapture={onPress}
+      onMouseDown={keepCaret}
     >
-      <Button
-        variant="secondary"
-        size="sm"
-        className="shadow-card"
-        hotkey="practice.highlight"
-        data-testid="highlight-apply"
-        // Keep the selection: pressing a button would otherwise clear it before the click.
-        onPointerDown={(e) => {
-          e.preventDefault();
-          onPress();
-        }}
-        onClick={onApply}
+      <ToolButton
+        label="Bold"
+        shortcut={`${MOD}B`}
+        active={state.bold}
+        onPress={() => onToggle("bold")}
+        tooltips={!touch}
+        testId="mark-bold"
       >
-        {pending.remove ? "Remove highlight" : "Highlight"}
-      </Button>
+        <Bold strokeWidth={2.5} />
+      </ToolButton>
+      <ToolButton
+        label="Underline"
+        shortcut={`${MOD}U`}
+        active={state.underline}
+        onPress={() => onToggle("underline")}
+        tooltips={!touch}
+        testId="mark-underline"
+      >
+        <Underline />
+      </ToolButton>
+      <ToolButton
+        label="Strikethrough"
+        shortcut={`${MOD}${SHIFT}S`}
+        active={state.strike}
+        onPress={() => onToggle("strike")}
+        tooltips={!touch}
+        testId="mark-strike"
+      >
+        <Strikethrough />
+      </ToolButton>
+      <Divider />
+      <HighlightPickerView
+        current={state.highlight}
+        onPick={onHighlight}
+        tooltips={!touch}
+        shortcut="H"
+        onOpenChange={onPickerOpenChange}
+      />
+      <Divider />
+      <ToolButton
+        label="Remove marks"
+        active={false}
+        disabled={!state.any}
+        onPress={onRemove}
+        tooltips={!touch}
+        testId="mark-remove"
+      >
+        <RemoveFormatting />
+      </ToolButton>
     </div>,
     document.body,
   );

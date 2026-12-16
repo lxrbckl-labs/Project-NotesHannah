@@ -393,7 +393,7 @@ export function Player({
                 data-testid="highlight-clear"
                 onClick={highlights.clear}
               >
-                Clear highlights
+                Clear marks
               </Button>
             )}
           </div>

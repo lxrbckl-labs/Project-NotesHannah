@@ -1,24 +1,21 @@
-import {
-  REFERENCE_KIND_LABEL,
-  REFERENCE_KINDS,
-  type ReferenceKind,
-  type SavedReference,
-} from "@notes/schema";
+import type { ReferenceKind, SavedReference } from "@notes/schema";
 import { BookMarked, ExternalLink as ExternalIcon, Globe, Lock, Plus, SearchX } from "lucide-react";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useMemo, useState } from "react";
 import { HeaderArt } from "../../components/art/pills";
 import { Page } from "../../components/Page";
-import { Chip } from "../../components/ui/badge";
 import { Button, buttonClass } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { PageHeader } from "../../components/ui/page-header";
+import { SectionTools } from "../../components/ui/section-bar";
 import { EmptyState, ErrorState, LoadingList } from "../../components/ui/states";
+import { Subheader } from "../../components/ui/subheader";
 import { useHotkey } from "../hotkeys";
 import { OutsideSearch } from "../search/rows";
 import { SearchField } from "../search/SearchField";
 import { useResultKeys } from "../search/useResultKeys";
 import { ExternalLink } from "./ExternalLink";
 import { filterReferences } from "./filter";
+import { CourseFilters, KindFilters, usePublishReferencesPanel } from "./panel";
 import { useReferences } from "./queries";
 import { type FormSubject, ReferenceForm } from "./ReferenceForm";
 import { ReferenceItem } from "./ReferenceItem";
@@ -26,36 +23,119 @@ import { BUILT_IN_RESOURCES, type BuiltInResource } from "./registry";
 
 export function ReferencesPage() {
   const [form, setForm] = useState<FormSubject | null>(null);
-  useHotkey("references.new", () => setForm({ mode: "new" }));
+  const openNew = useCallback(() => setForm({ mode: "new" }), []);
+  useHotkey("references.new", openNew);
+
+  // Her list and its filters live here, so the bar, the sidebar and the list all see the same state.
+  const query = useReferences();
+  const [text, setText] = useState("");
+  const [kind, setKind] = useState<ReferenceKind | null>(null);
+  const [course, setCourse] = useState<string | null>(null);
+  const keys = useResultKeys();
+  const hasSaved = (query.data?.length ?? 0) > 0;
+  const filtered = !!text.trim() || !!kind || !!course;
+  const clear = useCallback(() => {
+    setText("");
+    setKind(null);
+    setCourse(null);
+  }, []);
+
+  const courses = useMemo(() => {
+    const found = new Map<string, string>();
+    for (const r of query.data ?? []) {
+      for (const p of r.places) {
+        if (p.courseId && p.courseName && !p.trashed) found.set(p.courseId, p.courseName);
+      }
+    }
+    return [...found].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [query.data]);
+
+  // On a computer the sidebar holds the add button and the chips; the page keeps them only where
+  // there is none (a phone, a tablet, or the page on its own).
+  const inPanel = usePublishReferencesPanel({
+    kind,
+    setKind,
+    course,
+    setCourse,
+    courses,
+    hasSaved,
+    filtered,
+    onClear: clear,
+    onNew: openNew,
+  });
+
   return (
-    <Page>
-      <PageHeader
-        art={<HeaderArt kind="references" />}
-        title="References"
-        icon={<BookMarked />}
-        description="Outside guidelines and tools you rely on, and the pages you saved from them."
-        actions={
-          <Button
-            variant="primary"
-            hotkey="references.new"
-            onClick={() => setForm({ mode: "new" })}
-          >
-            <Plus size={16} aria-hidden />
-            Save a reference
-          </Button>
-        }
-      />
-      <div className="grid gap-8">
-        {BUILT_IN_RESOURCES.map((resource) => (
-          <ResourceCard key={resource.id} resource={resource} />
-        ))}
-        <SavedReferences
-          onAdd={() => setForm({ mode: "new" })}
-          onEdit={(reference) => setForm({ mode: "edit", reference })}
-        />
-      </div>
-      <ReferenceForm subject={form} onClose={() => setForm(null)} />
-    </Page>
+    <>
+      {/* The page's one bar, full width and outside the padded column. It has just the text filter,
+          so it only shows once there is a list to filter. */}
+      {hasSaved ? (
+        <Subheader data-testid="references-subheader">
+          <SectionTools
+            search={{
+              value: text,
+              onChange: setText,
+              label: "Filter your references",
+              placeholder: "Filter by title, note or address",
+              testId: "reference-search",
+              inputRef: keys.field,
+              onKeyDown: (e) => {
+                // With no words typed, Enter has nothing to open; Down still goes into the list.
+                if (e.key === "Enter" && !text.trim()) return;
+                keys.onFieldKeyDown(e);
+              },
+            }}
+          />
+        </Subheader>
+      ) : null}
+      <Page>
+        {/* On a computer the sidebar entry names the page and the right sidebar holds the button, so there
+            is no title block (Alex, 2026-12-15). A phone or tablet keeps it: it carries the button there. */}
+        {inPanel ? (
+          <h1 className="sr-only">References</h1>
+        ) : (
+          <PageHeader
+            art={<HeaderArt kind="references" />}
+            title="References"
+            icon={<BookMarked />}
+            description="Outside guidelines and tools you rely on, and the pages you saved from them."
+            actions={
+              inPanel ? undefined : (
+                <Button
+                  variant="primary"
+                  data-testid="new-reference"
+                  hotkey="references.new"
+                  onClick={openNew}
+                >
+                  <Plus size={16} aria-hidden />
+                  Add Reference
+                </Button>
+              )
+            }
+          />
+        )}
+        <div className="grid gap-8">
+          {BUILT_IN_RESOURCES.map((resource) => (
+            <ResourceCard key={resource.id} resource={resource} />
+          ))}
+          <SavedReferences
+            query={query}
+            text={text}
+            kind={kind}
+            setKind={setKind}
+            course={course}
+            setCourse={setCourse}
+            courses={courses}
+            inPanel={inPanel}
+            filtered={filtered}
+            onClear={clear}
+            listRef={keys}
+            onAdd={openNew}
+            onEdit={(reference) => setForm({ mode: "edit", reference })}
+          />
+        </div>
+        <ReferenceForm subject={form} onClose={() => setForm(null)} />
+      </Page>
+    </>
   );
 }
 
@@ -178,29 +258,37 @@ function ResourceCard({ resource: r }: { resource: BuiltInResource }) {
   );
 }
 
-/** Her own list: filter by words, kind and course; pinned first. */
+/** Her own list: filtered by words, kind and course (state kept by the page); pinned first. */
 function SavedReferences({
+  query,
+  text,
+  kind,
+  setKind,
+  course,
+  setCourse,
+  courses,
+  inPanel,
+  filtered,
+  onClear,
+  listRef: keys,
   onAdd,
   onEdit,
 }: {
+  query: ReturnType<typeof useReferences>;
+  text: string;
+  kind: ReferenceKind | null;
+  setKind: (kind: ReferenceKind | null) => void;
+  course: string | null;
+  setCourse: (course: string | null) => void;
+  courses: ReadonlyArray<readonly [string, string]>;
+  /** The sidebar holds the chips, so the page leaves them out. */
+  inPanel: boolean;
+  filtered: boolean;
+  onClear: () => void;
+  listRef: ReturnType<typeof useResultKeys>;
   onAdd: () => void;
   onEdit: (r: SavedReference) => void;
 }) {
-  const query = useReferences();
-  const [text, setText] = useState("");
-  const [kind, setKind] = useState<ReferenceKind | null>(null);
-  const [course, setCourse] = useState<string | null>(null);
-
-  const courses = useMemo(() => {
-    const found = new Map<string, string>();
-    for (const r of query.data ?? []) {
-      for (const p of r.places) {
-        if (p.courseId && p.courseName && !p.trashed) found.set(p.courseId, p.courseName);
-      }
-    }
-    return [...found].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [query.data]);
-
   const shown = useMemo(
     () =>
       filterReferences(
@@ -213,9 +301,6 @@ function SavedReferences({
       ),
     [query.data, text, kind, course],
   );
-  const keys = useResultKeys();
-
-  const filtered = !!text.trim() || !!kind || !!course;
 
   return (
     <section aria-labelledby="saved-title">
@@ -223,10 +308,13 @@ function SavedReferences({
         <h2 id="saved-title" className="text-title font-semibold">
           Your saved references
         </h2>
-        <Button size="sm" onClick={onAdd}>
-          <Plus size={16} aria-hidden />
-          Add
-        </Button>
+        {/* With the right sidebar the one add button lives there; these two are for a phone or tablet. */}
+        {inPanel ? null : (
+          <Button size="sm" onClick={onAdd}>
+            <Plus size={16} aria-hidden />
+            Add
+          </Button>
+        )}
       </div>
       {query.isPending ? (
         <LoadingList rows={2} label="Loading references" />
@@ -237,10 +325,12 @@ function SavedReferences({
           icon={<BookMarked size={26} />}
           title="No saved references yet"
           action={
-            <Button variant="primary" onClick={onAdd}>
-              <Plus size={16} aria-hidden />
-              Save a reference
-            </Button>
+            inPanel ? undefined : (
+              <Button variant="primary" onClick={onAdd}>
+                <Plus size={16} aria-hidden />
+                Add Reference
+              </Button>
+            )
           }
         >
           Found a guideline page you keep going back to? Paste its address here, add a note, and tie
@@ -248,62 +338,30 @@ function SavedReferences({
         </EmptyState>
       ) : (
         <>
-          <div className="mb-4 grid gap-3">
-            <SearchField
-              ref={keys.field}
-              label="Filter your references"
-              placeholder="Filter by title, note or address"
-              value={text}
-              onValueChange={setText}
-              onKeyDown={(e) => {
-                // With no words typed, Enter has nothing to open; Down still goes into the list.
-                if (e.key === "Enter" && !text.trim()) return;
-                keys.onFieldKeyDown(e);
-              }}
-            />
-            <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
-              <legend className="sr-only">Kind</legend>
-              <Chip pressed={kind === null} onClick={() => setKind(null)}>
-                All kinds
-              </Chip>
-              {REFERENCE_KINDS.map((k) => (
-                <Chip key={k} pressed={kind === k} onClick={() => setKind(kind === k ? null : k)}>
-                  {REFERENCE_KIND_LABEL[k]}
-                </Chip>
-              ))}
-            </fieldset>
-            {courses.length > 0 ? (
+          {inPanel ? null : (
+            <div className="mb-4 grid gap-3">
               <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
-                <legend className="sr-only">Course</legend>
-                <Chip pressed={course === null} onClick={() => setCourse(null)}>
-                  All courses
-                </Chip>
-                {courses.map(([id, name]) => (
-                  <Chip
-                    key={id}
-                    pressed={course === id}
-                    onClick={() => setCourse(course === id ? null : id)}
-                  >
-                    {name}
-                  </Chip>
-                ))}
+                <legend className="sr-only">Kind</legend>
+                <KindFilters kind={kind} setKind={setKind} />
               </fieldset>
-            ) : null}
-          </div>
+              {courses.length > 0 ? (
+                <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
+                  <legend className="sr-only">Course</legend>
+                  <CourseFilters course={course} setCourse={setCourse} courses={courses} />
+                </fieldset>
+              ) : null}
+            </div>
+          )}
           {/* biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the references */}
           <div ref={keys.list} onKeyDown={keys.onListKeyDown}>
             {shown.length === 0 ? (
               <>
                 <EmptyState icon={<SearchX size={26} />} title="Nothing matches" compact>
-                  {filtered ? (
+                  {filtered && !inPanel ? (
                     <button
                       type="button"
                       className={buttonClass({ size: "sm", className: "mt-2" })}
-                      onClick={() => {
-                        setText("");
-                        setKind(null);
-                        setCourse(null);
-                      }}
+                      onClick={onClear}
                     >
                       Clear the filters
                     </button>

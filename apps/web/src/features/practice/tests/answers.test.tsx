@@ -272,15 +272,6 @@ describe("calculation", () => {
     });
   });
 
-  test("a scratchpad is offered and is not part of the answer", async () => {
-    const user = userEvent.setup();
-    const spy = vi.fn();
-    render(<Calculation question={q} value={null} onChange={spy} />);
-    await user.click(screen.getByRole("button", { name: /Scratchpad/ }));
-    await user.type(screen.getByLabelText("Scratchpad"), "12 x 0.1");
-    expect(spy).not.toHaveBeenCalled();
-  });
-
   test("a number with no unit is allowed through so the result can say 'No unit given'", () => {
     const result = graded("calculation", "Convert 2.5 g", {
       type: "calculation",

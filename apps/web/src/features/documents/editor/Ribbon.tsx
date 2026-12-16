@@ -326,10 +326,11 @@ export function Ribbon({
       />,
     );
   if (!at(FOLD.shortcuts)) {
-    // Help starts the cluster of small tools that runs on into the bar's view buttons and history:
-    // a line before it, none inside the cluster.
-    if (groups.length > 0) groups.push(<Divider key="line-keys" />);
-    groups.push(<ShortcutHelp key="keys" tooltips={tips} />);
+    // Help sits first, straight after the left sidebar's button and before undo (Alex, 2026-12-15),
+    // with a line after it. The line at the far end still parts the formatting tools from the bar's
+    // view buttons and history.
+    if (groups.length > 0) groups.push(<Divider key="line-view" />);
+    groups.unshift(<ShortcutHelp key="keys" tooltips={tips} />, <Divider key="line-keys" />);
   }
 
   return (

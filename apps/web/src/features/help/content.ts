@@ -655,7 +655,7 @@ export const SECTIONS: GuideSection[] = [
         kind: "list",
         items: [
           "**The small graph** shows a drug or class with what it connects to: its class, targets, uses and adverse effects. Tap a neighbor to move across to it. You can filter by the kinds of connection.",
-          "**Ask a question** finds everything with a given feature, such as every drug with a particular adverse effect.",
+          "**Ask** finds everything with a given feature, such as every drug with a particular adverse effect.",
           "**Compare** puts two or more drugs side by side.",
           "**Drill** is the brand and generic drill: it shows a name and you match it to its partner. Drugs you get wrong come back around.",
         ],
@@ -791,7 +791,7 @@ export const SECTIONS: GuideSection[] = [
           "Open References from the sidebar. On a phone, use the References row in Settings.",
           "PharmGuides sits at the top. Search it from here, or jump straight to its guideline index, AntibioticDex, DoseDex, TNKalc or Pharmacy Notes. It opens in a new tab.",
           "Lexicomp is next, for drug monographs. Search it by drug name, or open it. It needs your school sign-in; until you sign in, its links open the sign-in page.",
-          "Below it is your own list. Choose **Save a reference**, paste an address, give it a title and a note, and say what kind it is: a guideline, a calculator, a chart or an article.",
+          "Below it is your own list. Choose **Add Reference**, paste an address, give it a title and a note, and say what kind it is: a guideline, a calculator, a chart or an article.",
           "Tie a reference to the courses, folders or lectures it belongs with. It then shows on those pages, under References, with Add a reference here beside it.",
         ],
       },

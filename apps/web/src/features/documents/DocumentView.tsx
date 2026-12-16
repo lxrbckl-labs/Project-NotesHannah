@@ -79,6 +79,7 @@ import { References } from "./panels/References";
 import { DocumentController } from "./state/controller";
 import type { DocumentStore, RequestKind } from "./store/types";
 import { formatWhen, useIsTouch, useLayout, useReducedMotion } from "./ui/hooks";
+import { useModeGrow } from "./ui/modeGrow";
 import { keepReadingPlace } from "./ui/readingPlace";
 import { awayDock, ExitFullScreen, type ReaderView, useReaderView } from "./ui/ViewMenu";
 import "./documents.css";
@@ -1305,6 +1306,8 @@ function TopBar({
   // A narrow window on a computer: undo and redo go before anything else would run off the edge
   // (the dock above the keyboard has them too).
   const undo = showUndo && fold < FOLD.undo;
+  // Edit to Read: the switch opens out into the room the formatting tools leave (ui/modeGrow).
+  const modeRef = useModeGrow(formatting);
   return (
     <div
       ref={row}
@@ -1458,6 +1461,7 @@ function TopBar({
             bar, and a tap on a source or a concept just opens it. Edit is for writing. Her choice is
             remembered on this device. Pressing Edit again while editing also goes back to reading. */}
         <fieldset
+          ref={modeRef}
           aria-label="Mode"
           className="m-0 flex min-w-0 flex-[1_0_auto] gap-0.5 rounded-control border-0 bg-surface-muted p-0.5 [&>*]:flex [&>*]:flex-1"
         >
