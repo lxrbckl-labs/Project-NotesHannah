@@ -14,7 +14,13 @@ import { Player } from "./screens/Player";
 import { Results } from "./screens/Results";
 import { Start } from "./screens/Start";
 import { WeakAreas } from "./screens/WeakAreas";
-import type { PracticeStore, SessionResults, SessionScope, SourceCitation } from "./types";
+import {
+  type PracticeStore,
+  QUESTION_TYPES,
+  type SessionResults,
+  type SessionScope,
+  type SourceCitation,
+} from "./types";
 
 export type PracticeView = "start" | "cards" | "notebook" | "weak" | "exams";
 
@@ -48,6 +54,8 @@ export interface PracticeAppProps {
   initialSessionId?: string | undefined;
   /** Start a session on this scope at once ("Practise this"). */
   autoStart?: SessionScope | undefined;
+  /** Start a session of this one question at once (the "Open" of a question placed in a lecture). */
+  autoStartQuestionId?: string | undefined;
   className?: string;
 }
 
@@ -78,6 +86,7 @@ export function PracticeApp({
   onActiveChange,
   initialSessionId,
   autoStart,
+  autoStartQuestionId,
   className = "",
 }: PracticeAppProps) {
   const [ownView, setOwnView] = useState<PracticeView>("start");
@@ -130,6 +139,27 @@ export function PracticeApp({
     }
   };
 
+  /** The one question a lecture's question block points at, as a session of its own. */
+  const startQuestion = async (questionId: string) => {
+    try {
+      const s = await store.startSession({
+        scope: { kind: "all" },
+        formats: [...QUESTION_TYPES],
+        length: 1,
+        questionIds: [questionId],
+        label: "Practice question",
+      });
+      if (s.total === 0) {
+        setProblem("That question is no longer there. It may have been moved to the trash.");
+        setMode({ kind: "browse" });
+        return;
+      }
+      play(s.id);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "Could not open the question.");
+    }
+  };
+
   const autoStarted = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: start once, when asked to
   useEffect(() => {
@@ -137,6 +167,14 @@ export function PracticeApp({
     autoStarted.current = true;
     void startScope(autoStart);
   }, [autoStart]);
+
+  const questionStarted = useRef<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: start once per question, when asked to
+  useEffect(() => {
+    if (!autoStartQuestionId || questionStarted.current === autoStartQuestionId) return;
+    questionStarted.current = autoStartQuestionId;
+    void startQuestion(autoStartQuestionId);
+  }, [autoStartQuestionId]);
 
   if (mode.kind === "play") {
     return (

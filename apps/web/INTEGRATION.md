@@ -15,7 +15,7 @@ folders under `src/features/`. This file is what is true today; the code is in
 | `/exams` | `exams` (`ExamPlanner`, inside `PracticeApp`) | `mounts/PracticeScreen.tsx` | the same store |
 | `/requests` | `requests` (`RequestsView`) | `mounts/Mount.tsx` | the real `/requests` routes |
 | `/concepts`, `/concepts/:id` | `concepts` (`ConceptsIndex`, `ConceptView`) | `mounts/Mount.tsx` | the real concept routes |
-| `/question/:id` | (shell) | `mounts/QuestionRedirect.tsx` | opens the lecture a practice question belongs to |
+| `/question/:id` | (shell) | `mounts/QuestionRedirect.tsx` | opens the question in Practice as a one-question session (`/practice?question=:id`) |
 
 Lectures and documents open as `/doc/:nodeId` from the tree, lists, breadcrumbs, search and
 activity (`nodeHref` in `features/library/rules.ts`); the library page of a lecture

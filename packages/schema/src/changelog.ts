@@ -24,6 +24,15 @@ export type Release = z.infer<typeof Release>;
 
 export const RELEASES: readonly Release[] = [
   {
+    version: "1.4.1",
+    date: "2026-12-17",
+    title: "Practice questions inside a lecture open again",
+    changes: [
+      "Open on a practice question inside a lecture now shows that question, ready to answer. Before, the button did nothing. Back returns you to the lecture.",
+      "A practice question found in search opens the same way.",
+    ],
+  },
+  {
     version: "1.4.0",
     date: "2026-12-16",
     title: "A changelog, and a notice when the app is updated",

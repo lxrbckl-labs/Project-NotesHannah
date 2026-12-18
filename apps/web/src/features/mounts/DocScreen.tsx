@@ -219,7 +219,8 @@ function DocScreen() {
             {...(cardSets
               ? { onMakeCard: ({ text }: { text: string }) => setCard({ back: text }) }
               : {})}
-            onOpenQuestion={(id) => navigate(`/question/${id}`)}
+            // The question itself, ready to answer; Back returns to this page.
+            onOpenQuestion={(id) => navigate(`/practice?question=${encodeURIComponent(id)}`)}
             onOpenConcept={(id) => navigate(`/concepts/${id}`)}
             className="h-full"
           />

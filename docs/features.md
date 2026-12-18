@@ -152,6 +152,12 @@ older references still read.
   are not yet mastered (before, every type got an equal share, so a type with 10 questions was asked
   again and again beside one with 600). The missed-questions notebook and the due deck are unchanged.
   Code: `buildSession`, `isMastered` and `MASTERY_STREAK` in `packages/schema/src/practice/session.ts`.
+- **G15** A question placed in a lecture opens ready to answer (2026-12-17, her request): Open on a
+  "Practice question" block starts a practice session of that one question (`/practice?question=<id>`),
+  and Back returns to the lecture. A question found in search (`/question/<id>`) opens the same way. A
+  question that is in the trash shows a message on the Practice page. Links to a question from a request
+  reply or a concept page still open the lecture it belongs to. Code: `autoStartQuestionId` in
+  `PracticeApp.tsx`, `mounts/PracticeScreen.tsx`, `mounts/QuestionRedirect.tsx`.
 
 ## K. Citations
 

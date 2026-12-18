@@ -48,6 +48,15 @@ on an edge that does not drag is handed to what is under it. Tests: two new case
 `e2e/highlight-and-tables.spec.ts` (comparison drag and save; edges without clicking), schema tests for
 comparison sizes; the old padding-click test caught and now guards the pass-through.
 
+Published 2026-12-17: 1.4.1, after Hannah said the practice question embedded in a lecture does not work.
+Cause: Open on a question block went to `/question/<id>`, which looked up the lecture the question belongs
+to and opened that. From the lecture's own block that is the page she was already on, so the button did
+nothing she could see. Fix: features.md G15; the question now opens in Practice as a session of that one
+question. Tests: two cases in `practice/tests/screens.test.tsx` (the session starts with exactly that
+question; a missing question says so) and `mounts/QuestionRedirect.test.tsx`. Not checked in a browser on
+the live site: the routine has no sign-in of hers. Found on the way: the mini's checkout had stale
+`node_modules` and a stale schema build, which made unrelated tests fail until `pnpm install`.
+
 Since 2026-12-04 the Mac mini checks for her requests every 15 minutes (LaunchAgent
 `com.lxrbckl.notes-hannah-requests`, files in `skill/`, deploy.md "The requests routine"). On Alex's
 standing word it does what she asks, app changes and publishes included, and records each run in

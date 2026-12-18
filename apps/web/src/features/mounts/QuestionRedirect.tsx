@@ -1,14 +1,11 @@
-import { useEffect } from "react";
-import { useParams } from "react-router";
-import { Skeleton } from "../../components/ui/states";
-import { useModuleNavigation } from "./navigation";
+import { Navigate, useParams } from "react-router";
 
-/** `/question/:id`: a practice question has no page of its own, so it opens the lecture it belongs to. */
+/**
+ * `/question/:id`: a practice question has no page of its own, so it opens in Practice as a session
+ * of that one question, ready to answer. (It used to open the lecture the question belongs to, which
+ * from that lecture's own question block went nowhere.)
+ */
 export function QuestionRedirect() {
-  const { questionId } = useParams();
-  const { onOpenQuestion } = useModuleNavigation();
-  useEffect(() => {
-    if (questionId) void onOpenQuestion({ questionId, replace: true });
-  }, [questionId, onOpenQuestion]);
-  return <Skeleton className="m-6 h-24" />;
+  const { questionId = "" } = useParams();
+  return <Navigate to={`/practice?question=${encodeURIComponent(questionId)}`} replace />;
 }

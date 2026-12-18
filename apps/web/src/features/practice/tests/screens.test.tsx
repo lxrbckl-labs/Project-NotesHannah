@@ -12,7 +12,7 @@ import { WeakAreas } from "../screens/WeakAreas";
 import { NODE_COURSE, NODE_L7, NODE_L8, NODES } from "../store/bank";
 import { buildAnswer } from "../store/key";
 import type { Answer } from "../types";
-import { newStore } from "./fixtures";
+import { find, newStore } from "./fixtures";
 
 const picked = (...ids: string[]): PickedNode[] =>
   NODES.filter((n) => ids.includes(n.id)).map(({ id, title, path }) => ({ id, title, path }));
@@ -458,4 +458,22 @@ test("practice app: New on an exam opens the setup page, and starting replaces t
   const now = (await store.listExams())[0]?.inProgress;
   expect(now?.sessionId).toBeDefined();
   expect(now?.sessionId).not.toBe(old.id);
+});
+
+test("practice app: a question opened from a lecture starts as a session of that one question", async () => {
+  const store = newStore();
+  const start = vi.spyOn(store, "startSession");
+  const q = find("multiple_choice");
+  render(<PracticeApp store={store} pickNodes={vi.fn()} autoStartQuestionId={q.id} />);
+  expect(await screen.findByTestId("player")).toBeInTheDocument();
+  expect(screen.getByText("Question 1 of 1")).toBeInTheDocument();
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(start.mock.calls[0]?.[0]).toMatchObject({ questionIds: [q.id], length: 1 });
+});
+
+test("practice app: a question that is gone says so and shows Practice, not a blank player", async () => {
+  const store = newStore();
+  render(<PracticeApp store={store} pickNodes={vi.fn()} autoStartQuestionId="qst_gone" />);
+  expect(await screen.findByText(/That question is no longer there/)).toBeInTheDocument();
+  expect(screen.queryByTestId("player")).toBeNull();
 });

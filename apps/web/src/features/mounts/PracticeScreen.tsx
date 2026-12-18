@@ -96,6 +96,7 @@ function PracticeScreen({ route }: { route: "practice" | "exams" | "session" }) 
         }
         initialSessionId={sessionId}
         autoStart={autoStart}
+        autoStartQuestionId={params.get("question") ?? undefined}
       />
       <ConfirmDialog
         open={blocker.state === "blocked"}
